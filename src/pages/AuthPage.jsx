@@ -1,11 +1,11 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { signInWithEmail, signUpWithEmail, signInWithGoogle } from '../lib/auth'
+import { signInWithEmail, signUpWithEmail, signInWithGoogle, handleGoogleRedirectResult } from '../lib/auth'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 
-// Enhanced Auth Page using Framer Motion (WebGL canvas removed for performance)
+// Enhanced Auth Page using Framer Motion
 export default function AuthPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -16,8 +16,23 @@ export default function AuthPage() {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
 
-  // Redirect if logged in
-  React.useEffect(() => {
+  // Handle Google redirect result when browser comes back from Google
+  useEffect(() => {
+    handleGoogleRedirectResult()
+      .then((result) => {
+        if (result?.user) {
+          navigate('/dashboard', { replace: true })
+        }
+      })
+      .catch((err) => {
+        if (err?.code !== 'auth/no-auth-event') {
+          setError(err.message || 'Google sign-in failed')
+        }
+      })
+  }, [navigate])
+
+  // Redirect if already logged in
+  useEffect(() => {
     if (!authLoading && user && step !== 'success') {
       navigate('/dashboard', { replace: true })
     }
@@ -60,9 +75,8 @@ export default function AuthPage() {
     setLoading(true)
     setError('')
     try {
+      // This triggers a full page redirect to Google — result handled in useEffect above
       await signInWithGoogle()
-      setStep('success')
-      setTimeout(() => navigate('/dashboard', { replace: true }), 1500)
     } catch (err) {
       setError(err.message || 'Google Auth failed')
       setLoading(false)
