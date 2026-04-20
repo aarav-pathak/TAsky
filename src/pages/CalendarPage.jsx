@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react'
 import { db } from '../lib/firebase'
 import { collection, query, onSnapshot, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
-import { ChevronLeft, ChevronRight, X, Plus, Folder } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, Plus, Folder, Trash2, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { ButtonWithIcon } from '../components/ui/button-with-icon'
 import FloatingActionMenu from '../components/ui/floating-action-menu'
+import { deleteDoc, arrayUnion, arrayRemove } from 'firebase/firestore'
 
 function getDaysInMonth(year, month) {
   return new Date(year, month + 1, 0).getDate()
@@ -13,6 +14,32 @@ function getDaysInMonth(year, month) {
 
 function getFirstDayOfMonth(year, month) {
   return new Date(year, month, 1).getDay()
+}
+
+const PROJECT_COLORS = [
+  'bg-emerald-500', 'bg-sky-500', 'bg-rose-500', 'bg-amber-500', 
+  'bg-violet-500', 'bg-indigo-500', 'bg-teal-500', 'bg-orange-500'
+]
+
+const COLOR_MAP = {
+  'bg-emerald-500': '#10b981',
+  'bg-sky-500': '#0ea5e9',
+  'bg-rose-500': '#f43f5e',
+  'bg-amber-500': '#f59e0b',
+  'bg-violet-500': '#8b5cf6',
+  'bg-indigo-500': '#6366f1',
+  'bg-teal-500': '#14b8a6',
+  'bg-orange-500': '#f97316',
+  'bg-steel-500': '#64748b'
+}
+
+function getProjectColor(projectId) {
+  if (!projectId) return 'bg-steel-500'
+  let hash = 0
+  for (let i = 0; i < projectId.length; i++) {
+    hash = projectId.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return PROJECT_COLORS[Math.abs(hash) % PROJECT_COLORS.length]
 }
 
 export default function CalendarPage() {
@@ -136,11 +163,34 @@ export default function CalendarPage() {
         const oldTime = item.data.dateTime ? item.data.dateTime.split('T')[1] : '00:00'
         const newDateTime = `${dateStr}T${oldTime}`
         await updateDoc(doc(db, 'meetings', item.id), { dateTime: newDateTime })
+        await logActivity('rescheduled meeting', item.data.title)
       } else if (item.type === 'task') {
         await updateDoc(doc(db, 'tasks', item.id), { date: dateStr })
+        await logActivity('moved task to', dateStr)
       }
     } catch (error) {
       console.error("Error updating date on drop:", error)
+    }
+  }
+
+  const handleDeleteItem = async (id, type) => {
+    if (!window.confirm(`Delete this ${type}?`)) return
+    try {
+      await deleteDoc(doc(db, type === 'task' ? 'tasks' : 'meetings', id))
+      await logActivity(`deleted ${type}`, id)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleToggleTask = async (task) => {
+    try {
+      await updateDoc(doc(db, 'tasks', task.id), {
+        completed: !task.completed
+      })
+      await logActivity(task.completed ? 'uncompleted task' : 'completed task', task.title)
+    } catch (err) {
+      console.error(err)
     }
   }
 
@@ -230,13 +280,21 @@ export default function CalendarPage() {
                     <div 
                       key={task.id} 
                       className={cn(
-                        "border text-xs px-3 py-2 rounded font-medium transition-colors flex items-center gap-2 truncate",
+                        "border text-xs px-3 py-2 rounded font-medium transition-colors flex items-center justify-between gap-2 truncate",
                         task.completed 
                           ? "opacity-50 line-through border-steel-200 text-steel-400 dark:border-steel-700 dark:text-steel-500" 
                           : "border-steel-300 text-steel-700 dark:border-steel-600 dark:text-steel-300"
                       )}
                     >
-                      {renderPillText(task)}
+                      <div className="flex items-center gap-2 truncate">
+                        <div className={cn("w-1.5 h-1.5 rounded-full shrink-0", getProjectColor(task.projectId))}></div>
+                        <span className="truncate">{renderPillText(task)}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => handleToggleTask(task)} className="p-1 hover:bg-steel-100 dark:hover:bg-steel-700 rounded transition-colors">
+                          {task.completed ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Circle className="w-3.5 h-3.5 text-steel-400" />}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -249,15 +307,15 @@ export default function CalendarPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] relative rounded-xl border border-steel-200 dark:border-steel-700 overflow-hidden shadow-sm transition-colors">
+    <div className="flex flex-col h-[calc(100vh-6rem)] md:h-[calc(100vh-8rem)] relative rounded-xl border border-steel-200 dark:border-steel-700 overflow-hidden shadow-sm transition-colors">
       
       {/* Main Calendar Content */}
       <div className="flex-1 flex flex-col bg-white dark:bg-steel-800 transition-colors z-10">
         
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-steel-200 dark:border-steel-700 transition-colors shrink-0">
-          <div className="flex items-center gap-4">
-            <h2 className="text-xl font-bold text-steel-800 dark:text-steel-50 transition-colors min-w-[150px]">
+          <div className="flex items-center gap-2 sm:gap-4">
+            <h2 className="text-lg md:text-xl font-bold text-steel-800 dark:text-steel-50 transition-colors min-w-[120px] md:min-w-[150px]">
               {monthNames[month]} {year}
             </h2>
             {viewMode === 'month' && (
@@ -310,8 +368,9 @@ export default function CalendarPage() {
             {/* Days row */}
             <div className="grid grid-cols-7 border-b border-steel-200 dark:border-steel-700 bg-steel-50 dark:bg-steel-900 transition-colors shrink-0">
               {dayNames.map(d => (
-                <div key={d} className="py-2 text-center text-xs font-semibold uppercase tracking-wider text-steel-500 dark:text-steel-400 transition-colors">
-                  {d}
+                <div key={d} className="py-2 text-center text-[10px] md:text-xs font-semibold uppercase tracking-wider text-steel-500 dark:text-steel-400 transition-colors">
+                  <span className="hidden sm:inline">{d}</span>
+                  <span className="sm:hidden">{d[0]}</span>
                 </div>
               ))}
             </div>
@@ -319,7 +378,7 @@ export default function CalendarPage() {
             {/* Grid */}
             <div className="flex-1 grid grid-cols-7 auto-rows-fr bg-steel-200 dark:border-steel-700 gap-px transition-colors overflow-y-auto">
               {blanks.map(b => (
-                <div key={`blank-${b}`} className="bg-white dark:bg-steel-800 min-h-[100px] transition-colors" />
+                <div key={`blank-${b}`} className="bg-white dark:bg-steel-800 min-h-[70px] md:min-h-[100px] transition-colors" />
               ))}
               
               {days.map(day => {
@@ -334,11 +393,11 @@ export default function CalendarPage() {
                     onClick={() => handleDayClick(dateStr)}
                     onDragOver={handleDragOver}
                     onDrop={(e) => handleDrop(e, dateStr)}
-                    className="bg-white dark:bg-steel-800 p-2 min-h-[100px] cursor-pointer hover:bg-steel-50 dark:hover:bg-steel-700/50 transition-colors flex flex-col relative group"
+                    className="bg-white dark:bg-steel-800 p-1 md:p-2 min-h-[70px] md:min-h-[100px] cursor-pointer hover:bg-steel-50 dark:hover:bg-steel-700/50 transition-colors flex flex-col relative group"
                   >
-                    <div className="flex justify-between items-start mb-1">
+                    <div className="flex justify-between items-start mb-0.5 md:mb-1">
                       <span className={cn(
-                        "text-sm font-medium w-6 h-6 flex items-center justify-center rounded-full transition-colors",
+                        "text-xs md:text-sm font-medium w-5 h-5 md:w-6 md:h-6 flex items-center justify-center rounded-full transition-colors",
                         isToday ? "bg-steel-800 dark:bg-steel-50 text-white dark:text-steel-900" : "text-steel-600 dark:text-steel-300"
                       )}>
                         {day}
@@ -351,11 +410,14 @@ export default function CalendarPage() {
                           key={meeting.id}
                           draggable={true}
                           onDragStart={(e) => handleDragStart(e, { id: meeting.id, type: 'meeting', data: meeting })}
-                          className="bg-steel-800 text-white dark:bg-steel-200 dark:text-steel-900 text-[10px] px-1.5 py-0.5 rounded truncate w-full mb-px flex-shrink-0 cursor-grab active:cursor-grabbing font-medium transition-colors block"
+                          className={cn(
+                            "text-white text-[9px] md:text-[10px] px-1.5 py-0.5 rounded truncate w-full mb-px flex-shrink-0 cursor-grab active:cursor-grabbing font-bold transition-all block shadow-sm border border-black/5",
+                            getProjectColor(meeting.projectId)
+                          )}
                           title={renderPillText(meeting, true)}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {renderPillText(meeting, true)}
+                          {meeting.title.length > 8 ? meeting.title.substring(0, 8) + '...' : meeting.title}
                         </div>
                       ))}
                       {dayTasks.map(task => (
@@ -364,15 +426,16 @@ export default function CalendarPage() {
                           draggable={true}
                           onDragStart={(e) => handleDragStart(e, { id: task.id, type: 'task', data: task })}
                           className={cn(
-                            "text-[10px] px-1.5 py-0.5 rounded truncate w-full mb-px flex-shrink-0 cursor-grab active:cursor-grabbing font-medium transition-colors block border",
+                            "text-[8px] md:text-[10px] px-1 md:px-1.5 py-0.5 rounded truncate w-full mb-px flex-shrink-0 cursor-grab active:cursor-grabbing font-bold transition-all block border-l-2",
                             task.completed 
-                              ? "opacity-50 line-through border-steel-200 text-steel-400 dark:border-steel-700 dark:text-steel-500" 
-                              : "border-steel-300 text-steel-700 dark:border-steel-600 dark:text-steel-300"
+                              ? "opacity-30 line-through border-steel-200 text-steel-400 dark:text-steel-500" 
+                              : "bg-white/80 dark:bg-steel-800/80 border-steel-300 text-steel-800 dark:text-steel-100 shadow-sm"
                           )}
+                          style={{ borderLeftColor: COLOR_MAP[getProjectColor(task.projectId)] }}
                           title={renderPillText(task)}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {renderPillText(task)}
+                          {task.title.length > 8 ? task.title.substring(0, 8) + '...' : task.title}
                         </div>
                       ))}
                     </div>
@@ -389,10 +452,10 @@ export default function CalendarPage() {
       {/* Slide-Out Day Drawer / Bottom Sheet */}
       <div 
         className={cn(
-          "fixed bg-white dark:bg-steel-900 border-steel-200 dark:border-steel-700 shadow-2xl transition-transform duration-300 z-50 flex flex-col overflow-y-auto",
-          "inset-x-0 bottom-[80px] h-[70vh] rounded-t-3xl border-t px-6 pt-3 pb-6",
-          "md:inset-x-auto md:bottom-auto md:inset-y-0 md:right-0 md:h-[calc(100%-64px)] md:top-[64px] md:w-80 md:rounded-none md:border-l md:border-t-0 md:p-6",
-          selectedDate ? "translate-y-0 md:translate-y-0 md:translate-x-0" : "translate-y-[150%] md:translate-y-0 md:translate-x-full"
+          "fixed bg-white dark:bg-steel-900 border-steel-200 dark:border-steel-700 shadow-2xl transition-transform duration-300 z-[60] flex flex-col overflow-y-auto",
+          "inset-x-0 bottom-0 h-[80vh] rounded-t-3xl border-t px-6 pt-3 pb-24", // Adjusted for mobile
+          "md:inset-x-auto md:bottom-auto md:inset-y-0 md:right-0 md:h-[calc(100%-64px)] md:top-[64px] md:w-80 md:rounded-none md:border-l md:border-t-0 md:p-6 md:pb-6",
+          selectedDate ? "translate-y-0 md:translate-y-0 md:translate-x-0" : "translate-y-full md:translate-y-0 md:translate-x-full"
         )}
       >
         {/* Mobile drag handle indicator */}
@@ -456,14 +519,22 @@ export default function CalendarPage() {
               {/* Meetings Section */}
               <div className="flex flex-col">
                 <h4 className="text-[10px] tracking-widest uppercase font-bold text-steel-400 dark:text-steel-500 mb-2">Meetings</h4>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-3">
                   {getMappedItems(selectedDate).dayMeetings.length === 0 ? (
                     <div className="text-sm text-steel-400 dark:text-steel-500 italic">None today.</div>
                   ) : (
                     getMappedItems(selectedDate).dayMeetings.map(m => (
-                      <div key={m.id} className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 rounded px-3 py-2 text-sm flex flex-col">
-                        <span className="font-semibold">{renderPillText(m, true)}</span>
-                        <span className="text-xs opacity-75">{m.dateTime.split('T')[1]}</span>
+                      <div key={m.id} className={cn("rounded-xl p-3 text-white flex items-center justify-between group/item", getProjectColor(m.projectId))}>
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-bold text-sm truncate">{m.title}</span>
+                          <span className="text-[10px] opacity-80 font-medium">{m.dateTime.split('T')[1]}</span>
+                        </div>
+                        <button 
+                          onClick={() => handleDeleteItem(m.id, 'meeting')}
+                          className="p-1.5 hover:bg-white/20 rounded-lg opacity-0 group-hover/item:opacity-100 transition-all text-white"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     ))
                   )}
@@ -478,9 +549,29 @@ export default function CalendarPage() {
                     <div className="text-sm text-steel-400 dark:text-steel-500 italic">None today.</div>
                   ) : (
                     getMappedItems(selectedDate).dayTasks.map(t => (
-                      <div key={t.id} className="flex items-start gap-2 text-sm text-steel-700 dark:text-steel-300 bg-steel-50 dark:bg-steel-800/50 p-2 rounded border border-transparent">
-                        <input type="checkbox" checked={t.completed} readOnly className="mt-1 accent-steel-800 dark:accent-steel-200 shrink-0" />
-                        <span className={cn(t.completed && "opacity-50 line-through")}>{renderPillText(t)}</span>
+                      <div key={t.id} className="flex items-center justify-between gap-2 p-3 bg-white dark:bg-steel-800 rounded-xl border border-steel-100 dark:border-steel-700 shadow-sm group/task">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <button 
+                            onClick={() => handleToggleTask(t)}
+                            className="bg-transparent border-0 outline-none p-0 cursor-pointer"
+                          >
+                            {t.completed ? <CheckCircle2 className="w-5 h-5 text-emerald-500" /> : <Circle className="w-5 h-5 text-steel-300 dark:text-steel-600" />}
+                          </button>
+                          <div className="flex flex-col min-w-0">
+                            <span className={cn("text-sm font-semibold truncate", t.completed ? "text-steel-400 line-through" : "text-steel-800 dark:text-steel-100")}>
+                              {t.title}
+                            </span>
+                            <span className="text-[9px] text-steel-400 uppercase font-bold tracking-tighter">
+                              {t.projectName}
+                            </span>
+                          </div>
+                        </div>
+                        <button 
+                          onClick={() => handleDeleteItem(t.id, 'task')}
+                          className="p-1.5 text-steel-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg opacity-0 group-hover/task:opacity-100 transition-all"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     ))
                   )}

@@ -34,6 +34,7 @@ export default function NotesPage() {
   
   const canvasWrapperRef = useRef(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isMobileListView, setIsMobileListView] = useState(true)
 
   // Listen for fullscreen changes
   useEffect(() => {
@@ -120,7 +121,10 @@ export default function NotesPage() {
   }, [editor, theme])
 
   const handleSelectNote = (note) => {
-    if (activeNoteId === note.id) return
+    if (activeNoteId === note.id) {
+      if (window.innerWidth < 768) setIsMobileListView(false)
+      return
+    }
     setActiveNoteId(note.id)
     setTitle(note.title || '')
     setContent(note.content || '')
@@ -129,6 +133,10 @@ export default function NotesPage() {
       setInitialData(JSON.parse(note.canvasData))
     } else {
       setInitialData(null)
+    }
+
+    if (window.innerWidth < 768) {
+      setIsMobileListView(false)
     }
   }
 
@@ -151,6 +159,7 @@ export default function NotesPage() {
       setContent('')
       setInitialData(null)
       setViewMode('text')
+      if (window.innerWidth < 768) setIsMobileListView(false)
     } catch (error) {
       console.error("Error creating new note: ", error)
     }
@@ -244,10 +253,13 @@ export default function NotesPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] bg-white dark:bg-steel-800 rounded-xl border border-steel-200 dark:border-steel-700 overflow-hidden shadow-sm transition-colors">
+    <div className="flex flex-col md:flex-row h-[calc(100vh-8rem)] bg-white dark:bg-steel-800 rounded-xl border border-steel-200 dark:border-steel-700 overflow-hidden shadow-sm transition-colors">
       
       {/* Left Sidebar (30%) */}
-      <div className="w-[30%] min-w-[250px] flex flex-col border-r border-steel-200 dark:border-steel-700 bg-steel-50/30 dark:bg-steel-900/50 transition-colors">
+      <div className={cn(
+        "w-full md:w-[30%] md:min-w-[250px] flex flex-col border-r border-steel-200 dark:border-steel-700 bg-steel-50/30 dark:bg-steel-900/50 transition-colors",
+        !isMobileListView && "hidden md:flex"
+      )}>
         
         <div className="p-4 border-b border-steel-200 dark:border-steel-700 transition-colors flex flex-col gap-3">
           <LiquidButton 
@@ -316,7 +328,10 @@ export default function NotesPage() {
       </div>
 
       {/* Right Editor (70%) */}
-      <div className="flex-1 flex flex-col bg-white dark:bg-steel-800 transition-colors">
+      <div className={cn(
+        "flex-1 flex flex-col bg-white dark:bg-steel-800 transition-colors",
+        isMobileListView && "hidden md:flex"
+      )}>
         {!activeNoteId || !activeNote ? (
           <div className="flex-1 flex items-center justify-center text-steel-400 dark:text-steel-500 transition-colors">
             Select a note or create a new one
@@ -325,24 +340,34 @@ export default function NotesPage() {
           <div className="flex-1 flex flex-col overflow-hidden relative">
             
             <div className="flex flex-col shrink-0">
+              {/* Back Button for Mobile */}
+              <div className="md:hidden px-6 pt-4">
+                <button 
+                  onClick={() => setIsMobileListView(true)}
+                  className="text-steel-500 hover:text-steel-800 dark:text-steel-400 dark:hover:text-steel-100 flex items-center gap-1 text-sm font-medium"
+                >
+                  ← Back to Notes
+                </button>
+              </div>
+
               {/* Note Title */}
               <input
                 type="text"
                 value={title}
                 onChange={(e) => triggerAutoSave(e.target.value, content)}
                 placeholder="Note Title"
-                className="text-3xl font-semibold bg-transparent outline-none p-6 pb-2 text-steel-800 dark:text-steel-100 placeholder:text-steel-300 dark:placeholder:text-steel-600 transition-colors"
+                className="text-2xl md:text-3xl font-semibold bg-transparent outline-none p-6 md:pb-2 text-steel-800 dark:text-steel-100 placeholder:text-steel-300 dark:placeholder:text-steel-600 transition-colors"
                 disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
               />
               
-                  <div className="px-6 flex items-center justify-between border-b border-steel-200 dark:border-steel-700 pb-4 mb-2 transition-colors">
-                <div className="flex gap-4 items-center">
+                  <div className="px-6 flex flex-col sm:flex-row sm:items-center justify-between border-b border-steel-200 dark:border-steel-700 pb-4 mb-2 transition-colors gap-4">
+                <div className="flex flex-wrap gap-2 md:gap-4 items-center">
                   
                   {/* Feature 1: Project Dropdown */}
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-steel-500 uppercase tracking-wider">
+                    <span className="text-[10px] md:text-xs font-semibold text-steel-500 uppercase tracking-wider">
                       {activeNote.projectId 
-                        ? `Project: ${projects.find(p => p.id === activeNote.projectId)?.title || "Unknown"}` 
+                        ? `Prj: ${projects.find(p => p.id === activeNote.projectId)?.title.substring(0,8) || "..."}` 
                         : "No Project"}
                     </span>
                     <FloatingActionMenu
@@ -364,49 +389,52 @@ export default function NotesPage() {
                     onClick={() => handleUpdateMeta({ visibility: activeNote.visibility === 'private' ? 'team' : 'private' })}
                     disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
                     size="sm"
+                    className="h-8 text-[10px] md:text-xs"
                   >
-                    {activeNote.visibility === 'private' ? '🔒 Private' : '🌐 Team Sync'}
+                    {activeNote.visibility === 'private' ? '🔒 Priv' : '🌐 Team'}
                   </LiquidButton>
 
                   <LiquidButton
                     onClick={() => setViewMode(viewMode === 'text' ? 'canvas' : 'text')}
                     size="sm"
+                    className="h-8 text-[10px] md:text-xs"
                   >
-                    {viewMode === 'text' ? '🎨 Canvas Mode' : '📝 Text Mode'}
+                    {viewMode === 'text' ? '🎨 Draw' : '📝 Text'}
                   </LiquidButton>
 
                   <LiquidButton
                     onClick={handleDeleteNote}
                     variant="destructive"
                     size="sm"
-                    className="bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white"
+                    className="h-8 w-8 p-0 md:w-auto md:px-3 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white"
                   >
                     <Trash2 className="w-4 h-4" />
                   </LiquidButton>
 
                   {viewMode === 'canvas' && (
-                    <>
+                    <div className="flex gap-2">
                       <LiquidButton
                         onClick={handleSaveCanvas}
                         disabled={isSavingCanvas || (filterTab === 'team' && activeNote.authorId !== user.uid)}
                         size="sm"
+                        className="h-8 text-[10px]"
                       >
-                        {isSavingCanvas ? 'Saving...' : '💾 Save Canvas'}
+                        {isSavingCanvas ? '...' : '💾 Save'}
                       </LiquidButton>
                       <LiquidButton
                         onClick={toggleFullscreen}
                         size="icon"
-                        className="ml-2 w-8 h-8 px-0"
+                        className="w-8 h-8 px-0"
                       >
                         <Maximize2 className="w-4 h-4" />
                       </LiquidButton>
-                    </>
+                    </div>
                   )}
                 </div>
 
                 {/* Attribution & History */}
-                <div className="text-[10px] text-steel-500 font-medium">
-                  Last edited by {activeNote.lastEditedBy || 'Unknown'} at {formatLastEdited(activeNote.lastEditedAt)}
+                <div className="text-[9px] md:text-[10px] text-steel-500 font-medium">
+                  Edited by {activeNote.lastEditedBy?.split(' ')[0] || '??'} at {formatLastEdited(activeNote.lastEditedAt)}
                 </div>
               </div>
               

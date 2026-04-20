@@ -76,7 +76,7 @@ export default function Layout() {
       </div>
 
       {/* Main Content with Framer Motion Transitions and Extra Bottom Padding */}
-      <main className="flex-1 w-full max-w-6xl mx-auto pt-24 pb-32 md:pb-8 px-4 md:px-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto pt-20 md:pt-24 pb-28 md:pb-8 px-4 md:px-6">
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}

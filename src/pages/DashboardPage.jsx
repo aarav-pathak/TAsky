@@ -24,6 +24,7 @@ export default function DashboardPage() {
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newMemberEmail, setNewMemberEmail] = useState('')
   const [newStandupText, setNewStandupText] = useState('')
+  const [isActivityExpanded, setIsActivityExpanded] = useState(false)
 
   // 1. Fetch Global Data (Projects, Tasks, Activities)
   useEffect(() => {
@@ -354,7 +355,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
             {/* Left Column: Tasks */}
             <div className="md:col-span-2 flex flex-col gap-4">
@@ -509,39 +510,52 @@ export default function DashboardPage() {
         
         {/* Live Activity Feed */}
         <div className="w-full bg-white dark:bg-steel-800 rounded-lg p-4 border border-steel-200 dark:border-steel-700 shadow-sm transition-colors">
-          <div className="flex items-center justify-between mb-3">
+          <div 
+            className="flex items-center justify-between cursor-pointer md:cursor-default"
+            onClick={() => window.innerWidth < 768 && setIsActivityExpanded(!isActivityExpanded)}
+          >
             <h3 className="text-[10px] font-bold uppercase tracking-widest text-steel-400 dark:text-steel-500 flex items-center gap-2">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               Live Activity
             </h3>
+            <div className="md:hidden text-[10px] text-steel-400 font-bold">
+              {isActivityExpanded ? 'HIDE' : 'SHOW'}
+            </div>
           </div>
-          <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto pr-1">
-            {activities.length === 0 ? (
-              <div className="text-steel-400 dark:text-steel-500 text-sm italic py-2">No recent activity yet.</div>
-            ) : (
-              activities.map(act => (
-                <div key={act.id} className="flex items-center gap-3 py-1.5 border-b border-steel-100 dark:border-steel-700/50 last:border-0">
-                  {/* Avatar */}
-                  <div className="w-6 h-6 rounded-full bg-steel-200 dark:bg-steel-600 text-[9px] font-bold text-steel-700 dark:text-steel-200 flex items-center justify-center shrink-0 uppercase">
-                    {act.userName?.substring(0, 2) || '??'}
+          
+          <motion.div 
+            initial={false}
+            animate={{ height: (isActivityExpanded || typeof window !== 'undefined' && window.innerWidth >= 768) ? 'auto' : 0, opacity: (isActivityExpanded || typeof window !== 'undefined' && window.innerWidth >= 768) ? 1 : 0 }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto pr-1 mt-3">
+              {activities.length === 0 ? (
+                <div className="text-steel-400 dark:text-steel-500 text-sm italic py-2">No recent activity yet.</div>
+              ) : (
+                activities.map(act => (
+                  <div key={act.id} className="flex items-center gap-3 py-1.5 border-b border-steel-100 dark:border-steel-700/50 last:border-0">
+                    {/* Avatar */}
+                    <div className="w-6 h-6 rounded-full bg-steel-200 dark:bg-steel-600 text-[9px] font-bold text-steel-700 dark:text-steel-200 flex items-center justify-center shrink-0 uppercase">
+                      {act.userName?.substring(0, 2) || '??'}
+                    </div>
+                    {/* Text */}
+                    <div className="flex-1 min-w-0">
+                      <span className="text-sm font-semibold text-steel-800 dark:text-steel-100">{act.userName}</span>
+                      <span className="text-sm text-steel-500 dark:text-steel-400"> {act.action} </span>
+                      <span className="text-sm font-medium text-steel-700 dark:text-steel-300 italic">"{act.target}"</span>
+                    </div>
+                    {/* Time */}
+                    <span className="text-[10px] text-steel-400 dark:text-steel-500 shrink-0 tabular-nums">
+                      {formatActivityTime(act.timestamp)}
+                    </span>
                   </div>
-                  {/* Text */}
-                  <div className="flex-1 min-w-0">
-                    <span className="text-sm font-semibold text-steel-800 dark:text-steel-100">{act.userName}</span>
-                    <span className="text-sm text-steel-500 dark:text-steel-400"> {act.action} </span>
-                    <span className="text-sm font-medium text-steel-700 dark:text-steel-300 italic">"{act.target}"</span>
-                  </div>
-                  {/* Time */}
-                  <span className="text-[10px] text-steel-400 dark:text-steel-500 shrink-0 tabular-nums">
-                    {formatActivityTime(act.timestamp)}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
+                ))
+              )}
+            </div>
+          </motion.div>
         </div>
 
-        <form onSubmit={handleCreateProject} className="flex items-center gap-4 w-full">
+        <form onSubmit={handleCreateProject} className="flex flex-col md:flex-row items-stretch md:items-center gap-4 w-full">
           <input
             type="text"
             value={newProjectTitle}
@@ -553,6 +567,7 @@ export default function DashboardPage() {
             type="submit"
             disabled={!newProjectTitle.trim()}
             title="Create Project"
+            className="w-full md:w-auto"
           />
         </form>
 

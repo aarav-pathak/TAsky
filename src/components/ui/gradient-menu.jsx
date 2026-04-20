@@ -16,8 +16,8 @@ export default function GradientMenu() {
   const location = useLocation();
 
   return (
-    <nav className="fixed bottom-10 left-1/2 -translate-x-1/2 z-50">
-      <ul className="flex gap-4 p-4 bg-white/5 backdrop-blur-xl border border-white/10 rounded-full shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+    <nav className="fixed bottom-6 md:bottom-10 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-fit">
+      <ul className="flex gap-2 sm:gap-4 p-2 sm:p-4 bg-white/5 backdrop-blur-xl border border-white/10 rounded-full shadow-[0_10px_30px_rgba(0,0,0,0.5)]">
         {menuItems.map(({ title, icon, path, gradientFrom, gradientTo }, idx) => {
           const isActive = location.pathname.startsWith(path);
           
