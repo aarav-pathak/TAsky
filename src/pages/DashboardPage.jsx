@@ -1,0 +1,596 @@
+import { useState, useEffect } from 'react'
+import { db } from '../lib/firebase'
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, orderBy, limit } from 'firebase/firestore'
+import { useAuth } from '../contexts/AuthContext'
+import { Check, Trash2, ArrowLeft, Plus } from 'lucide-react'
+import { cn } from '../lib/utils'
+
+export default function DashboardPage() {
+  const { user } = useAuth()
+  const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
+  
+  const [projects, setProjects] = useState([])
+  const [tasks, setTasks] = useState([])
+  const [activities, setActivities] = useState([])
+  const [standups, setStandups] = useState([])
+  
+  const [selectedProjectId, setSelectedProjectId] = useState(null)
+  
+  const [newProjectTitle, setNewProjectTitle] = useState('')
+  const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newMemberEmail, setNewMemberEmail] = useState('')
+  const [newStandupText, setNewStandupText] = useState('')
+
+  // 1. Fetch Global Data (Projects, Tasks, Activities)
+  useEffect(() => {
+    if (!user) return
+
+    const unsubProjects = onSnapshot(query(collection(db, 'projects')), (snapshot) => {
+      const projData = []
+      snapshot.forEach(d => {
+        const data = d.data()
+        const isLeader = data.leaderId === user.uid
+        const isMember = data.members?.some(m => m.uid === user.uid || m.email === user.email)
+        if (isLeader || isMember) {
+          projData.push({ id: d.id, ...data })
+        }
+      })
+      
+      projData.sort((a, b) => {
+        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0
+        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0
+        return timeB - timeA
+      })
+      setProjects(projData)
+    })
+
+    const unsubTasks = onSnapshot(query(collection(db, 'tasks')), (snapshot) => {
+      const tasksData = []
+      snapshot.forEach(d => tasksData.push({ id: d.id, ...d.data() }))
+      setTasks(tasksData)
+    })
+
+    const unsubActivities = onSnapshot(query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(10)), (snapshot) => {
+      const acts = []
+      snapshot.forEach(d => acts.push({ id: d.id, ...d.data() }))
+      setActivities(acts)
+    })
+
+    return () => {
+      unsubProjects()
+      unsubTasks()
+      unsubActivities()
+    }
+  }, [user])
+
+  // 2. Fetch Drill-Down Data (Standups for Selected Project)
+  useEffect(() => {
+    if (!user || !selectedProjectId) {
+      setStandups([])
+      return
+    }
+
+    const unsubStandups = onSnapshot(query(collection(db, 'standups')), (snapshot) => {
+      const stands = []
+      snapshot.forEach(d => {
+        if (d.data().projectId === selectedProjectId) {
+          stands.push({ id: d.id, ...d.data() })
+        }
+      })
+      
+      // We want only the latest standup per user for display. We sort desc first.
+      stands.sort((a, b) => {
+        const timeA = a.timestamp?.toMillis ? a.timestamp.toMillis() : 0
+        const timeB = b.timestamp?.toMillis ? b.timestamp.toMillis() : 0
+        return timeB - timeA
+      })
+      
+      setStandups(stands)
+    })
+
+    return () => unsubStandups()
+  }, [user, selectedProjectId])
+
+  // --- Utilities ---
+
+  const logActivity = async (action, target) => {
+    try {
+      await addDoc(collection(db, 'activity_logs'), {
+        userName,
+        action,
+        target,
+        timestamp: serverTimestamp()
+      })
+    } catch (err) {
+      console.error("Activity logging failed:", err)
+    }
+  }
+
+  const getProjectProgress = (projectId) => {
+    const projectTasks = tasks.filter(t => t.projectId === projectId)
+    if (projectTasks.length === 0) return 0
+    const completedTasks = projectTasks.filter(t => t.completed).length
+    return Math.round((completedTasks / projectTasks.length) * 100)
+  }
+
+  const formatActivityTime = (timestamp) => {
+    if (!timestamp?.toDate) return '00:00:00'
+    return timestamp.toDate().toLocaleTimeString([], { hour12: false })
+  }
+
+  // --- Actions ---
+
+  const handleCreateProject = async (e) => {
+    e.preventDefault()
+    if (!newProjectTitle.trim()) return
+    const title = newProjectTitle.trim()
+    try {
+      await addDoc(collection(db, 'projects'), {
+        title: title,
+        leaderId: user.uid,
+        members: [{ uid: user.uid, email: user.email, designation: 'Project Lead' }],
+        healthStatus: 'on_track',
+        createdAt: serverTimestamp()
+      })
+      await logActivity('created project', title)
+      setNewProjectTitle('')
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleAddTask = async (e) => {
+    e.preventDefault()
+    if (!newTaskTitle.trim() || !selectedProjectId) return
+    const project = projects.find(p => p.id === selectedProjectId)
+    if (!project) return
+
+    try {
+      await addDoc(collection(db, 'tasks'), {
+        title: newTaskTitle.trim(),
+        completed: false,
+        userId: user.uid,
+        projectId: selectedProjectId,
+        createdAt: serverTimestamp()
+      })
+      await logActivity('created a task', project.title)
+      setNewTaskTitle('')
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleAddMember = async (e) => {
+    e.preventDefault()
+    if (!newMemberEmail.trim() || !selectedProjectId) return
+    
+    const project = projects.find(p => p.id === selectedProjectId)
+    if (!project) return
+
+    const newMemberParams = { uid: `pending_${newMemberEmail}`, email: newMemberEmail.trim(), designation: 'Member' }
+    
+    try {
+      await updateDoc(doc(db, 'projects', selectedProjectId), {
+        members: [...(project.members || []), newMemberParams]
+      })
+      await logActivity('added a team member to', project.title)
+      setNewMemberEmail('')
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleUpdateDesignation = async (memberIndex, newDesignation) => {
+    const project = projects.find(p => p.id === selectedProjectId)
+    if (!project) return
+    
+    const updatedMembers = [...project.members]
+    updatedMembers[memberIndex].designation = newDesignation
+    
+    try {
+      await updateDoc(doc(db, 'projects', selectedProjectId), {
+        members: updatedMembers
+      })
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handlePostStandup = async (e) => {
+    if (e.key === 'Enter' && newStandupText.trim()) {
+      e.preventDefault()
+      const project = projects.find(p => p.id === selectedProjectId)
+      if (!project) return
+
+      try {
+        await addDoc(collection(db, 'standups'), {
+          projectId: selectedProjectId,
+          uid: user.uid,
+          userName: userName,
+          text: newStandupText.trim().substring(0, 100),
+          timestamp: serverTimestamp()
+        })
+        await logActivity('posted a standup in', project.title)
+        setNewStandupText('')
+      } catch (err) {
+        console.error(err)
+      }
+    }
+  }
+
+  const handleHealthChange = async (newHealth) => {
+    const project = projects.find(p => p.id === selectedProjectId)
+    if (!project) return
+    try {
+      await updateDoc(doc(db, 'projects', selectedProjectId), {
+        healthStatus: newHealth
+      })
+      await logActivity(`updated health to '${newHealth}'`, project.title)
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const toggleTask = async (taskId, currentStatus) => {
+    try {
+      await updateDoc(doc(db, 'tasks', taskId), { completed: !currentStatus })
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const deleteTask = async (taskId) => {
+    try {
+      await deleteDoc(doc(db, 'tasks', taskId))
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const renderHealthIndicator = (healthStatus) => {
+    switch (healthStatus) {
+      case 'on_track':
+        return (
+          <span className="flex items-center gap-1.5 text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-widest shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ON TRACK
+          </span>
+        )
+      case 'review':
+        return (
+          <span className="flex items-center gap-1.5 text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-widest shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span> REVIEW
+          </span>
+        )
+      case 'blocked':
+        return (
+          <span className="flex items-center gap-1.5 text-rose-500 bg-rose-500/10 px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-widest shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span> BLOCKED
+          </span>
+        )
+      default:
+        return (
+          <span className="flex items-center gap-1.5 text-steel-500 bg-steel-500/10 px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-widest shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-steel-500"></span> UNKNOWN
+          </span>
+        )
+    }
+  }
+
+  // --- Render ---
+
+  const activeProject = projects.find(p => p.id === selectedProjectId)
+
+  if (activeProject) {
+    const projectTasks = tasks.filter(t => t.projectId === activeProject.id)
+    const isLeader = user.uid === activeProject.leaderId
+    const progress = getProjectProgress(activeProject.id)
+
+    // Deduplicate standups to get only the latest per user
+    const latestStandupsMap = new Map()
+    standups.forEach(s => {
+      if (!latestStandupsMap.has(s.uid)) {
+        latestStandupsMap.set(s.uid, s) // Since sorted desc, first encountered is latest
+      }
+    })
+    const uniqueStandups = Array.from(latestStandupsMap.values())
+
+    return (
+      <div className="w-full h-full bg-steel-50 dark:bg-steel-900 flex flex-col items-center pt-8 px-4 transition-colors overflow-y-auto">
+        <div className="w-full max-w-5xl flex flex-col gap-6">
+          
+          <button 
+            onClick={() => setSelectedProjectId(null)}
+            className="flex items-center gap-2 text-steel-500 hover:text-steel-800 dark:text-steel-400 dark:hover:text-steel-100 transition-colors self-start text-sm font-medium p-1 -ml-1 rounded"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to Projects
+          </button>
+
+          {/* Header */}
+          <div className="bg-white dark:bg-steel-800 p-6 rounded-lg border border-steel-200 dark:border-steel-700 shadow-sm transition-colors flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h1 className="text-2xl font-bold text-steel-800 dark:text-steel-50 tracking-tight transition-colors">
+                {activeProject.title}
+              </h1>
+              {isLeader ? (
+                <select
+                  value={activeProject.healthStatus || 'on_track'}
+                  onChange={(e) => handleHealthChange(e.target.value)}
+                  className={cn(
+                    "bg-transparent text-xs uppercase font-bold tracking-widest border rounded px-2 py-1 outline-none transition-colors cursor-pointer",
+                    activeProject.healthStatus === 'on_track' ? "text-emerald-500 border-emerald-500/30" :
+                    activeProject.healthStatus === 'review' ? "text-amber-500 border-amber-500/30" :
+                    activeProject.healthStatus === 'blocked' ? "text-rose-500 border-rose-500/30" :
+                    "text-steel-500 border-steel-500/30"
+                  )}
+                >
+                  <option value="on_track">🟢 On Track</option>
+                  <option value="review">🟡 Review</option>
+                  <option value="blocked">🔴 Blocked</option>
+                </select>
+              ) : (
+                renderHealthIndicator(activeProject.healthStatus || 'on_track')
+              )}
+            </div>
+            
+            <div className="flex items-center gap-4">
+              <div className="flex-1 h-2 bg-steel-200 dark:bg-steel-700 rounded-full overflow-hidden transition-colors">
+                <div 
+                  className="h-full bg-steel-800 dark:bg-steel-200 transition-all duration-500 ease-in-out" 
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              <span className="text-xs font-semibold text-steel-500 dark:text-steel-400 min-w-[3ch] text-right">
+                {progress}%
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            {/* Left Column: Tasks */}
+            <div className="md:col-span-2 flex flex-col gap-4">
+              <div className="flex flex-col mb-2">
+                <input
+                  type="text"
+                  value={newTaskTitle}
+                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAddTask(e)}
+                  placeholder="New sub-task (Press enter)..."
+                  className="bg-transparent border-0 border-b border-steel-200 dark:border-steel-700 focus:border-steel-400 focus:ring-0 outline-none text-steel-800 dark:text-steel-50 placeholder:text-steel-400 py-3 text-base transition-colors w-full"
+                />
+              </div>
+
+              <div className="flex flex-col gap-3 pb-8">
+                {projectTasks.length === 0 ? (
+                  <div className="text-steel-400 text-sm">No tasks for this project yet.</div>
+                ) : (
+                  projectTasks.map(task => (
+                    <div 
+                      key={task.id} 
+                      className="bg-white dark:bg-steel-800 border border-steel-200 dark:border-steel-700 p-4 rounded-md flex items-center gap-3 transition-colors group"
+                    >
+                      <button
+                        onClick={() => toggleTask(task.id, task.completed)}
+                        className={cn(
+                          "flex-shrink-0 w-4 h-4 rounded border border-steel-300 dark:border-steel-600 flex items-center justify-center transition-colors focus:outline-none",
+                          task.completed ? "bg-steel-800 dark:bg-steel-200 border-steel-800 dark:border-steel-200 text-white dark:text-steel-900" : "text-transparent"
+                        )}
+                      >
+                        <Check className="w-3 h-3" />
+                      </button>
+                      
+                      <span className={cn(
+                        "flex-1 text-sm font-medium transition-all",
+                        task.completed ? "text-steel-400 dark:text-steel-500 line-through" : "text-steel-800 dark:text-steel-100"
+                      )}>
+                        {task.title}
+                      </span>
+
+                      <button
+                        onClick={() => deleteTask(task.id)}
+                        className="text-steel-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all outline-none rounded"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Right Column: Team & Standups */}
+            <div className="flex flex-col gap-6 pb-8">
+              
+              {/* Daily Standup Block */}
+              <div className="bg-white dark:bg-steel-800 border border-steel-200 dark:border-steel-700 rounded-md p-5 flex flex-col transition-colors">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-steel-500 dark:text-steel-400 mb-4 transition-colors">Daily Standup</h3>
+                
+                <input
+                  type="text"
+                  value={newStandupText}
+                  onChange={(e) => setNewStandupText(e.target.value)}
+                  onKeyDown={handlePostStandup}
+                  maxLength={100}
+                  placeholder="What are you working on today?"
+                  className="w-full bg-steel-50 dark:bg-steel-900 border border-steel-200 dark:border-steel-700 rounded-md px-3 py-2 text-xs text-steel-800 dark:text-steel-50 placeholder:text-steel-400 focus:outline-none focus:border-steel-400 dark:focus:border-steel-500 transition-colors mb-4"
+                />
+
+                <div className="flex flex-col gap-3">
+                  {uniqueStandups.length === 0 ? (
+                    <div className="text-xs text-steel-400">No standups yet today.</div>
+                  ) : (
+                    uniqueStandups.map((s) => (
+                      <div key={s.id} className="flex gap-2">
+                        <div className="w-6 h-6 rounded-full bg-steel-200 dark:bg-steel-700 shrink-0 flex items-center justify-center text-[9px] font-bold text-steel-600 dark:text-steel-300 transition-colors mt-0.5">
+                          {s.userName.substring(0, 2).toUpperCase()}
+                        </div>
+                        <div className="flex flex-col relative w-full">
+                          <span className="text-[10px] font-bold text-steel-500 dark:text-steel-400 mb-0.5 pl-1">{s.userName}</span>
+                          <div className="bg-steel-50 dark:bg-steel-800 border border-steel-200 dark:border-steel-700 p-2 rounded-md rounded-tl-none text-xs text-steel-700 dark:text-steel-300 transition-colors w-full break-words">
+                            {s.text}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Team Members */}
+              <div className="bg-white dark:bg-steel-800 border border-steel-200 dark:border-steel-700 rounded-md p-5 flex flex-col transition-colors">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-steel-500 dark:text-steel-400 mb-4 transition-colors">Team Members</h3>
+                
+                <div className="flex flex-col gap-4 mb-6">
+                  {activeProject.members?.map((m, idx) => (
+                    <div key={idx} className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium text-steel-800 dark:text-steel-100 transition-colors truncate">
+                        {m.email}
+                      </span>
+                      {isLeader ? (
+                        <input
+                          type="text"
+                          value={m.designation || ''}
+                          onChange={(e) => {
+                            const arr = [...projects]
+                            arr.find(p => p.id === activeProject.id).members[idx].designation = e.target.value
+                            setProjects(arr)
+                          }}
+                          onBlur={(e) => handleUpdateDesignation(idx, e.target.value)}
+                          className="bg-transparent border-0 border-b border-steel-200 dark:border-steel-700 focus:border-steel-400 focus:ring-0 outline-none text-xs text-steel-500 dark:text-steel-400 py-1 transition-colors px-0 h-6"
+                          placeholder="Set designation"
+                        />
+                      ) : (
+                        <p className="text-xs text-steel-500 dark:text-steel-400 transition-colors m-0">
+                          {m.designation || 'Member'}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {isLeader && (
+                  <form onSubmit={handleAddMember} className="flex items-center gap-2 mt-auto pt-4 border-t border-steel-100 dark:border-steel-700">
+                    <input
+                      type="email"
+                      required
+                      value={newMemberEmail}
+                      onChange={(e) => setNewMemberEmail(e.target.value)}
+                      placeholder="Invite email..."
+                      className="flex-1 bg-transparent border border-steel-200 dark:border-steel-600 rounded px-2 py-1.5 focus:border-steel-400 focus:ring-0 outline-none text-xs text-steel-800 dark:text-steel-50 transition-colors"
+                    />
+                    <button type="submit" className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 rounded p-1.5 hover:bg-steel-700 dark:hover:bg-steel-300 transition-colors shrink-0">
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </form>
+                )}
+
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="w-full h-full bg-steel-50 dark:bg-steel-900 flex flex-col items-center pt-8 px-4 transition-colors overflow-y-auto">
+      <div className="w-full max-w-5xl flex flex-col gap-6 pb-12">
+        
+        {/* Live Activity Ticker */}
+        <div className="w-full bg-white dark:bg-steel-800 rounded-lg p-4 border border-steel-200 dark:border-steel-700 shadow-sm transition-colors flex flex-col gap-2 relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-1 h-full bg-steel-400 dark:bg-steel-600"></div>
+          <h3 className="text-xs font-bold uppercase tracking-widest text-steel-400 dark:text-steel-500 pl-2">Live Activity</h3>
+          <div className="flex flex-col gap-1 pr-2 max-h-[88px] overflow-y-auto font-mono text-xs text-steel-500 dark:text-steel-400 pointer-events-auto custom-scrollbar pl-2">
+            {activities.length === 0 ? (
+              <div className="opacity-50">No recent activity.</div>
+            ) : (
+              activities.map(act => (
+                <div key={act.id} className="truncate">
+                  <span className="opacity-50">[{formatActivityTime(act.timestamp)}]</span> {'>'} <span className="font-semibold text-steel-700 dark:text-steel-300">{act.userName}</span> {act.action} <span className="italic text-steel-600 dark:text-steel-300">"{act.target}"</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <form onSubmit={handleCreateProject} className="flex items-center gap-4 w-full">
+          <input
+            type="text"
+            value={newProjectTitle}
+            onChange={(e) => setNewProjectTitle(e.target.value)}
+            placeholder="Name your new project..."
+            className="flex-1 bg-transparent border-0 border-b border-steel-200 dark:border-steel-700 focus:border-steel-400 dark:focus:border-steel-500 focus:ring-0 outline-none text-steel-800 dark:text-steel-50 placeholder:text-steel-400 py-3 text-lg transition-colors"
+          />
+          <button
+            type="submit"
+            disabled={!newProjectTitle.trim()}
+            className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 px-6 py-2.5 rounded-md font-medium hover:bg-steel-700 dark:hover:bg-steel-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0 shadow-sm"
+          >
+            Create Project
+          </button>
+        </form>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
+          {projects.length === 0 ? (
+            <div className="col-span-full py-12 text-center text-steel-500 dark:text-steel-400 text-sm">
+              No projects found. Create one above!
+            </div>
+          ) : (
+            projects.map(p => {
+              const progress = getProjectProgress(p.id)
+              
+              return (
+                <div 
+                  key={p.id}
+                  onClick={() => setSelectedProjectId(p.id)}
+                  className="bg-white dark:bg-steel-800 border border-steel-200 dark:border-steel-700 rounded-lg p-5 flex flex-col cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-200 group"
+                >
+                  <div className="flex items-start justify-between mb-4 gap-2">
+                    <h3 className="text-lg font-bold text-steel-800 dark:text-steel-100 transition-colors truncate">
+                      {p.title}
+                    </h3>
+                    {renderHealthIndicator(p.healthStatus || 'on_track')}
+                  </div>
+                  
+                  <div className="flex flex-col gap-2 mt-auto">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-steel-500 transition-colors">Progress</span>
+                      <span className="text-xs font-semibold text-steel-600 dark:text-steel-300">{progress}%</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-steel-100 dark:bg-steel-700 rounded-full overflow-hidden transition-colors flex shrink-0 border border-transparent">
+                      <div 
+                        className="h-full bg-steel-800 dark:bg-steel-200 transition-all duration-500 ease-in-out" 
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex -space-x-2 overflow-hidden mt-6">
+                    {p.members?.slice(0, 5).map((m, i) => (
+                      <div 
+                        key={i} 
+                        className="inline-block h-6 w-6 rounded-full ring-2 ring-white dark:ring-steel-800 bg-steel-200 dark:bg-steel-600 text-[9px] flex items-center justify-center font-bold text-steel-700 dark:text-steel-300 shrink-0"
+                        title={m.email}
+                      >
+                        {m.email.substring(0, 2).toUpperCase()}
+                      </div>
+                    ))}
+                    {p.members?.length > 5 && (
+                      <div className="inline-block h-6 w-6 rounded-full ring-2 ring-white dark:ring-steel-800 bg-steel-100 dark:bg-steel-700 text-[9px] flex items-center justify-center font-bold text-steel-500 dark:text-steel-400 shrink-0">
+                        +{p.members.length - 5}
+                      </div>
+                    )}
+                  </div>
+
+                </div>
+              )
+            })
+          )}
+        </div>
+
+      </div>
+    </div>
+  )
+}

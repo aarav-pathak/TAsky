@@ -1,0 +1,365 @@
+import { useState, useEffect, useRef } from 'react'
+import { db } from '../lib/firebase'
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore'
+import { useAuth } from '../contexts/AuthContext'
+import { useTheme } from '../contexts/ThemeContext'
+import { Plus } from 'lucide-react'
+import { cn } from '../lib/utils'
+
+import { Tldraw } from '@tldraw/tldraw'
+import '@tldraw/tldraw/tldraw.css'
+
+export default function NotesPage() {
+  const { user } = useAuth()
+  const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
+  const { theme } = useTheme()
+  
+  const [notes, setNotes] = useState([])
+  const [activeNoteId, setActiveNoteId] = useState(null)
+  const activeNote = notes.find(n => n.id === activeNoteId) || null
+  
+  const [title, setTitle] = useState('')
+  const [content, setContent] = useState('')
+  const [viewMode, setViewMode] = useState('text') // 'text' | 'canvas'
+  const [filterTab, setFilterTab] = useState('my') // 'my' | 'team'
+  const [initialData, setInitialData] = useState(null)
+
+  const [editor, setEditor] = useState(null)
+  const [isSavingCanvas, setIsSavingCanvas] = useState(false)
+  const typingTimeoutRef = useRef(null)
+
+  // Fetch notes
+  useEffect(() => {
+    if (!user) return
+
+    const q = query(collection(db, 'notes'))
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetchedNotes = []
+      snapshot.forEach((doc) => {
+        // Handle backwards compatibility (userId vs authorId)
+        const data = doc.data()
+        const isAuthor = data.authorId === user.uid || data.userId === user.uid
+        const isTeam = data.visibility === 'team'
+        
+        if (isAuthor || isTeam) {
+          fetchedNotes.push({ id: doc.id, ...data })
+        }
+      })
+      
+      fetchedNotes.sort((a, b) => {
+        const timeA = a.updatedAt?.toMillis ? a.updatedAt.toMillis() : 0
+        const timeB = b.updatedAt?.toMillis ? b.updatedAt.toMillis() : 0
+        return timeB - timeA
+      })
+      
+      setNotes(fetchedNotes)
+
+      if (!activeNoteId && fetchedNotes.length > 0) {
+        const first = fetchedNotes[0]
+        setActiveNoteId(first.id)
+        setTitle(first.title || '')
+        setContent(first.content || '')
+      }
+    })
+
+    return () => unsubscribe()
+  }, [user, activeNoteId])
+
+  // Sync Tldraw editor theme
+  useEffect(() => {
+    if (!editor) return
+    editor.user.updateUserPreferences({ colorScheme: theme })
+  }, [editor, theme])
+
+  const handleSelectNote = (note) => {
+    if (activeNoteId === note.id) return
+    setActiveNoteId(note.id)
+    setTitle(note.title || '')
+    setContent(note.content || '')
+    
+    if (note.canvasData) {
+      setInitialData(JSON.parse(note.canvasData))
+    } else {
+      setInitialData(null)
+    }
+  }
+
+  const handleNewNote = async () => {
+    try {
+      const docRef = await addDoc(collection(db, 'notes'), {
+        title: '',
+        content: '',
+        userId: user.uid,
+        authorId: user.uid,
+        projectId: null,
+        visibility: 'private',
+        lastEditedBy: userName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastEditedAt: serverTimestamp()
+      })
+      setActiveNoteId(docRef.id)
+      setTitle('')
+      setContent('')
+      setInitialData(null)
+      setViewMode('text')
+    } catch (error) {
+      console.error("Error creating new note: ", error)
+    }
+  }
+
+  const handleUpdateMeta = async (fieldsToUpdate) => {
+    if (!activeNoteId) return
+    try {
+      const noteRef = doc(db, 'notes', activeNoteId)
+      await updateDoc(noteRef, {
+        ...fieldsToUpdate,
+        lastEditedBy: userName,
+        updatedAt: serverTimestamp(),
+        lastEditedAt: serverTimestamp()
+      })
+    } catch (error) {
+      console.error("Error updating note meta: ", error)
+    }
+  }
+
+  const triggerAutoSave = (newTitle, newContent) => {
+    setTitle(newTitle)
+    setContent(newContent)
+
+    if (!activeNoteId) return
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+    }
+
+    typingTimeoutRef.current = setTimeout(async () => {
+      try {
+        const noteRef = doc(db, 'notes', activeNoteId)
+        await updateDoc(noteRef, {
+          title: newTitle,
+          content: newContent,
+          lastEditedBy: userName,
+          updatedAt: serverTimestamp(),
+          lastEditedAt: serverTimestamp()
+        })
+      } catch (error) {
+        console.error("Error auto-saving text: ", error)
+      }
+    }, 1000)
+  }
+
+  const handleSaveCanvas = async () => {
+    if (!editor || !activeNoteId) return
+    setIsSavingCanvas(true)
+    try {
+      const snapshot = editor.store.getSnapshot()
+      const noteRef = doc(db, 'notes', activeNoteId)
+      await updateDoc(noteRef, {
+        canvasData: JSON.stringify(snapshot),
+        lastEditedBy: userName,
+        updatedAt: serverTimestamp(),
+        lastEditedAt: serverTimestamp()
+      })
+    } catch (error) {
+      console.error("Error saving canvas: ", error)
+    } finally {
+      setIsSavingCanvas(false)
+    }
+  }
+
+  // Filter logic
+  const filteredNotes = notes.filter(n => {
+    if (filterTab === 'my') {
+      return (n.authorId === user.uid || n.userId === user.uid)
+    } else {
+      return n.visibility === 'team'
+    }
+  })
+
+  const formatLastEdited = (timestamp) => {
+    if (!timestamp?.toDate) return 'Unknown'
+    const d = timestamp.toDate()
+    return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-8rem)] bg-white dark:bg-steel-800 rounded-xl border border-steel-200 dark:border-steel-700 overflow-hidden shadow-sm transition-colors">
+      
+      {/* Left Sidebar (30%) */}
+      <div className="w-[30%] min-w-[250px] flex flex-col border-r border-steel-200 dark:border-steel-700 bg-steel-50/30 dark:bg-steel-900/50 transition-colors">
+        
+        <div className="p-4 border-b border-steel-200 dark:border-steel-700 transition-colors flex flex-col gap-3">
+          <button 
+            onClick={handleNewNote}
+            className="w-full flex items-center justify-center gap-2 bg-steel-800 dark:bg-steel-50 text-white dark:text-steel-900 rounded-md py-2 text-sm font-medium hover:bg-steel-700 dark:hover:bg-steel-200 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            New Note
+          </button>
+
+          <div className="flex items-center gap-4 border-b border-steel-200 dark:border-steel-700 pb-1 mt-1 transition-colors">
+            <button
+              onClick={() => setFilterTab('my')}
+              className={cn("text-xs font-semibold uppercase tracking-wider pb-1.5 transition-colors border-b-2",
+                filterTab === 'my' ? "text-steel-800 dark:text-steel-100 border-steel-800 dark:border-steel-100" : "text-steel-400 border-transparent hover:text-steel-600 dark:hover:text-steel-300"
+              )}
+            >
+              My Notes
+            </button>
+            <button
+              onClick={() => setFilterTab('team')}
+              className={cn("text-xs font-semibold uppercase tracking-wider pb-1.5 transition-colors border-b-2",
+                filterTab === 'team' ? "text-steel-800 dark:text-steel-100 border-steel-800 dark:border-steel-100" : "text-steel-400 border-transparent hover:text-steel-600 dark:hover:text-steel-300"
+              )}
+            >
+              Team Notes
+            </button>
+          </div>
+        </div>
+        
+        <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1">
+          {filteredNotes.length === 0 ? (
+            <div className="text-center p-4 text-steel-400 dark:text-steel-500 text-sm transition-colors">
+              No notes found.
+            </div>
+          ) : (
+            filteredNotes.map((note) => (
+              <div 
+                key={note.id}
+                onClick={() => handleSelectNote(note)}
+                className={cn(
+                  "px-3 py-3 rounded-lg cursor-pointer transition-colors flex flex-col gap-1",
+                  activeNoteId === note.id 
+                    ? "bg-white dark:bg-steel-700 border border-steel-200 dark:border-steel-600 shadow-sm" 
+                    : "border border-transparent hover:bg-steel-100/50 dark:hover:bg-steel-800/50 text-steel-600 dark:text-steel-400"
+                )}
+              >
+                <div className={cn(
+                  "text-sm font-medium truncate transition-colors",
+                  activeNoteId === note.id ? "text-steel-800 dark:text-steel-50" : "text-steel-700 dark:text-steel-300"
+                )}>
+                  {note.title || "Untitled Note"}
+                </div>
+                <div className="flex items-center justify-between mt-1">
+                  <div className="text-xs text-steel-400 dark:text-steel-500 truncate transition-colors max-w-[70%]">
+                    {note.content || "No text"}
+                  </div>
+                  {note.visibility === 'team' && (
+                    <span className="text-[9px] bg-steel-200 dark:bg-steel-600 text-steel-700 dark:text-steel-300 px-1.5 py-0.5 rounded ml-1 shrink-0">Team</span>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Right Editor (70%) */}
+      <div className="flex-1 flex flex-col bg-white dark:bg-steel-800 transition-colors">
+        {!activeNoteId || !activeNote ? (
+          <div className="flex-1 flex items-center justify-center text-steel-400 dark:text-steel-500 transition-colors">
+            Select a note or create a new one
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col overflow-hidden relative">
+            
+            <div className="flex flex-col shrink-0">
+              {/* Note Title */}
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => triggerAutoSave(e.target.value, content)}
+                placeholder="Note Title"
+                className="text-3xl font-semibold bg-transparent outline-none p-6 pb-2 text-steel-800 dark:text-steel-100 placeholder:text-steel-300 dark:placeholder:text-steel-600 transition-colors"
+                disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
+              />
+              
+              {/* Metadata Bar */}
+              <div className="px-6 flex items-center justify-between border-b border-steel-200 dark:border-steel-700 pb-4 mb-2 transition-colors">
+                <div className="flex gap-4 items-center">
+                  
+                  {/* Feature 1: Project Dropdown */}
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={activeNote.projectId || ''}
+                      onChange={(e) => handleUpdateMeta({ projectId: e.target.value || null })}
+                      className="bg-transparent text-sm text-steel-600 dark:text-steel-300 outline-none border border-steel-200 dark:border-steel-600 rounded px-2 py-1 transition-colors cursor-pointer"
+                      disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
+                    >
+                      <option value="">No Project</option>
+                      <option value="p_frontend">Frontend Redesign</option>
+                      <option value="p_backend">Backend Migration</option>
+                      <option value="p_marketing">Marketing Campaign</option>
+                    </select>
+                  </div>
+
+                  {/* Feature 2: Visibility Toggle */}
+                  <button
+                    onClick={() => handleUpdateMeta({ visibility: activeNote.visibility === 'private' ? 'team' : 'private' })}
+                    disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
+                    className="flex items-center gap-1.5 bg-steel-100 dark:bg-steel-700 text-steel-700 dark:text-steel-300 text-sm px-3 py-1 rounded border border-steel-200 dark:border-steel-600 hover:bg-steel-200 dark:hover:bg-steel-600 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {activeNote.visibility === 'private' ? '🔒 Private' : '🌐 Team Sync'}
+                  </button>
+
+                  <button
+                    onClick={() => setViewMode(viewMode === 'text' ? 'canvas' : 'text')}
+                    className="bg-steel-100 dark:bg-steel-800 text-steel-800 dark:text-steel-100 text-sm px-3 py-1 rounded border border-steel-200 dark:border-steel-700 hover:bg-steel-200 dark:hover:bg-steel-700 transition-colors font-medium ml-2"
+                  >
+                    {viewMode === 'text' ? '🎨 Canvas Mode' : '📝 Text Mode'}
+                  </button>
+
+                  {viewMode === 'canvas' && (
+                    <button
+                      onClick={handleSaveCanvas}
+                      disabled={isSavingCanvas || (filterTab === 'team' && activeNote.authorId !== user.uid)}
+                      className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 text-sm px-3 py-1 rounded font-medium disabled:opacity-50 transition-colors"
+                    >
+                      {isSavingCanvas ? 'Saving...' : '💾 Save Canvas'}
+                    </button>
+                  )}
+                </div>
+
+                {/* Attribution & History */}
+                <div className="text-[10px] text-steel-500 font-medium">
+                  Last edited by {activeNote.lastEditedBy || 'Unknown'} at {formatLastEdited(activeNote.lastEditedAt)}
+                </div>
+              </div>
+              
+            </div>
+
+            {/* Conditional Rendering */}
+            {viewMode === 'text' ? (
+              <textarea
+                value={content}
+                onChange={(e) => triggerAutoSave(title, e.target.value)}
+                disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
+                placeholder="Start typing..."
+                className="flex-1 w-full p-6 bg-transparent outline-none resize-none text-steel-700 dark:text-steel-300 placeholder:text-steel-300 dark:placeholder:text-steel-600 leading-relaxed transition-colors disabled:opacity-75 disabled:cursor-not-allowed"
+              />
+            ) : (
+              <div className="flex-1 relative w-full bg-white dark:bg-steel-900 transition-colors">
+                {/* Re-mount Tldraw on activeNoteId change to handle fresh loads smoothly */}
+                <Tldraw 
+                  key={`tldraw-${activeNoteId}`} 
+                  onMount={(editorInstance) => {
+                    setEditor(editorInstance)
+                    if (activeNote.canvasData) {
+                      const snap = JSON.parse(activeNote.canvasData)
+                      editorInstance.store.loadSnapshot(snap)
+                    }
+                  }} 
+                  isReadonly={filterTab === 'team' && activeNote.authorId !== user.uid}
+                />
+              </div>
+            )}
+
+          </div>
+        )}
+      </div>
+
+    </div>
+  )
+}
