@@ -171,13 +171,20 @@ export default function DashboardPage() {
     const project = projects.find(p => p.id === selectedProjectId)
     if (!project) return
 
-    const newMemberParams = { uid: `pending_${newMemberEmail}`, email: newMemberEmail.trim(), designation: 'Member' }
+    const email = newMemberEmail.trim()
+    const newMemberParams = { uid: `pending_${email}`, email: email, designation: 'Member' }
     
     try {
       await updateDoc(doc(db, 'projects', selectedProjectId), {
         members: [...(project.members || []), newMemberParams]
       })
-      await logActivity('added a team member to', project.title)
+      await logActivity('invited', email)
+      
+      // Trigger mailto invitation
+      const subject = encodeURIComponent(`Invitation to join project: ${project.title}`)
+      const body = encodeURIComponent(`Hello,\n\nI would like to invite you to collaborate on "${project.title}" on TaskFlow.\n\nYou can join the project here: ${window.location.origin}\n\nBest regards,\n${userName} (${user.email})`)
+      window.location.href = `mailto:${email}?subject=${subject}&body=${body}`
+      
       setNewMemberEmail('')
     } catch (err) {
       console.error(err)
@@ -500,17 +507,34 @@ export default function DashboardPage() {
     <div className="w-full h-full bg-steel-50 dark:bg-steel-900 flex flex-col items-center pt-8 px-4 transition-colors overflow-y-auto">
       <div className="w-full max-w-5xl flex flex-col gap-6 pb-12">
         
-        {/* Live Activity Ticker */}
-        <div className="w-full bg-white dark:bg-steel-800 rounded-lg p-4 border border-steel-200 dark:border-steel-700 shadow-sm transition-colors flex flex-col gap-2 relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-1 h-full bg-steel-400 dark:bg-steel-600"></div>
-          <h3 className="text-xs font-bold uppercase tracking-widest text-steel-400 dark:text-steel-500 pl-2">Live Activity</h3>
-          <div className="flex flex-col gap-1 pr-2 max-h-[88px] overflow-y-auto font-mono text-xs text-steel-500 dark:text-steel-400 pointer-events-auto custom-scrollbar pl-2">
+        {/* Live Activity Feed */}
+        <div className="w-full bg-white dark:bg-steel-800 rounded-lg p-4 border border-steel-200 dark:border-steel-700 shadow-sm transition-colors">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[10px] font-bold uppercase tracking-widest text-steel-400 dark:text-steel-500 flex items-center gap-2">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live Activity
+            </h3>
+          </div>
+          <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto pr-1">
             {activities.length === 0 ? (
-              <div className="opacity-50">No recent activity.</div>
+              <div className="text-steel-400 dark:text-steel-500 text-sm italic py-2">No recent activity yet.</div>
             ) : (
               activities.map(act => (
-                <div key={act.id} className="truncate">
-                  <span className="opacity-50">[{formatActivityTime(act.timestamp)}]</span> {'>'} <span className="font-semibold text-steel-700 dark:text-steel-300">{act.userName}</span> {act.action} <span className="italic text-steel-600 dark:text-steel-300">"{act.target}"</span>
+                <div key={act.id} className="flex items-center gap-3 py-1.5 border-b border-steel-100 dark:border-steel-700/50 last:border-0">
+                  {/* Avatar */}
+                  <div className="w-6 h-6 rounded-full bg-steel-200 dark:bg-steel-600 text-[9px] font-bold text-steel-700 dark:text-steel-200 flex items-center justify-center shrink-0 uppercase">
+                    {act.userName?.substring(0, 2) || '??'}
+                  </div>
+                  {/* Text */}
+                  <div className="flex-1 min-w-0">
+                    <span className="text-sm font-semibold text-steel-800 dark:text-steel-100">{act.userName}</span>
+                    <span className="text-sm text-steel-500 dark:text-steel-400"> {act.action} </span>
+                    <span className="text-sm font-medium text-steel-700 dark:text-steel-300 italic">"{act.target}"</span>
+                  </div>
+                  {/* Time */}
+                  <span className="text-[10px] text-steel-400 dark:text-steel-500 shrink-0 tabular-nums">
+                    {formatActivityTime(act.timestamp)}
+                  </span>
                 </div>
               ))
             )}

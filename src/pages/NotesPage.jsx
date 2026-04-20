@@ -1,9 +1,10 @@
+// src/pages/NotesPage.jsx [Modified: 2026-04-20_11:19:20]
 import { useState, useEffect, useRef } from 'react'
 import { db } from '../lib/firebase'
-import { collection, query, onSnapshot, addDoc, doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore'
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, serverTimestamp, getDoc, deleteDoc } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
-import { Plus, Settings, Maximize2, Minimize2 } from 'lucide-react'
+import { Plus, Settings, Maximize2, Minimize2, Trash2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import FloatingActionMenu from '../components/ui/floating-action-menu'
 import { LiquidButton } from '../components/ui/liquid-glass-button'
@@ -25,6 +26,7 @@ export default function NotesPage() {
   const [viewMode, setViewMode] = useState('text') // 'text' | 'canvas'
   const [filterTab, setFilterTab] = useState('my') // 'my' | 'team'
   const [initialData, setInitialData] = useState(null)
+  const [projects, setProjects] = useState([])
 
   const [editor, setEditor] = useState(null)
   const [isSavingCanvas, setIsSavingCanvas] = useState(false)
@@ -92,6 +94,25 @@ export default function NotesPage() {
     return () => unsubscribe()
   }, [user, activeNoteId])
 
+  // Fetch projects for dropdown
+  useEffect(() => {
+    if (!user) return
+    const q = query(collection(db, 'projects'))
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const projData = []
+      snapshot.forEach(d => {
+        const data = d.data()
+        const isLeader = data.leaderId === user.uid
+        const isMember = data.members?.some(m => m.uid === user.uid || m.email === user.email)
+        if (isLeader || isMember) {
+          projData.push({ id: d.id, ...data })
+        }
+      })
+      setProjects(projData)
+    })
+    return () => unsubscribe()
+  }, [user])
+
   // Sync Tldraw editor theme
   useEffect(() => {
     if (!editor) return
@@ -132,6 +153,18 @@ export default function NotesPage() {
       setViewMode('text')
     } catch (error) {
       console.error("Error creating new note: ", error)
+    }
+  }
+
+  const handleDeleteNote = async () => {
+    if (!activeNoteId || !window.confirm('Delete this note permanently?')) return
+    try {
+      await deleteDoc(doc(db, 'notes', activeNoteId))
+      setActiveNoteId(null)
+      setTitle('')
+      setContent('')
+    } catch (error) {
+      console.error("Error deleting note: ", error)
     }
   }
 
@@ -302,14 +335,15 @@ export default function NotesPage() {
                 disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
               />
               
-              {/* Metadata Bar */}
-              <div className="px-6 flex items-center justify-between border-b border-steel-200 dark:border-steel-700 pb-4 mb-2 transition-colors">
+                  <div className="px-6 flex items-center justify-between border-b border-steel-200 dark:border-steel-700 pb-4 mb-2 transition-colors">
                 <div className="flex gap-4 items-center">
                   
                   {/* Feature 1: Project Dropdown */}
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-steel-500 uppercase tracking-wider">
-                      {activeNote.projectId ? `Project: ${activeNote.projectId}` : "No Project"}
+                      {activeNote.projectId 
+                        ? `Project: ${projects.find(p => p.id === activeNote.projectId)?.title || "Unknown"}` 
+                        : "No Project"}
                     </span>
                     <FloatingActionMenu
                       className="relative bottom-auto right-auto"
@@ -317,9 +351,10 @@ export default function NotesPage() {
                       icon={Settings}
                       options={[
                         { label: "No Project", onClick: () => handleUpdateMeta({ projectId: null }) },
-                        { label: "Frontend Redesign", onClick: () => handleUpdateMeta({ projectId: "p_frontend" }) },
-                        { label: "Backend Migration", onClick: () => handleUpdateMeta({ projectId: "p_backend" }) },
-                        { label: "Marketing Campaign", onClick: () => handleUpdateMeta({ projectId: "p_marketing" }) }
+                        ...projects.map(p => ({
+                          label: p.title,
+                          onClick: () => handleUpdateMeta({ projectId: p.id })
+                        }))
                       ]}
                     />
                   </div>
@@ -338,6 +373,15 @@ export default function NotesPage() {
                     size="sm"
                   >
                     {viewMode === 'text' ? '🎨 Canvas Mode' : '📝 Text Mode'}
+                  </LiquidButton>
+
+                  <LiquidButton
+                    onClick={handleDeleteNote}
+                    variant="destructive"
+                    size="sm"
+                    className="bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white"
+                  >
+                    <Trash2 className="w-4 h-4" />
                   </LiquidButton>
 
                   {viewMode === 'canvas' && (
