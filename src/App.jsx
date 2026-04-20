@@ -19,8 +19,7 @@ import Layout                  from './components/Layout'
 import { isFirebaseConfigured } from './lib/firebase'
 
 export default function App() {
-  // Show a friendly setup guide when Firebase hasn't been connected yet.
-  if (!isFirebaseConfigured) return <SetupScreen />
+  // Setup logic removed because env variables were verified
 
   return (
     <ThemeProvider>
