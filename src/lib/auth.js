@@ -6,6 +6,7 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   signOut,
@@ -24,8 +25,8 @@ export const signInWithEmail = (email, password) => {
 
 export const signInWithGoogle = () => {
   if (!auth) throw new Error('Firebase not configured.')
-  // Use redirect instead of popup — avoids browser popup-blocking issues
-  return signInWithRedirect(auth, googleProvider)
+  // Use popup instead of redirect — provides immediate feedback and works better on Vercel/localhost
+  return signInWithPopup(auth, googleProvider)
 }
 
 export const handleGoogleRedirectResult = () => {

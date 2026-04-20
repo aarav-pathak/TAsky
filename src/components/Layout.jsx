@@ -15,30 +15,8 @@ export default function Layout() {
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
-  const [isLeader, setIsLeader] = useState(false)
 
-  useEffect(() => {
-    if (!user) return
-
-    const checkLeaderStatus = async () => {
-      const userRef = doc(db, 'users', user.uid)
-      const userSnap = await getDoc(userRef)
-
-      if (userSnap.exists()) {
-        setIsLeader(userSnap.data().isLeader === true)
-      } else {
-        const isDefaultLeader = true 
-        await setDoc(userRef, {
-          email: user.email,
-          displayName: user.displayName,
-          isLeader: isDefaultLeader,
-        })
-        setIsLeader(isDefaultLeader)
-      }
-    }
-
-    checkLeaderStatus()
-  }, [user])
+  // Removed global leader status check, project leadership is now determined contextually
 
   const handleSignOut = async () => {
     await signOut(auth)

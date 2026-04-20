@@ -16,19 +16,21 @@ export default function AuthPage() {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
 
-  // Handle Google redirect result when browser comes back from Google
+  // Handle Google redirect result (fallback for mobile/legacy)
   useEffect(() => {
-    handleGoogleRedirectResult()
-      .then((result) => {
+    const checkRedirect = async () => {
+      try {
+        const result = await handleGoogleRedirectResult()
         if (result?.user) {
           navigate('/dashboard', { replace: true })
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         if (err?.code !== 'auth/no-auth-event') {
-          setError(err.message || 'Google sign-in failed')
+          console.error("Redirect error:", err)
         }
-      })
+      }
+    }
+    checkRedirect()
   }, [navigate])
 
   // Redirect if already logged in
@@ -75,10 +77,14 @@ export default function AuthPage() {
     setLoading(true)
     setError('')
     try {
-      // This triggers a full page redirect to Google — result handled in useEffect above
-      await signInWithGoogle()
+      const result = await signInWithGoogle()
+      if (result?.user) {
+        setStep('success')
+        setTimeout(() => navigate('/dashboard', { replace: true }), 1000)
+      }
     } catch (err) {
       setError(err.message || 'Google Auth failed')
+    } finally {
       setLoading(false)
     }
   }

@@ -52,18 +52,8 @@ export default function TeamPage() {
     }
   }, [user])
 
-  // Automatically add the current user as the Leader if not present in list
-  // For UI representation in this simple implementation
-  const displayMembers = [
-    {
-      id: 'current-user',
-      email: user?.email,
-      name: user?.displayName || user?.email?.split('@')[0],
-      role: 'Leader',
-      status: 'Active'
-    },
-    ...members
-  ]
+  // Only show members from the workspace_members collection
+  const displayMembers = members
 
   const handleInvite = async (e) => {
     e.preventDefault()
@@ -186,15 +176,9 @@ export default function TeamPage() {
                 </div>
 
                 <div>
-                  {member.role === 'Leader' ? (
-                    <span className="text-[10px] uppercase tracking-wider border border-steel-300 dark:border-steel-600 px-2 py-1 rounded text-steel-500 dark:text-steel-400 transition-colors">
-                      Leader
-                    </span>
-                  ) : (
-                    <span className="text-steel-400 dark:text-steel-500 text-xs uppercase tracking-wider font-medium transition-colors">
-                      Member
-                    </span>
-                  )}
+                  <span className="text-steel-400 dark:text-steel-500 text-xs uppercase tracking-wider font-medium transition-colors">
+                    {member.role || 'Member'}
+                  </span>
                 </div>
               </div>
             ))}
