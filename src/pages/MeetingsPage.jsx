@@ -3,6 +3,7 @@ import { db } from '../lib/firebase'
 import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { cn } from '../lib/utils'
+import { LiquidButton } from '../components/ui/liquid-glass-button'
 
 export default function MeetingsPage() {
   const { user } = useAuth()
@@ -169,13 +170,13 @@ export default function MeetingsPage() {
                 />
               </div>
 
-              <button
+              <LiquidButton
                 type="submit"
                 disabled={!title.trim() || !dateTime || !link.trim()}
-                className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 px-6 py-2.5 rounded-md text-sm font-medium hover:bg-steel-700 dark:hover:bg-steel-300 disabled:opacity-50 transition-colors shrink-0 w-full md:w-auto"
+                className="shrink-0 w-full md:w-auto"
               >
                 Schedule
-              </button>
+              </LiquidButton>
             </div>
 
           </form>
@@ -226,14 +227,15 @@ export default function MeetingsPage() {
                   </div>
 
                   <div className="mt-auto pt-4 border-t border-steel-100 dark:border-steel-700/50">
-                    <a
-                      href={meeting.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="bg-steel-100 dark:bg-steel-700 text-steel-800 dark:text-steel-100 hover:bg-steel-200 dark:hover:bg-steel-600 px-4 py-2 rounded text-sm text-center block w-full transition-colors font-medium border border-steel-200 dark:border-steel-600"
-                    >
-                      Join Meeting
-                    </a>
+                    <LiquidButton asChild className="w-full">
+                      <a
+                        href={meeting.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Join Meeting
+                      </a>
+                    </LiquidButton>
                   </div>
                 </div>
               )

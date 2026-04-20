@@ -3,8 +3,10 @@ import { db } from '../lib/firebase'
 import { collection, query, onSnapshot, addDoc, doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
-import { Plus } from 'lucide-react'
+import { Plus, Settings, Maximize2, Minimize2 } from 'lucide-react'
 import { cn } from '../lib/utils'
+import FloatingActionMenu from '../components/ui/floating-action-menu'
+import { LiquidButton } from '../components/ui/liquid-glass-button'
 
 import { Tldraw } from '@tldraw/tldraw'
 import '@tldraw/tldraw/tldraw.css'
@@ -27,6 +29,30 @@ export default function NotesPage() {
   const [editor, setEditor] = useState(null)
   const [isSavingCanvas, setIsSavingCanvas] = useState(false)
   const typingTimeoutRef = useRef(null)
+  
+  const canvasWrapperRef = useRef(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+
+  // Listen for fullscreen changes
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement)
+    }
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  }, [])
+
+  const toggleFullscreen = async () => {
+    if (!document.fullscreenElement) {
+      if (canvasWrapperRef.current?.requestFullscreen) {
+        await canvasWrapperRef.current.requestFullscreen()
+      }
+    } else {
+      if (document.exitFullscreen) {
+        await document.exitFullscreen()
+      }
+    }
+  }
 
   // Fetch notes
   useEffect(() => {
@@ -191,13 +217,13 @@ export default function NotesPage() {
       <div className="w-[30%] min-w-[250px] flex flex-col border-r border-steel-200 dark:border-steel-700 bg-steel-50/30 dark:bg-steel-900/50 transition-colors">
         
         <div className="p-4 border-b border-steel-200 dark:border-steel-700 transition-colors flex flex-col gap-3">
-          <button 
+          <LiquidButton 
             onClick={handleNewNote}
-            className="w-full flex items-center justify-center gap-2 bg-steel-800 dark:bg-steel-50 text-white dark:text-steel-900 rounded-md py-2 text-sm font-medium hover:bg-steel-700 dark:hover:bg-steel-200 transition-colors"
+            className="w-full"
           >
             <Plus className="w-4 h-4" />
             New Note
-          </button>
+          </LiquidButton>
 
           <div className="flex items-center gap-4 border-b border-steel-200 dark:border-steel-700 pb-1 mt-1 transition-colors">
             <button
@@ -282,43 +308,55 @@ export default function NotesPage() {
                   
                   {/* Feature 1: Project Dropdown */}
                   <div className="flex items-center gap-2">
-                    <select
-                      value={activeNote.projectId || ''}
-                      onChange={(e) => handleUpdateMeta({ projectId: e.target.value || null })}
-                      className="bg-transparent text-sm text-steel-600 dark:text-steel-300 outline-none border border-steel-200 dark:border-steel-600 rounded px-2 py-1 transition-colors cursor-pointer"
-                      disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
-                    >
-                      <option value="">No Project</option>
-                      <option value="p_frontend">Frontend Redesign</option>
-                      <option value="p_backend">Backend Migration</option>
-                      <option value="p_marketing">Marketing Campaign</option>
-                    </select>
+                    <span className="text-xs font-semibold text-steel-500 uppercase tracking-wider">
+                      {activeNote.projectId ? `Project: ${activeNote.projectId}` : "No Project"}
+                    </span>
+                    <FloatingActionMenu
+                      className="relative bottom-auto right-auto"
+                      direction="down"
+                      icon={Settings}
+                      options={[
+                        { label: "No Project", onClick: () => handleUpdateMeta({ projectId: null }) },
+                        { label: "Frontend Redesign", onClick: () => handleUpdateMeta({ projectId: "p_frontend" }) },
+                        { label: "Backend Migration", onClick: () => handleUpdateMeta({ projectId: "p_backend" }) },
+                        { label: "Marketing Campaign", onClick: () => handleUpdateMeta({ projectId: "p_marketing" }) }
+                      ]}
+                    />
                   </div>
 
                   {/* Feature 2: Visibility Toggle */}
-                  <button
+                  <LiquidButton
                     onClick={() => handleUpdateMeta({ visibility: activeNote.visibility === 'private' ? 'team' : 'private' })}
                     disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
-                    className="flex items-center gap-1.5 bg-steel-100 dark:bg-steel-700 text-steel-700 dark:text-steel-300 text-sm px-3 py-1 rounded border border-steel-200 dark:border-steel-600 hover:bg-steel-200 dark:hover:bg-steel-600 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    size="sm"
                   >
                     {activeNote.visibility === 'private' ? '🔒 Private' : '🌐 Team Sync'}
-                  </button>
+                  </LiquidButton>
 
-                  <button
+                  <LiquidButton
                     onClick={() => setViewMode(viewMode === 'text' ? 'canvas' : 'text')}
-                    className="bg-steel-100 dark:bg-steel-800 text-steel-800 dark:text-steel-100 text-sm px-3 py-1 rounded border border-steel-200 dark:border-steel-700 hover:bg-steel-200 dark:hover:bg-steel-700 transition-colors font-medium ml-2"
+                    size="sm"
                   >
                     {viewMode === 'text' ? '🎨 Canvas Mode' : '📝 Text Mode'}
-                  </button>
+                  </LiquidButton>
 
                   {viewMode === 'canvas' && (
-                    <button
-                      onClick={handleSaveCanvas}
-                      disabled={isSavingCanvas || (filterTab === 'team' && activeNote.authorId !== user.uid)}
-                      className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 text-sm px-3 py-1 rounded font-medium disabled:opacity-50 transition-colors"
-                    >
-                      {isSavingCanvas ? 'Saving...' : '💾 Save Canvas'}
-                    </button>
+                    <>
+                      <LiquidButton
+                        onClick={handleSaveCanvas}
+                        disabled={isSavingCanvas || (filterTab === 'team' && activeNote.authorId !== user.uid)}
+                        size="sm"
+                      >
+                        {isSavingCanvas ? 'Saving...' : '💾 Save Canvas'}
+                      </LiquidButton>
+                      <LiquidButton
+                        onClick={toggleFullscreen}
+                        size="icon"
+                        className="ml-2 w-8 h-8 px-0"
+                      >
+                        <Maximize2 className="w-4 h-4" />
+                      </LiquidButton>
+                    </>
                   )}
                 </div>
 
@@ -340,8 +378,7 @@ export default function NotesPage() {
                 className="flex-1 w-full p-6 bg-transparent outline-none resize-none text-steel-700 dark:text-steel-300 placeholder:text-steel-300 dark:placeholder:text-steel-600 leading-relaxed transition-colors disabled:opacity-75 disabled:cursor-not-allowed"
               />
             ) : (
-              <div className="flex-1 relative w-full bg-white dark:bg-steel-900 transition-colors">
-                {/* Re-mount Tldraw on activeNoteId change to handle fresh loads smoothly */}
+              <div ref={canvasWrapperRef} className="flex-1 relative w-full bg-white dark:bg-steel-900 transition-colors">
                 <Tldraw 
                   key={`tldraw-${activeNoteId}`} 
                   onMount={(editorInstance) => {
@@ -353,6 +390,15 @@ export default function NotesPage() {
                   }} 
                   isReadonly={filterTab === 'team' && activeNote.authorId !== user.uid}
                 />
+                
+                {isFullscreen && (
+                  <button 
+                    onClick={toggleFullscreen}
+                    className="absolute top-4 right-4 z-[9999] bg-steel-800 text-white p-2 rounded-lg shadow-lg hover:bg-steel-700"
+                  >
+                    <Minimize2 className="w-5 h-5" />
+                  </button>
+                )}
               </div>
             )}
 

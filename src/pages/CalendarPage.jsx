@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { db } from '../lib/firebase'
 import { collection, query, onSnapshot, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
-import { ChevronLeft, ChevronRight, X, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, Plus, Folder } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { ButtonWithIcon } from '../components/ui/button-with-icon'
+import FloatingActionMenu from '../components/ui/floating-action-menu'
 
 function getDaysInMonth(year, month) {
   return new Date(year, month + 1, 0).getDate()
@@ -384,17 +386,21 @@ export default function CalendarPage() {
         )}
       </div>
 
-      {/* Slide-Out Day Drawer */}
+      {/* Slide-Out Day Drawer / Bottom Sheet */}
       <div 
         className={cn(
-          "fixed inset-y-0 right-0 w-80 bg-white dark:bg-steel-900 border-l border-steel-200 dark:border-steel-700 p-6 shadow-2xl transition-transform duration-300 z-50 flex flex-col overflow-y-auto",
-          selectedDate ? "translate-x-0" : "translate-x-full"
+          "fixed bg-white dark:bg-steel-900 border-steel-200 dark:border-steel-700 shadow-2xl transition-transform duration-300 z-50 flex flex-col overflow-y-auto",
+          "inset-x-0 bottom-[80px] h-[70vh] rounded-t-3xl border-t px-6 pt-3 pb-6",
+          "md:inset-x-auto md:bottom-auto md:inset-y-0 md:right-0 md:h-[calc(100%-64px)] md:top-[64px] md:w-80 md:rounded-none md:border-l md:border-t-0 md:p-6",
+          selectedDate ? "translate-y-0 md:translate-y-0 md:translate-x-0" : "translate-y-[150%] md:translate-y-0 md:translate-x-full"
         )}
-        style={{ top: '64px' }}
       >
+        {/* Mobile drag handle indicator */}
+        <div className="w-12 h-1.5 bg-steel-300 dark:bg-steel-600 rounded-full mx-auto md:hidden mb-4 shrink-0" />
+
         <button 
           onClick={() => setSelectedDate(null)}
-          className="absolute top-4 right-4 p-2 rounded-md hover:bg-steel-100 dark:hover:bg-steel-800 text-steel-500 dark:text-steel-400 transition-colors"
+          className="absolute top-4 right-4 md:top-4 md:right-4 p-2 rounded-md hover:bg-steel-100 dark:hover:bg-steel-800 text-steel-500 dark:text-steel-400 transition-colors hidden md:block"
         >
           <X className="w-5 h-5" />
         </button>
@@ -418,24 +424,31 @@ export default function CalendarPage() {
                 className="w-full bg-transparent border-0 border-b border-steel-300 dark:border-steel-600 focus:border-steel-800 dark:focus:border-steel-300 focus:ring-0 outline-none text-steel-800 dark:text-steel-50 py-1 text-sm transition-colors"
               />
               
-              <select
-                value={newItemProject}
-                onChange={(e) => setNewItemProject(e.target.value)}
-                className="w-full bg-transparent border-0 border-b border-steel-300 dark:border-steel-600 focus:border-steel-800 dark:focus:border-steel-300 focus:ring-0 outline-none text-steel-800 dark:text-steel-50 py-1 text-sm transition-colors cursor-pointer"
-              >
-                <option value="">General / No Project</option>
-                {projects.map(p => (
-                  <option key={p.id} value={p.id}>{p.title}</option>
-                ))}
-              </select>
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-xs font-semibold text-steel-500 uppercase tracking-wider">
+                  {newItemProject ? `Project: ${projects.find(p => p.id === newItemProject)?.title || newItemProject}` : "No Project"}
+                </span>
+                <FloatingActionMenu
+                  className="relative bottom-auto right-auto"
+                  direction="down"
+                  icon={Folder}
+                  options={[
+                    { label: "General / No Project", onClick: () => setNewItemProject("") },
+                    ...projects.map(p => ({
+                      label: p.title,
+                      onClick: () => setNewItemProject(p.id)
+                    }))
+                  ]}
+                />
+              </div>
 
-              <button 
+              <ButtonWithIcon 
                 type="submit" 
                 disabled={!newItemTitle.trim()}
-                className="mt-2 w-full flex items-center justify-center gap-1 bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 rounded py-1.5 text-xs font-semibold hover:bg-steel-700 dark:hover:bg-steel-300 disabled:opacity-50 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" /> Save
-              </button>
+                title="Save Task"
+                icon={Plus}
+                className="mt-2 w-[calc(100%-8px)]"
+              />
             </form>
 
             <div className="flex-1 flex flex-col gap-6">

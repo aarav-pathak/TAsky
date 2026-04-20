@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react'
 import { db } from '../lib/firebase'
 import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, orderBy, limit } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
-import { Check, Trash2, ArrowLeft, Plus } from 'lucide-react'
+import { Check, Trash2, ArrowLeft, Plus, Settings } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { ButtonWithIcon } from '../components/ui/button-with-icon'
+import FloatingActionMenu from '../components/ui/floating-action-menu'
+import { LiquidButton } from '../components/ui/liquid-glass-button'
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -312,21 +315,19 @@ export default function DashboardPage() {
                 {activeProject.title}
               </h1>
               {isLeader ? (
-                <select
-                  value={activeProject.healthStatus || 'on_track'}
-                  onChange={(e) => handleHealthChange(e.target.value)}
-                  className={cn(
-                    "bg-transparent text-xs uppercase font-bold tracking-widest border rounded px-2 py-1 outline-none transition-colors cursor-pointer",
-                    activeProject.healthStatus === 'on_track' ? "text-emerald-500 border-emerald-500/30" :
-                    activeProject.healthStatus === 'review' ? "text-amber-500 border-amber-500/30" :
-                    activeProject.healthStatus === 'blocked' ? "text-rose-500 border-rose-500/30" :
-                    "text-steel-500 border-steel-500/30"
-                  )}
-                >
-                  <option value="on_track">🟢 On Track</option>
-                  <option value="review">🟡 Review</option>
-                  <option value="blocked">🔴 Blocked</option>
-                </select>
+                <div className="flex items-center gap-3">
+                  {renderHealthIndicator(activeProject.healthStatus || 'on_track')}
+                  <FloatingActionMenu
+                    className="relative bottom-auto right-auto"
+                    direction="down"
+                    icon={Settings}
+                    options={[
+                      { label: "🟢 On Track", onClick: () => handleHealthChange("on_track") },
+                      { label: "🟡 Review", onClick: () => handleHealthChange("review") },
+                      { label: "🔴 Blocked", onClick: () => handleHealthChange("blocked") },
+                    ]}
+                  />
+                </div>
               ) : (
                 renderHealthIndicator(activeProject.healthStatus || 'on_track')
               )}
@@ -478,9 +479,9 @@ export default function DashboardPage() {
                       placeholder="Invite email..."
                       className="flex-1 bg-transparent border border-steel-200 dark:border-steel-600 rounded px-2 py-1.5 focus:border-steel-400 focus:ring-0 outline-none text-xs text-steel-800 dark:text-steel-50 transition-colors"
                     />
-                    <button type="submit" className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 rounded p-1.5 hover:bg-steel-700 dark:hover:bg-steel-300 transition-colors shrink-0">
+                    <LiquidButton type="submit" size="icon" className="shrink-0 p-1">
                       <Plus className="w-4 h-4" />
-                    </button>
+                    </LiquidButton>
                   </form>
                 )}
 
@@ -523,16 +524,14 @@ export default function DashboardPage() {
             placeholder="Name your new project..."
             className="flex-1 bg-transparent border-0 border-b border-steel-200 dark:border-steel-700 focus:border-steel-400 dark:focus:border-steel-500 focus:ring-0 outline-none text-steel-800 dark:text-steel-50 placeholder:text-steel-400 py-3 text-lg transition-colors"
           />
-          <button
+          <ButtonWithIcon 
             type="submit"
             disabled={!newProjectTitle.trim()}
-            className="bg-steel-800 dark:bg-steel-200 text-white dark:text-steel-900 px-6 py-2.5 rounded-md font-medium hover:bg-steel-700 dark:hover:bg-steel-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0 shadow-sm"
-          >
-            Create Project
-          </button>
+            title="Create Project"
+          />
         </form>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
           {projects.length === 0 ? (
             <div className="col-span-full py-12 text-center text-steel-500 dark:text-steel-400 text-sm">
               No projects found. Create one above!
@@ -542,10 +541,11 @@ export default function DashboardPage() {
               const progress = getProjectProgress(p.id)
               
               return (
-                <div 
+                <motion.div 
+                  layout
                   key={p.id}
                   onClick={() => setSelectedProjectId(p.id)}
-                  className="bg-white dark:bg-steel-800 border border-steel-200 dark:border-steel-700 rounded-lg p-5 flex flex-col cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-200 group"
+                  className="bg-white dark:bg-steel-800 border border-steel-200 dark:border-steel-700 rounded-lg px-4 py-5 md:p-6 flex flex-col cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-200 group w-full"
                 >
                   <div className="flex items-start justify-between mb-4 gap-2">
                     <h3 className="text-lg font-bold text-steel-800 dark:text-steel-100 transition-colors truncate">
@@ -583,8 +583,7 @@ export default function DashboardPage() {
                       </div>
                     )}
                   </div>
-
-                </div>
+                </motion.div>
               )
             })
           )}
