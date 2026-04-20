@@ -30,9 +30,12 @@ export default function NotesPage() {
 
   const [editor, setEditor] = useState(null)
   const [isSavingCanvas, setIsSavingCanvas] = useState(false)
+  const [isSavingText, setIsSavingText] = useState(false)
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState(true)
   const typingTimeoutRef = useRef(null)
   
   const canvasWrapperRef = useRef(null)
+  const canvasAutoSaveTimeoutRef = useRef(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMobileListView, setIsMobileListView] = useState(true)
 
@@ -120,11 +123,78 @@ export default function NotesPage() {
     editor.user.updateUserPreferences({ colorScheme: theme })
   }, [editor, theme])
 
-  const handleSelectNote = (note) => {
+  // Canvas Autosave Logic
+  useEffect(() => {
+    if (!editor || !activeNoteId || !autoSaveEnabled || (filterTab === 'team' && activeNote?.authorId !== user.uid)) return
+
+    const unsubscribe = editor.store.listen(() => {
+      if (canvasAutoSaveTimeoutRef.current) {
+        clearTimeout(canvasAutoSaveTimeoutRef.current)
+      }
+
+      canvasAutoSaveTimeoutRef.current = setTimeout(async () => {
+        try {
+          setIsSavingCanvas(true)
+          const snapshot = editor.store.getSnapshot()
+          const noteRef = doc(db, 'notes', activeNoteId)
+          await updateDoc(noteRef, {
+            canvasData: JSON.stringify(snapshot),
+            lastEditedBy: userName,
+            updatedAt: serverTimestamp(),
+            lastEditedAt: serverTimestamp()
+          })
+        } catch (error) {
+          console.error("Canvas autosave failed:", error)
+        } finally {
+          setIsSavingCanvas(false)
+        }
+      }, 3000) // 3s throttle
+    }, { source: 'user', scope: 'document' })
+
+    return () => {
+      unsubscribe()
+      if (canvasAutoSaveTimeoutRef.current) clearTimeout(canvasAutoSaveTimeoutRef.current)
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+    }
+  }, [editor, activeNoteId, user.uid, activeNote?.authorId, filterTab, userName])
+
+  const forceSave = async () => {
+    if (!activeNoteId || !autoSaveEnabled) return
+    
+    // If there's a pending text save, save it now
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+      try {
+        setIsSavingText(true)
+        const noteRef = doc(db, 'notes', activeNoteId)
+        await updateDoc(noteRef, {
+          title: title,
+          content: content,
+          lastEditedBy: userName,
+          updatedAt: serverTimestamp(),
+          lastEditedAt: serverTimestamp()
+        })
+      } catch (e) { console.error(e) } finally { setIsSavingText(false) }
+      typingTimeoutRef.current = null
+    }
+
+    // If there's a pending canvas save, save it now
+    if (canvasAutoSaveTimeoutRef.current && editor) {
+      clearTimeout(canvasAutoSaveTimeoutRef.current)
+      handleSaveCanvas()
+      canvasAutoSaveTimeoutRef.current = null
+    }
+  }
+
+  const handleSelectNote = async (note) => {
     if (activeNoteId === note.id) {
       if (window.innerWidth < 768) setIsMobileListView(false)
       return
     }
+    
+    // Critical: Force save current note before switching
+    await forceSave()
+
     setActiveNoteId(note.id)
     setTitle(note.title || '')
     setContent(note.content || '')
@@ -154,11 +224,15 @@ export default function NotesPage() {
         updatedAt: serverTimestamp(),
         lastEditedAt: serverTimestamp()
       })
+      // Set the active ID immediately. The local state will catch up via onSnapshot.
       setActiveNoteId(docRef.id)
+      
+      // Pre-emptively set local state values to avoid UI jump
       setTitle('')
       setContent('')
       setInitialData(null)
       setViewMode('text')
+      
       if (window.innerWidth < 768) setIsMobileListView(false)
     } catch (error) {
       console.error("Error creating new note: ", error)
@@ -196,11 +270,14 @@ export default function NotesPage() {
     setTitle(newTitle)
     setContent(newContent)
 
-    if (!activeNoteId) return
+    if (!activeNoteId || !autoSaveEnabled) return
 
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current)
     }
+
+    // Show "Saving" immediately when they stop typing
+    setIsSavingText(true)
 
     typingTimeoutRef.current = setTimeout(async () => {
       try {
@@ -214,6 +291,8 @@ export default function NotesPage() {
         })
       } catch (error) {
         console.error("Error auto-saving text: ", error)
+      } finally {
+        setIsSavingText(false)
       }
     }, 1000)
   }
@@ -411,24 +490,41 @@ export default function NotesPage() {
                     <Trash2 className="w-4 h-4" />
                   </LiquidButton>
 
-                  {viewMode === 'canvas' && (
-                    <div className="flex gap-2">
-                      <LiquidButton
-                        onClick={handleSaveCanvas}
-                        disabled={isSavingCanvas || (filterTab === 'team' && activeNote.authorId !== user.uid)}
-                        size="sm"
-                        className="h-8 text-[10px]"
+                  {/* Unified Auto-save Indicator & Toggle */}
+                  {(activeNote.authorId === user.uid) && (
+                    <div className="flex items-center gap-2">
+                       <button
+                        onClick={() => setAutoSaveEnabled(!autoSaveEnabled)}
+                        className={cn(
+                          "px-2 py-1 rounded text-[9px] font-bold uppercase tracking-tight transition-colors",
+                          autoSaveEnabled 
+                            ? "bg-steel-800 dark:bg-steel-100 text-white dark:text-steel-900" 
+                            : "bg-steel-100 dark:bg-steel-700 text-steel-400"
+                        )}
+                        title={autoSaveEnabled ? "Auto-save is ON" : "Auto-save is OFF"}
                       >
-                        {isSavingCanvas ? '...' : '💾 Save'}
-                      </LiquidButton>
-                      <LiquidButton
-                        onClick={toggleFullscreen}
-                        size="icon"
-                        className="w-8 h-8 px-0"
-                      >
-                        <Maximize2 className="w-4 h-4" />
-                      </LiquidButton>
+                        {autoSaveEnabled ? "Auto: On" : "Auto: Off"}
+                      </button>
+
+                      <div className={cn(
+                        "flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold transition-all",
+                        (isSavingCanvas || isSavingText) 
+                          ? "bg-amber-500/10 text-amber-500 animate-pulse" 
+                          : "bg-emerald-500/10 text-emerald-500"
+                      )}>
+                        {(isSavingCanvas || isSavingText) ? '☁️ Saving...' : '✅ Saved'}
+                      </div>
                     </div>
+                  )}
+
+                  {viewMode === 'canvas' && (
+                    <LiquidButton
+                      onClick={toggleFullscreen}
+                      size="icon"
+                      className="w-8 h-8 px-0"
+                    >
+                      <Maximize2 className="w-4 h-4" />
+                    </LiquidButton>
                   )}
                 </div>
 
@@ -445,22 +541,28 @@ export default function NotesPage() {
               <textarea
                 value={content}
                 onChange={(e) => triggerAutoSave(title, e.target.value)}
+                onBlur={forceSave}
                 disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
                 placeholder="Start typing..."
                 className="flex-1 w-full p-6 bg-transparent outline-none resize-none text-steel-700 dark:text-steel-300 placeholder:text-steel-300 dark:placeholder:text-steel-600 leading-relaxed transition-colors disabled:opacity-75 disabled:cursor-not-allowed"
               />
             ) : (
-              <div ref={canvasWrapperRef} className="flex-1 relative w-full bg-white dark:bg-steel-900 transition-colors">
+              <div ref={canvasWrapperRef} className="flex-1 relative w-full bg-white dark:bg-steel-900 transition-colors touch-none overflow-hidden">
                 <Tldraw 
                   key={`tldraw-${activeNoteId}`} 
                   onMount={(editorInstance) => {
                     setEditor(editorInstance)
                     if (activeNote.canvasData) {
-                      const snap = JSON.parse(activeNote.canvasData)
-                      editorInstance.store.loadSnapshot(snap)
+                      try {
+                        const snap = JSON.parse(activeNote.canvasData)
+                        editorInstance.store.loadSnapshot(snap)
+                      } catch (err) {
+                        console.error("Failed to load canvas snapshot:", err)
+                      }
                     }
                   }} 
                   isReadonly={filterTab === 'team' && activeNote.authorId !== user.uid}
+                  inferDarkMode={true}
                 />
                 
                 {isFullscreen && (

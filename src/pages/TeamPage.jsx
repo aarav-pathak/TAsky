@@ -82,7 +82,7 @@ export default function TeamPage() {
       }
 
       setInviteEmail('')
-      setSelectedProjectId('')
+      // Retain selectedProjectId to allow multiple invites to the same project easily
     } catch (error) {
       console.error("Error inviting member: ", error)
     }
