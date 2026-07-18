@@ -8,6 +8,7 @@ import { Plus, Settings, Maximize2, Minimize2, Trash2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import FloatingActionMenu from '../components/ui/floating-action-menu'
 import { LiquidButton } from '../components/ui/liquid-glass-button'
+import ConfirmModal from '../components/ui/ConfirmModal'
 
 import { Tldraw } from '@tldraw/tldraw'
 import '@tldraw/tldraw/tldraw.css'
@@ -38,6 +39,7 @@ export default function NotesPage() {
   const canvasAutoSaveTimeoutRef = useRef(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMobileListView, setIsMobileListView] = useState(true)
+  const [confirmAction, setConfirmAction] = useState(null)
 
   // Listen for fullscreen changes
   useEffect(() => {
@@ -240,15 +242,22 @@ export default function NotesPage() {
   }
 
   const handleDeleteNote = async () => {
-    if (!activeNoteId || !window.confirm('Delete this note permanently?')) return
-    try {
-      await deleteDoc(doc(db, 'notes', activeNoteId))
-      setActiveNoteId(null)
-      setTitle('')
-      setContent('')
-    } catch (error) {
-      console.error("Error deleting note: ", error)
-    }
+    if (!activeNoteId) return
+    setConfirmAction({
+      title: "Delete Note",
+      message: "Are you sure you want to delete this note permanently?",
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteDoc(doc(db, 'notes', activeNoteId))
+          setActiveNoteId(null)
+          setTitle('')
+          setContent('')
+        } catch (error) {
+          console.error("Error deleting note: ", error)
+        }
+      }
+    })
   }
 
   const handleUpdateMeta = async (fieldsToUpdate) => {
@@ -580,6 +589,14 @@ export default function NotesPage() {
         )}
       </div>
 
+      <ConfirmModal 
+        isOpen={!!confirmAction}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        onConfirm={confirmAction?.onConfirm}
+        destructive={confirmAction?.destructive}
+      />
     </div>
   )
 }

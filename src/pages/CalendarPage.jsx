@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, X, Plus, Folder, Trash2, CheckCircle2, Circl
 import { cn } from '../lib/utils'
 import { ButtonWithIcon } from '../components/ui/button-with-icon'
 import FloatingActionMenu from '../components/ui/floating-action-menu'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { deleteDoc, arrayUnion, arrayRemove } from 'firebase/firestore'
 
 function getDaysInMonth(year, month) {
@@ -59,6 +60,8 @@ export default function CalendarPage() {
   const [newItemTitle, setNewItemTitle] = useState('')
   const [newItemProject, setNewItemProject] = useState('')
 
+  const [confirmAction, setConfirmAction] = useState(null)
+
   useEffect(() => {
     if (!user) return
 
@@ -108,12 +111,13 @@ export default function CalendarPage() {
     }
   }, [user])
 
-  const logActivity = async (action, target) => {
+  const logActivity = async (action, target, projectId = null) => {
     try {
       await addDoc(collection(db, 'activity_logs'), {
         userName,
         action,
         target,
+        projectId,
         timestamp: serverTimestamp()
       })
     } catch (err) {
@@ -163,10 +167,10 @@ export default function CalendarPage() {
         const oldTime = item.data.dateTime ? item.data.dateTime.split('T')[1] : '00:00'
         const newDateTime = `${dateStr}T${oldTime}`
         await updateDoc(doc(db, 'meetings', item.id), { dateTime: newDateTime })
-        await logActivity('rescheduled meeting', item.data.title)
+        await logActivity('rescheduled meeting', item.data.title, item.data.projectId || null)
       } else if (item.type === 'task') {
         await updateDoc(doc(db, 'tasks', item.id), { date: dateStr })
-        await logActivity('moved task to', dateStr)
+        await logActivity('moved task to', dateStr, item.data.projectId || null)
       }
     } catch (error) {
       console.error("Error updating date on drop:", error)
@@ -174,13 +178,21 @@ export default function CalendarPage() {
   }
 
   const handleDeleteItem = async (id, type) => {
-    if (!window.confirm(`Delete this ${type}?`)) return
-    try {
-      await deleteDoc(doc(db, type === 'task' ? 'tasks' : 'meetings', id))
-      await logActivity(`deleted ${type}`, id)
-    } catch (err) {
-      console.error(err)
-    }
+    setConfirmAction({
+      title: `Delete ${type.charAt(0).toUpperCase() + type.slice(1)}`,
+      message: `Are you sure you want to delete this ${type}?`,
+      destructive: true,
+      onConfirm: async () => {
+        const item = type === 'task' ? tasks.find(t => t.id === id) : meetings.find(m => m.id === id)
+        const pId = item?.projectId || null
+        try {
+          await deleteDoc(doc(db, type === 'task' ? 'tasks' : 'meetings', id))
+          await logActivity(`deleted ${type}`, item ? item.title : id, pId)
+        } catch (err) {
+          console.error(err)
+        }
+      }
+    })
   }
 
   const handleToggleTask = async (task) => {
@@ -188,7 +200,7 @@ export default function CalendarPage() {
       await updateDoc(doc(db, 'tasks', task.id), {
         completed: !task.completed
       })
-      await logActivity(task.completed ? 'uncompleted task' : 'completed task', task.title)
+      await logActivity(task.completed ? 'uncompleted task' : 'completed task', task.title, task.projectId || null)
     } catch (err) {
       console.error(err)
     }
@@ -211,7 +223,7 @@ export default function CalendarPage() {
         projectName: pName,
         createdAt: serverTimestamp()
       })
-      await logActivity('added a calendar deadline for', pName)
+      await logActivity('added a calendar deadline for', pName, newItemProject || null)
       
       setNewItemTitle('')
       setNewItemProject('')
@@ -590,6 +602,15 @@ export default function CalendarPage() {
           onClick={() => setSelectedDate(null)}
         />
       )}
+
+      <ConfirmModal 
+        isOpen={!!confirmAction}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        onConfirm={confirmAction?.onConfirm}
+        destructive={confirmAction?.destructive}
+      />
 
     </div>
   )

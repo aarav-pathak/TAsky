@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { LiquidButton } from '../components/ui/liquid-glass-button'
 import { Video, Link as LinkIcon, Calendar, Trash2, ExternalLink, ShieldCheck } from 'lucide-react'
 import DateTimePicker from '../components/ui/datetime-picker'
+import ConfirmModal from '../components/ui/ConfirmModal'
 
 export default function MeetingsPage() {
   const { user } = useAuth()
@@ -17,6 +18,7 @@ export default function MeetingsPage() {
   const [dateTime, setDateTime] = useState('')
   const [link, setLink] = useState('')
   const [selectedProjectId, setSelectedProjectId] = useState('')
+  const [confirmAction, setConfirmAction] = useState(null)
 
   useEffect(() => {
     if (!user) return
@@ -57,12 +59,13 @@ export default function MeetingsPage() {
     }
   }, [user])
 
-  const logActivity = async (action, target) => {
+  const logActivity = async (action, target, projectId = null) => {
     try {
       await addDoc(collection(db, 'activity_logs'), {
         userName,
         action,
         target,
+        projectId,
         timestamp: serverTimestamp()
       })
     } catch (err) {
@@ -71,13 +74,21 @@ export default function MeetingsPage() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this meeting?')) return
-    try {
-      await deleteDoc(doc(db, 'meetings', id))
-      await logActivity('deleted a meeting', 'Meeting')
-    } catch (err) {
-      console.error(err)
-    }
+    setConfirmAction({
+      title: "Delete Meeting",
+      message: "Are you sure you want to delete this meeting?",
+      destructive: true,
+      onConfirm: async () => {
+        const meeting = meetings.find(m => m.id === id)
+        const pId = meeting?.projectId || null
+        try {
+          await deleteDoc(doc(db, 'meetings', id))
+          await logActivity('deleted a meeting', meeting ? meeting.title : 'Meeting', pId)
+        } catch (err) {
+          console.error(err)
+        }
+      }
+    })
   }
 
   const handleSchedule = async (e) => {
@@ -100,7 +111,7 @@ export default function MeetingsPage() {
         createdAt: serverTimestamp()
       })
       
-      await logActivity('scheduled a meeting for', pName)
+      await logActivity('scheduled a meeting for', pName, selectedProjectId || null)
 
       setTitle('')
       setDateTime('')
@@ -317,6 +328,15 @@ export default function MeetingsPage() {
         </div>
         
       </div>
+
+      <ConfirmModal 
+        isOpen={!!confirmAction}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        onConfirm={confirmAction?.onConfirm}
+        destructive={confirmAction?.destructive}
+      />
     </div>
   )
 }

@@ -7,7 +7,42 @@ import { Check, Trash2, ArrowLeft, Plus, Settings } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { ButtonWithIcon } from '../components/ui/button-with-icon'
 import FloatingActionMenu from '../components/ui/floating-action-menu'
+import ConfirmModal from '../components/ui/ConfirmModal'
+import { createPortal } from 'react-dom'
 import { LiquidButton } from '../components/ui/liquid-glass-button'
+
+const sendInviteEmail = async (email, joinLink, projectName, inviterName) => {
+  const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID
+  const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID
+  const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY
+
+  if (!serviceId || !templateId || !publicKey) {
+    console.warn("EmailJS is not configured. Configure VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, and VITE_EMAILJS_PUBLIC_KEY in .env to send automatic emails.")
+    return false
+  }
+
+  try {
+    const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: serviceId,
+        template_id: templateId,
+        user_id: publicKey,
+        template_params: {
+          to_email: email,
+          project_name: projectName,
+          inviter_name: inviterName,
+          join_link: joinLink,
+        }
+      })
+    })
+    return response.ok
+  } catch (err) {
+    console.error("Failed to send email via EmailJS:", err)
+    return false
+  }
+}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -22,9 +57,50 @@ export default function DashboardPage() {
   
   const [newProjectTitle, setNewProjectTitle] = useState('')
   const [newTaskTitle, setNewTaskTitle] = useState('')
+
+  // Auto-cleanup existing duplicate members
+  useEffect(() => {
+    if (!projects.length || !user) return
+    projects.forEach(async (project) => {
+      if (project.leaderId !== user.uid) return // Only leader should run cleanup to avoid conflicts
+      if (!project.members || project.members.length === 0) return
+      
+      const seenEmails = new Set()
+      const uniqueMembers = []
+      let hasDuplicates = false
+
+      for (const member of project.members) {
+        const emailLower = member.email?.toLowerCase()
+        if (emailLower && seenEmails.has(emailLower)) {
+          hasDuplicates = true
+        } else {
+          if (emailLower) seenEmails.add(emailLower)
+          uniqueMembers.push(member)
+        }
+      }
+
+      if (hasDuplicates) {
+        try {
+          await updateDoc(doc(db, 'projects', project.id), { members: uniqueMembers })
+          console.log(`Cleaned up duplicate members for project ${project.id}`)
+        } catch (err) {
+          console.error("Cleanup error:", err)
+        }
+      }
+    })
+  }, [projects, user])
   const [newMemberEmail, setNewMemberEmail] = useState('')
   const [newStandupText, setNewStandupText] = useState('')
   const [isActivityExpanded, setIsActivityExpanded] = useState(false)
+  const [isRenaming, setIsRenaming] = useState(false)
+  const [editTitle, setEditTitle] = useState('')
+  const [toast, setToast] = useState(null)
+  const [confirmAction, setConfirmAction] = useState(null)
+
+  const showToast = (message, type = 'info') => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000)
+  }
 
   // 1. Fetch Global Data (Projects, Tasks, Activities)
   useEffect(() => {
@@ -98,12 +174,13 @@ export default function DashboardPage() {
 
   // --- Utilities ---
 
-  const logActivity = async (action, target) => {
+  const logActivity = async (action, target, projectId = null) => {
     try {
       await addDoc(collection(db, 'activity_logs'), {
         userName,
         action,
         target,
+        projectId,
         timestamp: serverTimestamp()
       })
     } catch (err) {
@@ -129,19 +206,26 @@ export default function DashboardPage() {
     e.preventDefault()
     if (!newProjectTitle.trim()) return
     const title = newProjectTitle.trim()
+
+    if (projects.some(p => p.title.toLowerCase() === title.toLowerCase())) {
+      showToast("A project with this name already exists.", "error")
+      return
+    }
+
     try {
-      await addDoc(collection(db, 'projects'), {
+      const docRef = await addDoc(collection(db, 'projects'), {
         title: title,
         leaderId: user.uid,
         members: [{ uid: user.uid, email: user.email, designation: 'Project Lead' }],
         healthStatus: 'on_track',
         createdAt: serverTimestamp()
       })
-      await logActivity('created project', title)
+      await logActivity('created project', title, docRef.id)
       setNewProjectTitle('')
+      showToast("Project created successfully!")
     } catch (err) {
       console.error(err)
-      alert("Failed to create project. This is likely a Firebase Security Rules issue: " + err.message)
+      showToast("Failed to create project: " + err.message, "error")
     }
   }
 
@@ -159,11 +243,12 @@ export default function DashboardPage() {
         projectId: selectedProjectId,
         createdAt: serverTimestamp()
       })
-      await logActivity('created a task', project.title)
+      await logActivity('created a task', project.title, selectedProjectId)
       setNewTaskTitle('')
+      showToast("Task created!")
     } catch (err) {
       console.error(err)
-      alert("Failed to create task. This is likely a Firebase Security Rules issue: " + err.message)
+      showToast("Failed to create task: " + err.message, "error")
     }
   }
 
@@ -174,35 +259,80 @@ export default function DashboardPage() {
     const project = projects.find(p => p.id === selectedProjectId)
     if (!project) return
 
-    const emails = newMemberEmail.split(',').map(em => em.trim()).filter(em => em)
+    const emails = newMemberEmail.split(',').map(em => em.trim().toLowerCase()).filter(em => em)
     if (emails.length === 0) return
 
-    const newMembers = emails.map(email => ({ uid: `pending_${email}`, email: email, designation: 'Member' }))
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    const invalidEmails = emails.filter(e => !emailRegex.test(e))
+    if (invalidEmails.length > 0) {
+      showToast(`Invalid emails: ${invalidEmails.join(', ')}`, 'error')
+      return
+    }
+
+    const existingEmails = new Set((project.members || []).map(m => m.email.toLowerCase()))
+    const newUniqueEmails = Array.from(new Set(emails)).filter(e => !existingEmails.has(e))
+
+    if (newUniqueEmails.length === 0) {
+      showToast("All entered emails are already in the project.", "error")
+      return
+    }
+
+    const newMembers = newUniqueEmails.map(email => ({ uid: `pending_${email}`, email: email, designation: 'Member' }))
     
     try {
       await updateDoc(doc(db, 'projects', selectedProjectId), {
         members: [...(project.members || []), ...newMembers]
       })
-      await logActivity('invited', emails.join(', '))
+      await logActivity('invited', newUniqueEmails.join(', '), selectedProjectId)
       
-      alert(`Successfully invited ${emails.length} member(s)!`)
+      const isConfigured = import.meta.env.VITE_EMAILJS_SERVICE_ID && 
+                           import.meta.env.VITE_EMAILJS_TEMPLATE_ID && 
+                           import.meta.env.VITE_EMAILJS_PUBLIC_KEY
+      
+      // Ensure we have a join code
+      let currentJoinCode = project.joinCode
+      if (!currentJoinCode) {
+        currentJoinCode = Math.random().toString(36).substring(2, 8).toUpperCase()
+        await updateDoc(doc(db, 'projects', selectedProjectId), { joinCode: currentJoinCode })
+      }
+      
+      const joinLink = `${window.location.origin}/join/${currentJoinCode}`
+
+      if (isConfigured) {
+        let sentCount = 0
+        for (const email of newUniqueEmails) {
+          const success = await sendInviteEmail(email, joinLink, project.title, userName)
+          if (success) sentCount++
+        }
+        showToast(`Invited ${newUniqueEmails.length} member(s). Sent ${sentCount} emails via EmailJS!`)
+      } else {
+        showToast(`Invited ${newUniqueEmails.length} member(s). (Configure EmailJS in .env to send automatic emails!)`, 'info')
+      }
+      
       setNewMemberEmail('')
     } catch (err) {
       console.error(err)
-      alert("Failed to invite: " + err.message)
+      showToast("Failed to invite: " + err.message, "error")
     }
   }
 
   const handleDeleteProject = async (projectId, projectTitle) => {
-    if (!window.confirm(`Are you sure you want to delete project "${projectTitle}"? This cannot be undone.`)) return
-    try {
-      await deleteDoc(doc(db, 'projects', projectId))
-      await logActivity('deleted project', projectTitle)
-      setSelectedProjectId(null)
-    } catch (err) {
-      console.error(err)
-      alert("Failed to delete project: " + err.message)
-    }
+    setConfirmAction({
+      title: "Delete Project",
+      message: `Are you sure you want to delete project "${projectTitle}"? This cannot be undone.`,
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteDoc(doc(db, 'projects', projectId))
+          await logActivity('deleted project', projectTitle, projectId)
+          setSelectedProjectId(null)
+          showToast("Project deleted.")
+        } catch (err) {
+          console.error(err)
+          showToast("Failed to delete project: " + err.message, "error")
+        }
+      }
+    })
   }
 
   const handleCopyJoinLink = async (projectId) => {
@@ -216,7 +346,7 @@ export default function DashboardPage() {
         await updateDoc(doc(db, 'projects', projectId), { joinCode })
       } catch (err) {
         console.error(err)
-        alert("Failed to generate join link: " + err.message)
+        showToast("Failed to generate join link.", "error")
         return
       }
     }
@@ -224,10 +354,10 @@ export default function DashboardPage() {
     const joinLink = `${window.location.origin}/join/${joinCode}`
     try {
       await navigator.clipboard.writeText(joinLink)
-      alert(`Join link copied to clipboard!\n\n${joinLink}`)
+      showToast("Join link copied to clipboard!")
     } catch (err) {
       console.error("Clipboard error", err)
-      alert(`Join Link (copy this):\n\n${joinLink}`)
+      showToast("Couldn't copy link. Check console.", "error")
     }
   }
 
@@ -261,10 +391,12 @@ export default function DashboardPage() {
           text: newStandupText.trim().substring(0, 100),
           timestamp: serverTimestamp()
         })
-        await logActivity('posted a standup in', project.title)
+        await logActivity('posted a standup in', project.title, selectedProjectId)
         setNewStandupText('')
+        showToast("Standup posted!")
       } catch (err) {
         console.error(err)
+        showToast("Failed to post standup.", "error")
       }
     }
   }
@@ -276,7 +408,7 @@ export default function DashboardPage() {
       await updateDoc(doc(db, 'projects', selectedProjectId), {
         healthStatus: newHealth
       })
-      await logActivity(`updated health to '${newHealth}'`, project.title)
+      await logActivity(`updated health to '${newHealth}'`, project.title, selectedProjectId)
     } catch (err) {
       console.error(err)
     }
@@ -296,6 +428,47 @@ export default function DashboardPage() {
     } catch (err) {
       console.error(err)
     }
+  }
+
+  const handleRemoveMember = async (memberIndex) => {
+    const project = projects.find(p => p.id === selectedProjectId)
+    if (!project) return
+    
+    setConfirmAction({
+      title: "Remove Member",
+      message: "Are you sure you want to remove this member?",
+      destructive: true,
+      onConfirm: async () => {
+        const updatedMembers = project.members.filter((_, idx) => idx !== memberIndex)
+        try {
+          await updateDoc(doc(db, 'projects', selectedProjectId), {
+            members: updatedMembers
+          })
+          showToast("Member removed.")
+        } catch (err) {
+          console.error(err)
+          showToast("Failed to remove member.", "error")
+        }
+      }
+    })
+  }
+
+  const handleRenameSubmit = async () => {
+    const project = projects.find(p => p.id === selectedProjectId)
+    if (editTitle.trim() && editTitle !== project.title) {
+      if (projects.some(p => p.id !== selectedProjectId && p.title.toLowerCase() === editTitle.trim().toLowerCase())) {
+        showToast("A project with this name already exists.", "error")
+        return
+      }
+      try {
+        await updateDoc(doc(db, 'projects', selectedProjectId), { title: editTitle.trim() })
+        showToast("Project renamed!")
+      } catch (err) { 
+        console.error(err) 
+        showToast("Failed to rename project.", "error")
+      }
+    }
+    setIsRenaming(false)
   }
 
   const renderHealthIndicator = (healthStatus) => {
@@ -359,9 +532,27 @@ export default function DashboardPage() {
           {/* Header */}
           <div className="bg-white dark:bg-steel-800 p-6 rounded-lg border border-steel-200 dark:border-steel-700 shadow-sm transition-colors flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-bold text-steel-800 dark:text-steel-50 tracking-tight transition-colors">
-                {activeProject.title}
-              </h1>
+              {isRenaming ? (
+                <input 
+                  autoFocus
+                  value={editTitle}
+                  onChange={e => setEditTitle(e.target.value)}
+                  onBlur={handleRenameSubmit}
+                  onKeyDown={e => e.key === 'Enter' && handleRenameSubmit()}
+                  className="text-2xl font-bold text-steel-800 dark:text-steel-50 bg-transparent border-b border-steel-300 dark:border-steel-600 outline-none focus:border-steel-500 w-full max-w-md"
+                />
+              ) : (
+                <h1 
+                  onClick={() => { if(isLeader) { setEditTitle(activeProject.title); setIsRenaming(true); } }}
+                  className={cn(
+                    "text-2xl font-bold text-steel-800 dark:text-steel-50 tracking-tight transition-colors",
+                    isLeader && "cursor-pointer hover:underline decoration-steel-300 underline-offset-4"
+                  )}
+                  title={isLeader ? "Click to rename" : ""}
+                >
+                  {activeProject.title}
+                </h1>
+              )}
               {isLeader ? (
                 <div className="flex items-center gap-3">
                   {renderHealthIndicator(activeProject.healthStatus || 'on_track')}
@@ -493,10 +684,25 @@ export default function DashboardPage() {
                 
                 <div className="flex flex-col gap-4 mb-6">
                   {activeProject.members?.map((m, idx) => (
-                    <div key={idx} className="flex flex-col gap-0.5">
-                      <span className="text-sm font-medium text-steel-800 dark:text-steel-100 transition-colors truncate">
-                        {m.email}
-                      </span>
+                    <div key={idx} className="flex flex-col gap-0.5 group relative">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-steel-800 dark:text-steel-100 transition-colors truncate flex items-center gap-2">
+                          {m.email}
+                          {m.uid.startsWith('pending_') ? (
+                            <span className="text-[9px] bg-amber-500/10 text-amber-500 px-1.5 py-0.5 rounded font-bold tracking-widest uppercase">Pending</span>
+                          ) : (
+                            <span className="text-[9px] bg-emerald-500/10 text-emerald-500 px-1.5 py-0.5 rounded font-bold tracking-widest uppercase">Joined</span>
+                          )}
+                        </span>
+                        {isLeader && m.uid !== user.uid && (
+                          <button 
+                            onClick={() => handleRemoveMember(idx)}
+                            className="opacity-0 group-hover:opacity-100 p-1 text-steel-400 hover:text-rose-500 transition-all rounded"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                       {isLeader ? (
                         <input
                           type="text"
@@ -522,7 +728,7 @@ export default function DashboardPage() {
                 {isLeader && (
                   <form onSubmit={handleAddMember} className="flex items-center gap-2 mt-auto pt-4 border-t border-steel-100 dark:border-steel-700">
                     <input
-                      type="email"
+                      type="text"
                       required
                       value={newMemberEmail}
                       onChange={(e) => setNewMemberEmail(e.target.value)}
@@ -570,10 +776,10 @@ export default function DashboardPage() {
             className="overflow-hidden"
           >
             <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto pr-1 mt-3">
-              {activities.length === 0 ? (
+              {activities.filter(act => !act.projectId || projects.some(p => p.id === act.projectId)).length === 0 ? (
                 <div className="text-steel-400 dark:text-steel-500 text-sm italic py-2">No recent activity yet.</div>
               ) : (
-                activities.map(act => (
+                activities.filter(act => !act.projectId || projects.some(p => p.id === act.projectId)).slice(0, 10).map(act => (
                   <div key={act.id} className="flex items-center gap-3 py-1.5 border-b border-steel-100 dark:border-steel-700/50 last:border-0">
                     {/* Avatar */}
                     <div className="w-6 h-6 rounded-full bg-steel-200 dark:bg-steel-600 text-[9px] font-bold text-steel-700 dark:text-steel-200 flex items-center justify-center shrink-0 uppercase">
@@ -671,6 +877,30 @@ export default function DashboardPage() {
         </div>
 
       </div>
+      
+      {/* Toast Notification */}
+      {toast && createPortal(
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[99999] animate-in fade-in slide-in-from-bottom-5">
+          <div className={cn(
+            "px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2",
+            toast.type === 'error' ? "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-900/50 dark:border-rose-800 dark:text-rose-200" :
+            "bg-steel-800 border-steel-700 text-white dark:bg-steel-100 dark:border-steel-200 dark:text-steel-900"
+          )}>
+            {toast.message}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      <ConfirmModal 
+        isOpen={!!confirmAction}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        onConfirm={confirmAction?.onConfirm}
+        destructive={confirmAction?.destructive}
+      />
+
     </div>
   )
 }
