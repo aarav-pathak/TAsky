@@ -15,6 +15,7 @@ import CalendarPage            from './pages/CalendarPage'
 import NotesPage               from './pages/NotesPage'
 import TeamPage                from './pages/TeamPage'
 import MeetingsPage            from './pages/MeetingsPage'
+import JoinPage                from './pages/JoinPage'
 import Layout                  from './components/Layout'
 import { isFirebaseConfigured } from './lib/firebase'
 
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/team" element={<TeamPage />} />
             <Route path="/meetings" element={<MeetingsPage />} />
+            <Route path="/join/:code" element={<JoinPage />} />
           </Route>
 
           {/* Catch-all */}

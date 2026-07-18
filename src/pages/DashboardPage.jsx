@@ -141,6 +141,7 @@ export default function DashboardPage() {
       setNewProjectTitle('')
     } catch (err) {
       console.error(err)
+      alert("Failed to create project. This is likely a Firebase Security Rules issue: " + err.message)
     }
   }
 
@@ -162,6 +163,7 @@ export default function DashboardPage() {
       setNewTaskTitle('')
     } catch (err) {
       console.error(err)
+      alert("Failed to create task. This is likely a Firebase Security Rules issue: " + err.message)
     }
   }
 
@@ -172,23 +174,60 @@ export default function DashboardPage() {
     const project = projects.find(p => p.id === selectedProjectId)
     if (!project) return
 
-    const email = newMemberEmail.trim()
-    const newMemberParams = { uid: `pending_${email}`, email: email, designation: 'Member' }
+    const emails = newMemberEmail.split(',').map(em => em.trim()).filter(em => em)
+    if (emails.length === 0) return
+
+    const newMembers = emails.map(email => ({ uid: `pending_${email}`, email: email, designation: 'Member' }))
     
     try {
       await updateDoc(doc(db, 'projects', selectedProjectId), {
-        members: [...(project.members || []), newMemberParams]
+        members: [...(project.members || []), ...newMembers]
       })
-      await logActivity('invited', email)
+      await logActivity('invited', emails.join(', '))
       
-      // Trigger mailto invitation
-      const subject = encodeURIComponent(`Invitation to join project: ${project.title}`)
-      const body = encodeURIComponent(`Hello,\n\nI would like to invite you to collaborate on "${project.title}" on TaskFlow.\n\nYou can join the project here: ${window.location.origin}\n\nBest regards,\n${userName} (${user.email})`)
-      window.location.href = `mailto:${email}?subject=${subject}&body=${body}`
-      
+      alert(`Successfully invited ${emails.length} member(s)!`)
       setNewMemberEmail('')
     } catch (err) {
       console.error(err)
+      alert("Failed to invite: " + err.message)
+    }
+  }
+
+  const handleDeleteProject = async (projectId, projectTitle) => {
+    if (!window.confirm(`Are you sure you want to delete project "${projectTitle}"? This cannot be undone.`)) return
+    try {
+      await deleteDoc(doc(db, 'projects', projectId))
+      await logActivity('deleted project', projectTitle)
+      setSelectedProjectId(null)
+    } catch (err) {
+      console.error(err)
+      alert("Failed to delete project: " + err.message)
+    }
+  }
+
+  const handleCopyJoinLink = async (projectId) => {
+    const project = projects.find(p => p.id === projectId)
+    if (!project) return
+
+    let joinCode = project.joinCode
+    if (!joinCode) {
+      joinCode = Math.random().toString(36).substring(2, 8).toUpperCase()
+      try {
+        await updateDoc(doc(db, 'projects', projectId), { joinCode })
+      } catch (err) {
+        console.error(err)
+        alert("Failed to generate join link: " + err.message)
+        return
+      }
+    }
+
+    const joinLink = `${window.location.origin}/join/${joinCode}`
+    try {
+      await navigator.clipboard.writeText(joinLink)
+      alert(`Join link copied to clipboard!\n\n${joinLink}`)
+    } catch (err) {
+      console.error("Clipboard error", err)
+      alert(`Join Link (copy this):\n\n${joinLink}`)
     }
   }
 
@@ -331,9 +370,11 @@ export default function DashboardPage() {
                     direction="down"
                     icon={Settings}
                     options={[
+                      { label: "🔗 Copy Join Link", onClick: () => handleCopyJoinLink(activeProject.id) },
                       { label: "🟢 On Track", onClick: () => handleHealthChange("on_track") },
                       { label: "🟡 Review", onClick: () => handleHealthChange("review") },
                       { label: "🔴 Blocked", onClick: () => handleHealthChange("blocked") },
+                      { label: "🗑️ Delete Project", onClick: () => handleDeleteProject(activeProject.id, activeProject.title) },
                     ]}
                   />
                 </div>
@@ -485,7 +526,7 @@ export default function DashboardPage() {
                       required
                       value={newMemberEmail}
                       onChange={(e) => setNewMemberEmail(e.target.value)}
-                      placeholder="Invite email..."
+                      placeholder="Invite emails (comma separated)..."
                       className="flex-1 bg-transparent border border-steel-200 dark:border-steel-600 rounded px-2 py-1.5 focus:border-steel-400 focus:ring-0 outline-none text-xs text-steel-800 dark:text-steel-50 transition-colors"
                     />
                     <LiquidButton type="submit" size="icon" className="shrink-0 p-1">
