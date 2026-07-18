@@ -519,7 +519,8 @@ export default function DashboardPage() {
     const uniqueStandups = Array.from(latestStandupsMap.values())
 
     return (
-      <div className="w-full h-full bg-steel-50 dark:bg-steel-900 flex flex-col items-center pt-8 px-4 transition-colors overflow-y-auto">
+      <>
+        <div className="w-full h-full bg-steel-50 dark:bg-steel-900 flex flex-col items-center pt-8 px-4 transition-colors overflow-y-auto">
         <div className="w-full max-w-5xl flex flex-col gap-6">
           
           <button 
@@ -748,6 +749,29 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {toast && createPortal(
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[99999] animate-in fade-in slide-in-from-bottom-5">
+          <div className={cn(
+            "px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2",
+            toast.type === 'error' ? "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-900/50 dark:border-rose-800 dark:text-rose-200" :
+            "bg-steel-800 border-steel-700 text-white dark:bg-steel-100 dark:border-steel-200 dark:text-steel-900"
+          )}>
+            {toast.message}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      <ConfirmModal 
+        isOpen={!!confirmAction}
+        onClose={() => setConfirmAction(null)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        onConfirm={confirmAction?.onConfirm}
+        destructive={confirmAction?.destructive}
+      />
+      </>
     )
   }
 
