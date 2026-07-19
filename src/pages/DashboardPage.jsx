@@ -504,6 +504,23 @@ export default function DashboardPage() {
 
   const activeProject = projects.find(p => p.id === selectedProjectId)
 
+  useEffect(() => {
+    if (!activeProject || !user) return
+    const myMemberIndex = activeProject.members?.findIndex(
+      m => m.email?.toLowerCase() === user.email?.toLowerCase() && m.uid.startsWith('pending_')
+    )
+    if (myMemberIndex !== undefined && myMemberIndex !== -1) {
+      const updatedMembers = [...activeProject.members]
+      updatedMembers[myMemberIndex] = {
+        ...updatedMembers[myMemberIndex],
+        uid: user.uid
+      }
+      updateDoc(doc(db, 'projects', activeProject.id), {
+        members: updatedMembers
+      }).catch(err => console.error("Auto-join error:", err))
+    }
+  }, [activeProject, user])
+
   if (activeProject) {
     const projectTasks = tasks.filter(t => t.projectId === activeProject.id)
     const isLeader = user.uid === activeProject.leaderId

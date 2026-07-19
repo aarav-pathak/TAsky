@@ -28,15 +28,34 @@ export default function JoinPage() {
         const projectDoc = snapshot.docs[0]
         const projectData = projectDoc.data()
 
-        // Check if user is already a member
-        const isAlreadyMember = projectData.members?.some(
-          m => m.uid === user.uid || m.email === user.email
+        // Check if user is already a member (either fully joined or pending)
+        const existingMemberIndex = projectData.members?.findIndex(
+          m => m.uid === user.uid || m.email?.toLowerCase() === user.email?.toLowerCase()
         )
 
-        if (!isAlreadyMember) {
+        let updatedMembers = [...(projectData.members || [])]
+        let needsUpdate = false
+
+        if (existingMemberIndex === -1) {
+          // New member completely joining via link
           const newMember = { uid: user.uid, email: user.email, designation: 'Member' }
+          updatedMembers.push(newMember)
+          needsUpdate = true
+        } else {
+          // Already in the list, check if they are pending and convert them to joined
+          const existingMember = updatedMembers[existingMemberIndex]
+          if (existingMember.uid.startsWith('pending_')) {
+            updatedMembers[existingMemberIndex] = {
+              ...existingMember,
+              uid: user.uid // Promote from pending to fully joined
+            }
+            needsUpdate = true
+          }
+        }
+
+        if (needsUpdate) {
           await updateDoc(doc(db, 'projects', projectDoc.id), {
-            members: [...(projectData.members || []), newMember]
+            members: updatedMembers
           })
         }
 
