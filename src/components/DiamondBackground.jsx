@@ -155,20 +155,6 @@ export default function DiamondBackground() {
         ctx.fill()
       }
 
-      // Soft vignette
-      const vig = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.45,
-        Math.min(width, height) * 0.22,
-        width * 0.5,
-        height * 0.5,
-        Math.max(width, height) * 0.76
-      )
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)')
-      vig.addColorStop(1, isLight ? 'rgba(232, 235, 232, 0.45)' : 'rgba(10, 12, 11, 0.65)')
-      ctx.fillStyle = vig
-      ctx.fillRect(0, 0, width, height)
-
       if (!reducedMotion) {
         rafId = requestAnimationFrame(renderFrame)
       }

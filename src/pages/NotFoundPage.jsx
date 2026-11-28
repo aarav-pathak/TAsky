@@ -7,7 +7,7 @@ export default function NotFoundPage() {
   const navigate = useNavigate()
 
   return (
-    <div className="dark min-h-screen relative overflow-hidden bg-[#0e0e0f] text-[#ededed] flex flex-col justify-between p-5 md:p-10 font-sans">
+    <div className="dark min-h-[100dvh] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] relative overflow-hidden bg-[#0e0e0f] text-[#ededed] flex flex-col justify-between p-5 md:p-10 font-sans">
       <Herbarium404Background />
 
       {/* Top Bar */}

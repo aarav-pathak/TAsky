@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Cookie, FileText, Info, ShieldCheck } from 'lucide-react'
-import abtPageImg from '../assets/abt-page.png'
-import HerbariumBackground from '../components/HerbariumBackground'
 import { NotchCard, TaskFlowLogo } from '../design'
+import DownloadAppCard from '../components/DownloadAppCard'
 import { cn } from '../lib/utils'
 
 const SECTIONS = [
@@ -60,8 +59,6 @@ export default function AboutPage() {
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-[#fafafa] dark:bg-[#141415] text-[#171717] dark:text-[#ededed] font-sans">
-      <HerbariumBackground imageSrc={abtPageImg} fullScreen />
-
       <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex flex-col gap-5">
         {/* Top Bar */}
         <header className="flex items-center justify-between gap-3">
@@ -149,6 +146,7 @@ export default function AboutPage() {
 
         {/* Policy & About Sections */}
         <div className="flex flex-col gap-4 pb-8">
+          <DownloadAppCard />
           {visibleSections.map((section) => {
             const Icon = section.icon
             return (

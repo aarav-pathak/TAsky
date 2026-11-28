@@ -155,7 +155,7 @@ export default function DashboardPage() {
     })
 
     const unsubActivities = onSnapshot(
-      query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(10)),
+      query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(60)),
       (snapshot) => {
         const acts = []
         snapshot.forEach((d) => acts.push({ id: d.id, ...d.data() }))
@@ -214,6 +214,7 @@ export default function DashboardPage() {
   const logActivity = async (action, target, projectId = null) => {
     try {
       await addDoc(collection(db, 'activity_logs'), {
+        userId: user?.uid || null,
         userName,
         action,
         target,
@@ -959,8 +960,8 @@ export default function DashboardPage() {
   const myTasks = tasks.filter((t) => myProjectIds.has(t.projectId) || t.userId === user?.uid)
   const completedCount = myTasks.filter((t) => t.completed).length
   const openCount = myTasks.length - completedCount
-  const visibleActivities = activities.filter(
-    (act) => !act.projectId || projects.some((p) => p.id === act.projectId)
+  const visibleActivities = activities.filter((act) =>
+    act.projectId ? myProjectIds.has(act.projectId) : act.userId === user?.uid
   )
 
   const healthCounts = {

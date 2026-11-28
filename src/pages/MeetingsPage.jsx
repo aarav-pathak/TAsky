@@ -87,6 +87,7 @@ export default function MeetingsPage() {
   const logActivity = async (action, target, projectId = null) => {
     try {
       await addDoc(collection(db, 'activity_logs'), {
+        userId: user?.uid || null,
         userName,
         action,
         target,

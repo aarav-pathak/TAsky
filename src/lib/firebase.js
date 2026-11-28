@@ -1,8 +1,12 @@
 // src/lib/firebase.js
 import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
-import { getAnalytics } from "firebase/analytics"
-import { getFirestore } from 'firebase/firestore'
+import { getAnalytics } from 'firebase/analytics'
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore'
 
 // Hardcoded Firebase configuration per user request
 const firebaseConfig = {
@@ -15,15 +19,20 @@ const firebaseConfig = {
   measurementId: "G-FEPXVEB2QC"
 }
 
-// Export a flag so the app knows it's always configured
 export const isFirebaseConfigured = true
 
 const app = initializeApp(firebaseConfig)
 const auth = getAuth(app)
 const googleProvider = new GoogleAuthProvider()
-const db = getFirestore(app)
-let analytics = null
 
+// Persistent IndexedDB local cache for instant loads & offline resilience
+const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({
+    tabManager: persistentMultipleTabManager(),
+  }),
+})
+
+let analytics = null
 if (firebaseConfig.measurementId) {
   analytics = getAnalytics(app)
 }

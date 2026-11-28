@@ -166,23 +166,6 @@ export default function HerbariumBackground({ imageSrc = bgImageSrc, fullScreen 
         }
       }
 
-      // 3. Soft vignette
-      const vig = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.45,
-        Math.min(width, height) * 0.25,
-        width * 0.5,
-        height * 0.5,
-        Math.max(width, height) * 0.78
-      )
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)')
-      vig.addColorStop(
-        1,
-        themeRef.current === 'light' ? 'rgba(220, 224, 220, 0.35)' : 'rgba(10, 12, 10, 0.55)'
-      )
-      ctx.fillStyle = vig
-      ctx.fillRect(0, 0, width, height)
-
       if (!reducedMotion) {
         rafId = requestAnimationFrame(renderFrame)
       }

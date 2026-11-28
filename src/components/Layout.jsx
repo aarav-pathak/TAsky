@@ -155,23 +155,23 @@ export default function Layout() {
 
       {/* Mobile Sliding Concave-Cradle Navigation */}
       <nav
-        className="md:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[320px] h-[58px] z-40 select-none"
+        className="md:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[320px] h-[48px] z-40 select-none"
         aria-label="Mobile navigation"
       >
-        {/* SVG bar with smooth sliding concave cradle */}
+        {/* Thin SVG bar with smooth sliding concave cradle and breathing gap */}
         <svg
           width="320"
-          height="58"
-          viewBox="0 0 320 58"
-          className="absolute inset-0 w-full h-full drop-shadow-[0_12px_28px_rgba(0,0,0,0.22)] pointer-events-none"
+          height="48"
+          viewBox="0 0 320 48"
+          className="absolute inset-0 w-full h-full drop-shadow-[0_10px_24px_rgba(0,0,0,0.2)] pointer-events-none"
           aria-hidden="true"
         >
           <defs>
             <mask id="mobile-dock-cradle-mask">
-              <rect x="0" y="0" width="320" height="58" rx="22" fill="white" />
+              <rect x="0" y="0" width="320" height="48" rx="20" fill="white" />
               {isNavRoute && (
                 <path
-                  d="M 4 0 C 12 0, 14 23, 32 23 C 50 23, 52 0, 60 0 Z"
+                  d="M 4 0 C 10 0, 10 27, 32 27 C 54 27, 54 0, 60 0 Z"
                   fill="black"
                   style={{
                     transform: `translateX(${activeNavIndex * 64}px)`,
@@ -185,15 +185,15 @@ export default function Layout() {
             x="0"
             y="0"
             width="320"
-            height="58"
-            rx="22"
+            height="48"
+            rx="20"
             mask="url(#mobile-dock-cradle-mask)"
-            className="fill-white/90 dark:fill-[#18181b]/92 stroke-black/[0.08] dark:stroke-white/[0.1]"
+            className="fill-white/92 dark:fill-[#18181b]/94 stroke-black/[0.08] dark:stroke-white/[0.1]"
             strokeWidth="1"
           />
         </svg>
 
-        {/* Floating circular active pill */}
+        {/* Floating circular active pill with clean gap inside cradle */}
         {isNavRoute && (
           <span
             aria-hidden="true"
@@ -201,7 +201,7 @@ export default function Layout() {
               transform: `translateX(${activeNavIndex * 64}px)`,
               transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
-            className="pointer-events-none absolute -top-[16px] left-[10px] w-11 h-11 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] border border-[#8EB69B]/30 shadow-[0_8px_20px_-4px_rgba(35,83,71,0.65)]"
+            className="pointer-events-none absolute -top-[14px] left-[13px] w-[38px] h-[38px] rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] border border-[#8EB69B]/30 shadow-[0_6px_16px_-3px_rgba(35,83,71,0.55)]"
           />
         )}
 
@@ -219,11 +219,11 @@ export default function Layout() {
                 className={cn(
                   'h-full flex items-center justify-center cursor-pointer transition-transform duration-200',
                   isActive
-                    ? '-translate-y-[18px] text-[#DAF1DE]'
+                    ? '-translate-y-[19px] text-[#DAF1DE]'
                     : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed]'
                 )}
               >
-                <NavIcon size={18} strokeWidth={1.7} />
+                <NavIcon size={17} strokeWidth={1.65} />
               </button>
             )
           })}

@@ -1,0 +1,349 @@
+import { useState } from 'react'
+import { updateProfile } from 'firebase/auth'
+import { addDoc, arrayUnion, collection, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { db } from '../lib/firebase'
+import { AVATARS, NotchCard, getAvatarById } from '../design'
+import { Button } from './ui/button'
+import { Select } from './ui/select'
+import { cn } from '../lib/utils'
+
+const ROLES = [
+  { value: 'Founder', label: 'Founder' },
+  { value: 'Product', label: 'Product' },
+  { value: 'Engineering', label: 'Engineering' },
+  { value: 'Design', label: 'Design' },
+  { value: 'Operations', label: 'Operations' },
+]
+
+export default function OnboardingWizard({ user, initialName = '', onComplete }) {
+  const [step, setStep] = useState(1)
+  const [displayName, setDisplayName] = useState(
+    initialName || user?.displayName || user?.email?.split('@')[0] || ''
+  )
+  const [role, setRole] = useState('Product')
+  const [avatarId, setAvatarId] = useState(
+    () => getAvatarById(user?.photoURL)?.id || AVATARS[0].id
+  )
+  const [projectName, setProjectName] = useState('')
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const selectedAvatarObj = AVATARS.find((a) => a.id === avatarId) || AVATARS[0]
+
+  const handleFinish = async (skipInvite = false) => {
+    if (!user) return
+    setLoading(true)
+    setError('')
+    try {
+      const cleanName = displayName.trim() || user.email?.split('@')[0] || 'Member'
+      const photoURL = `avatar:${avatarId}`
+      localStorage.setItem(`taskflow_avatar_${user.uid}`, photoURL)
+
+      await updateProfile(user, { displayName: cleanName, photoURL })
+      await setDoc(
+        doc(db, 'users', user.uid),
+        {
+          uid: user.uid,
+          email: user.email || '',
+          displayName: cleanName,
+          role,
+          photoURL,
+          onboardedAt: serverTimestamp(),
+        },
+        { merge: true }
+      )
+
+      let createdProjectId = null
+      if (projectName.trim()) {
+        const joinCode = crypto.randomUUID().slice(0, 6).toUpperCase()
+        const projRef = await addDoc(collection(db, 'projects'), {
+          title: projectName.trim(),
+          leaderId: user.uid,
+          joinCode,
+          members: [{ uid: user.uid, email: user.email, designation: role || 'Project Lead' }],
+          healthStatus: 'on_track',
+          createdAt: serverTimestamp(),
+        })
+        createdProjectId = projRef.id
+      }
+
+      const cleanInvite = !skipInvite ? inviteEmail.trim().toLowerCase() : ''
+      if (cleanInvite) {
+        await addDoc(collection(db, 'workspace_members'), {
+          email: cleanInvite,
+          role: 'Member',
+          status: 'Pending',
+          workspaceId: user.uid,
+          createdAt: serverTimestamp(),
+        })
+        if (createdProjectId) {
+          await updateDoc(doc(db, 'projects', createdProjectId), {
+            members: arrayUnion({
+              email: cleanInvite,
+              designation: 'Member',
+              uid: `pending_${cleanInvite}`,
+            }),
+          })
+        }
+      }
+
+      onComplete?.()
+    } catch (err) {
+      setError(err.message || 'Could not complete onboarding.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <NotchCard
+      corner="tr"
+      notchWidth={82}
+      notchHeight={42}
+      notch={
+        <span className="px-2.5 h-7 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[11px] font-mono-tabular flex items-center justify-center">
+          {step}/3
+        </span>
+      }
+      className="w-full max-w-[440px]"
+      contentClassName="grain-surface p-6 sm:p-7 flex flex-col gap-5"
+    >
+      {/* Progress Dots */}
+      <div className="flex items-center gap-1.5 pr-16">
+        {[1, 2, 3].map((n) => (
+          <span
+            key={n}
+            className={cn(
+              'h-1.5 rounded-full transition-all duration-200',
+              n <= step ? 'w-7 bg-[#235347]' : 'w-5 bg-black/[0.08] dark:bg-white/[0.1]'
+            )}
+          />
+        ))}
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="px-3 py-2.5 rounded-lg text-[13px] bg-[#dc2626]/10 text-[#dc2626] dark:text-[#e5484d] border border-[#dc2626]/20"
+        >
+          {error}
+        </div>
+      )}
+
+      {step === 1 && (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!displayName.trim()) {
+              setError('Please enter your full name.')
+              return
+            }
+            setError('')
+            setStep(2)
+          }}
+          className="flex flex-col gap-4"
+        >
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+              Set up your profile
+            </h1>
+            <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-1">
+              Choose how teammates see your name, role, and avatar.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="wizard-name" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+              Full name
+            </label>
+            <input
+              id="wizard-name"
+              type="text"
+              required
+              autoFocus
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Aarav Pathak"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#235347]"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="wizard-role" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+              Role
+            </label>
+            <Select
+              id="wizard-role"
+              value={role}
+              onChange={setRole}
+              options={ROLES}
+              ariaLabel="Role"
+              className="h-10 w-full"
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                Avatar
+              </span>
+              <span className="text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                {selectedAvatarObj.label}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-2.5">
+              {AVATARS.map((av) => {
+                const active = av.id === avatarId
+                return (
+                  <button
+                    key={av.id}
+                    type="button"
+                    onClick={() => setAvatarId(av.id)}
+                    aria-label={`Select ${av.label} avatar`}
+                    aria-pressed={active}
+                    className={cn(
+                      'h-11 rounded-full flex items-center justify-center transition-all cursor-pointer',
+                      av.bg,
+                      active
+                        ? 'ring-2 ring-[#235347] dark:ring-[#DAF1DE] scale-[1.04]'
+                        : 'opacity-75 hover:opacity-100'
+                    )}
+                  >
+                    {av.render(22)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <Button type="submit" variant="accent" disabled={!displayName.trim()} className="h-10 w-full mt-1">
+            <span>Continue</span>
+            <ArrowRight size={15} strokeWidth={1.6} />
+          </Button>
+        </form>
+      )}
+
+      {step === 2 && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            setStep(3)
+          }}
+          className="flex flex-col gap-4"
+        >
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+              Name your first project
+            </h1>
+            <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-1">
+              Create a project folder now, or skip and create one later.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="wizard-project" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+              Project name
+            </label>
+            <input
+              id="wizard-project"
+              type="text"
+              autoFocus
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              placeholder="Product Launch"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#235347]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <Button type="button" variant="outline" onClick={() => setStep(1)} className="h-10 px-3">
+              <ArrowLeft size={15} strokeWidth={1.6} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setProjectName('')
+                setStep(3)
+              }}
+              className="h-10 px-3 text-[13px]"
+            >
+              Skip for now
+            </Button>
+            <Button type="submit" variant="accent" className="h-10 flex-1">
+              <span>Continue</span>
+              <ArrowRight size={15} strokeWidth={1.6} />
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {step === 3 && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            handleFinish(false)
+          }}
+          className="flex flex-col gap-4"
+        >
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+              Invite a teammate
+            </h1>
+            <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-1">
+              Optional. You can always invite collaborators from Team later.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="wizard-invite" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+              Teammate email (optional)
+            </label>
+            <input
+              id="wizard-invite"
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="teammate@company.com"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#235347]"
+            />
+          </div>
+
+          {/* Summary Recap */}
+          <div className="rounded-xl p-3.5 bg-white/60 dark:bg-[#141415]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center gap-3">
+            <span className={cn('w-9 h-9 rounded-full flex items-center justify-center shrink-0', selectedAvatarObj.bg)}>
+              {selectedAvatarObj.render(20)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+                {displayName.trim() || 'Member'} · {role}
+              </div>
+              <div className="text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b] truncate">
+                {projectName.trim() ? `Project: ${projectName.trim()}` : 'Ready to open workspace'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStep(2)}
+              disabled={loading}
+              className="h-10 px-3"
+            >
+              <ArrowLeft size={15} strokeWidth={1.6} />
+            </Button>
+            <Button type="submit" variant="accent" disabled={loading} className="h-10 flex-1">
+              <Check size={15} strokeWidth={1.7} />
+              <span>{loading ? 'Setting up…' : 'Open workspace'}</span>
+            </Button>
+          </div>
+        </form>
+      )}
+    </NotchCard>
+  )
+}
