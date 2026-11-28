@@ -20,10 +20,8 @@ export const signInWithEmail = (email, password) => {
 
 export const signInWithGoogle = () => {
   if (!auth) throw new Error('Firebase not configured.')
-  const isNative = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.())
-  if (isNative) {
-    return signInWithRedirect(auth, googleProvider)
-  }
+  // Use popup on all platforms — on Android Capacitor, Firebase opens a Chrome Custom Tab
+  // which correctly redirects back to the app. signInWithRedirect breaks in WebView context.
   return signInWithPopup(auth, googleProvider)
 }
 

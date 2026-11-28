@@ -45,14 +45,12 @@
         overflow: hidden;
       }
 
-      /* Subtle architectural grid — quiet chrome, zero slop */
-      .bg-grid {
+      /* Subtle matrix + image background canvas */
+      #bg-matrix {
         position: absolute;
         inset: 0;
-        background-image:
-          linear-gradient(to right, rgba(237, 237, 237, 0.028) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(237, 237, 237, 0.028) 1px, transparent 1px);
-        background-size: 96px 96px;
+        width: 1920px;
+        height: 1080px;
         pointer-events: none;
       }
 
@@ -528,7 +526,7 @@
       data-width="1920"
       data-height="1080"
     >
-      <div class="bg-grid" aria-hidden="true"></div>
+      <canvas id="bg-matrix" width="1920" height="1080" aria-hidden="true"></canvas>
 
       <!-- Audio Bed + Motion-Matched SFX -->
       <audio
@@ -857,6 +855,104 @@
       tl.fromTo("#s5-mark", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 16.6);
       tl.fromTo("#s5-title", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out" }, 16.8);
       tl.fromTo("#s5-sub", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 17.08);
+
+      // Deterministic background image + matrix glyph pass (seek-safe, no timers/Math.random)
+      const bgCanvas = document.getElementById("bg-matrix");
+      const bgCtx = bgCanvas.getContext("2d");
+      const bgImg = new Image();
+      bgImg.src = "assets/bg-image.png";
+
+      const GLYPHS = "0123456789ABCDEF";
+      const CELL = 22;
+      const COLS = Math.ceil(1920 / CELL);
+      const ROWS = Math.ceil(1080 / CELL);
+      const lumGrid = new Float32Array(COLS * ROWS);
+      const colSeeds = new Float32Array(COLS);
+      for (let x = 0; x < COLS; x++) {
+        const s = Math.sin((x + 1) * 12.9898) * 43758.5453;
+        colSeeds[x] = s - Math.floor(s);
+      }
+
+      const blurLayer = document.createElement("canvas");
+      blurLayer.width = 1920;
+      blurLayer.height = 1080;
+      const blurCtx = blurLayer.getContext("2d");
+
+      const sampleLayer = document.createElement("canvas");
+      sampleLayer.width = COLS;
+      sampleLayer.height = ROWS;
+      const sampleCtx = sampleLayer.getContext("2d", { willReadFrequently: true });
+
+      let bgReady = false;
+      function prepareBg() {
+        if (!bgImg.naturalWidth) return;
+        const imgRatio = bgImg.naturalWidth / bgImg.naturalHeight;
+        const boxRatio = 1920 / 1080;
+        let dw = 1920, dh = 1080, ox = 0, oy = 0;
+        if (imgRatio > boxRatio) {
+          dw = 1080 * imgRatio;
+          ox = (1920 - dw) * 0.5;
+        } else {
+          dh = 1920 / imgRatio;
+          oy = (1080 - dh) * 0.5;
+        }
+        blurCtx.clearRect(0, 0, 1920, 1080);
+        blurCtx.drawImage(bgImg, ox, oy, dw, dh);
+        sampleCtx.clearRect(0, 0, COLS, ROWS);
+        sampleCtx.drawImage(bgImg, ox * (COLS / 1920), oy * (ROWS / 1080), dw * (COLS / 1920), dh * (ROWS / 1080));
+        const { data } = sampleCtx.getImageData(0, 0, COLS, ROWS);
+        for (let i = 0; i < COLS * ROWS; i++) {
+          lumGrid[i] = (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255;
+        }
+        bgReady = true;
+      }
+      bgImg.onload = () => {
+        prepareBg();
+        renderMatrixAt(tl.time());
+      };
+      if (bgImg.complete) prepareBg();
+
+      function renderMatrixAt(t) {
+        bgCtx.fillStyle = "#141415";
+        bgCtx.fillRect(0, 0, 1920, 1080);
+        if (bgReady) {
+          bgCtx.save();
+          bgCtx.globalAlpha = 0.24;
+          bgCtx.drawImage(blurLayer, 0, 0);
+          bgCtx.restore();
+        }
+        bgCtx.fillStyle = "rgba(20, 20, 21, 0.58)";
+        bgCtx.fillRect(0, 0, 1920, 1080);
+
+        bgCtx.font = '500 13px "JetBrains Mono", monospace';
+        bgCtx.textAlign = "center";
+        bgCtx.textBaseline = "middle";
+        const flow = t * 5.2;
+        for (let x = 0; x < COLS; x++) {
+          const headY = (flow + colSeeds[x] * (ROWS + 12)) % (ROWS + 10);
+          for (let y = 0; y < ROWS; y++) {
+            const lum = bgReady ? lumGrid[y * COLS + x] : 0.22;
+            const dist = (headY - y + ROWS + 10) % (ROWS + 10);
+            const isTrail = dist >= 0 && dist < 8;
+            const trailBoost = isTrail ? (1 - dist / 8) * 0.22 : 0;
+            const alpha = Math.min(0.32, 0.035 + lum * 0.09 + trailBoost);
+            if (alpha < 0.045) continue;
+            const idx = Math.floor(Math.abs(Math.sin(x * 13.7 + y * 7.3 + Math.floor(t * 6) * 0.37)) * GLYPHS.length) % GLYPHS.length;
+            bgCtx.fillStyle = isTrail && dist < 1.5
+              ? `rgba(142, 182, 155, ${(alpha * 1.15).toFixed(3)})`
+              : `rgba(215, 224, 218, ${alpha.toFixed(3)})`;
+            bgCtx.fillText(GLYPHS[idx], x * CELL + CELL * 0.5, y * CELL + CELL * 0.5);
+          }
+        }
+      }
+
+      const matrixState = { t: 0 };
+      tl.to(matrixState, {
+        t: 20,
+        duration: 20,
+        ease: "none",
+        onUpdate: () => renderMatrixAt(matrixState.t),
+      }, 0);
 
       window.__timelines = window.__timelines || {};
       window.__timelines["main"] = tl;
