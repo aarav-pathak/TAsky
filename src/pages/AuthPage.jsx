@@ -66,16 +66,27 @@ export default function AuthPage() {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
   const { theme, toggleTheme } = useTheme()
-  const isNative = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.())
 
   useEffect(() => {
     handleGoogleRedirectResult()
       .then((result) => {
-        if (result?.user) navigate('/dashboard', { replace: true })
+        if (result?.user) {
+          const isNew =
+            result.user.metadata?.creationTime &&
+            result.user.metadata.creationTime === result.user.metadata.lastSignInTime
+          if (isNew) {
+            pendingOnboardingRef.current = true
+            setDisplayName(result.user.displayName || result.user.email?.split('@')[0] || '')
+            setStep('onboarding')
+            pendingOnboardingRef.current = false
+          } else {
+            navigate('/dashboard', { replace: true })
+          }
+        }
       })
       .catch((err) => {
         if (err?.code !== 'auth/no-auth-event') {
-          console.error('Redirect error:', err)
+          setError(formatAuthError(err))
         }
       })
   }, [navigate])
@@ -277,31 +288,27 @@ export default function AuthPage() {
                     </Button>
                   </form>
 
-                  {!isNative && (
-                    <>
-                      <div className="flex items-center gap-3 my-1">
-                        <div className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.08]" />
-                        <span className="text-[12px] text-[#737373] dark:text-[#85858b]">or</span>
-                        <div className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.08]" />
-                      </div>
+                  <div className="flex items-center gap-3 my-1">
+                    <div className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.08]" />
+                    <span className="text-[12px] text-[#737373] dark:text-[#85858b]">or</span>
+                    <div className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.08]" />
+                  </div>
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleGoogleSubmit}
-                        disabled={loading}
-                        className="w-full h-10"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
-                          <path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.85l6.1-6.1C34.46 3.1 29.55 1 24 1 14.82 1 7.07 6.48 3.69 14.17l7.09 5.51C12.5 13.36 17.76 9.5 24 9.5z" />
-                          <path fill="#4285F4" d="M46.1 24.55c0-1.64-.15-3.22-.42-4.73H24v9.17h12.42c-.54 2.9-2.17 5.36-4.63 7.01l7.18 5.58C43.19 37.17 46.1 31.3 46.1 24.55z" />
-                          <path fill="#FBBC05" d="M10.78 28.32A14.5 14.5 0 0 1 9.5 24c0-1.5.26-2.95.72-4.32l-7.09-5.51A23.02 23.02 0 0 0 1 24c0 3.7.88 7.2 2.44 10.28l7.34-5.96z" />
-                          <path fill="#34A853" d="M24 47c5.55 0 10.2-1.84 13.6-4.99l-7.18-5.58c-1.88 1.27-4.3 2.02-6.42 2.02-6.24 0-11.5-3.86-13.22-9.13l-7.34 5.96C7.07 41.52 14.82 47 24 47z" />
-                        </svg>
-                        <span>Continue with Google</span>
-                      </Button>
-                    </>
-                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleGoogleSubmit}
+                    disabled={loading}
+                    className="w-full h-10"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+                      <path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.85l6.1-6.1C34.46 3.1 29.55 1 24 1 14.82 1 7.07 6.48 3.69 14.17l7.09 5.51C12.5 13.36 17.76 9.5 24 9.5z" />
+                      <path fill="#4285F4" d="M46.1 24.55c0-1.64-.15-3.22-.42-4.73H24v9.17h12.42c-.54 2.9-2.17 5.36-4.63 7.01l7.18 5.58C43.19 37.17 46.1 31.3 46.1 24.55z" />
+                      <path fill="#FBBC05" d="M10.78 28.32A14.5 14.5 0 0 1 9.5 24c0-1.5.26-2.95.72-4.32l-7.09-5.51A23.02 23.02 0 0 0 1 24c0 3.7.88 7.2 2.44 10.28l7.34-5.96z" />
+                      <path fill="#34A853" d="M24 47c5.55 0 10.2-1.84 13.6-4.99l-7.18-5.58c-1.88 1.27-4.3 2.02-6.42 2.02-6.24 0-11.5-3.86-13.22-9.13l-7.34 5.96C7.07 41.52 14.82 47 24 47z" />
+                    </svg>
+                    <span>Continue with Google</span>
+                  </Button>
                 </div>
               ) : (
                 <form noValidate onSubmit={handlePasswordSubmit} className="flex flex-col gap-3">

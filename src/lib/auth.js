@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   getRedirectResult,
   signOut,
 } from 'firebase/auth'
@@ -19,6 +20,10 @@ export const signInWithEmail = (email, password) => {
 
 export const signInWithGoogle = () => {
   if (!auth) throw new Error('Firebase not configured.')
+  const isNative = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.())
+  if (isNative) {
+    return signInWithRedirect(auth, googleProvider)
+  }
   return signInWithPopup(auth, googleProvider)
 }
 
