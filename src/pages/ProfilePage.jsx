@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { updateProfile, sendPasswordResetEmail, signOut } from 'firebase/auth'
-import { collection, query, onSnapshot } from 'firebase/firestore'
+import { collection, query, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from '../lib/firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
@@ -60,14 +60,26 @@ export default function ProfilePage() {
   }, [user])
 
   const handleSelectAvatar = async (avatarId) => {
+    if (!user) return
     setSelectedAvatar(avatarId)
     const value = `avatar:${avatarId}`
-    if (user?.uid) {
-      localStorage.setItem(`taskflow_avatar_${user.uid}`, value)
-    }
+    localStorage.setItem(`taskflow_avatar_${user.uid}`, value)
     try {
-      await updateProfile(user, { photoURL: value })
-      setStatusMessage({ type: 'success', text: 'Avatar updated.' })
+      await Promise.all([
+        updateProfile(user, { photoURL: value }),
+        setDoc(
+          doc(db, 'users', user.uid),
+          {
+            uid: user.uid,
+            email: user.email || '',
+            displayName: displayName.trim() || user.displayName || user.email?.split('@')[0] || '',
+            photoURL: value,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ),
+      ])
+      setStatusMessage({ type: 'success', text: 'Avatar updated and synced.' })
     } catch (err) {
       console.error(err)
       setStatusMessage({ type: 'error', text: 'Could not save avatar.' })
@@ -79,8 +91,22 @@ export default function ProfilePage() {
     if (!user) return
     setSaving(true)
     setStatusMessage(null)
+    const cleanName = displayName.trim() || null
     try {
-      await updateProfile(user, { displayName: displayName.trim() || null })
+      await Promise.all([
+        updateProfile(user, { displayName: cleanName }),
+        setDoc(
+          doc(db, 'users', user.uid),
+          {
+            uid: user.uid,
+            email: user.email || '',
+            displayName: cleanName || '',
+            photoURL: `avatar:${selectedAvatar}`,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ),
+      ])
       setStatusMessage({ type: 'success', text: 'Profile saved.' })
     } catch (err) {
       setStatusMessage({ type: 'error', text: err.message || 'Could not update profile.' })

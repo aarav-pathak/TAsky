@@ -373,7 +373,7 @@ export default function DashboardPage() {
     })
   }
 
-  const openInviteCard = async (project, inviteEmail = '') => {
+  const openInviteCard = async (project, inviteEmail = '', role = '') => {
     if (!project) return
     let joinCode = project.joinCode
     if (!joinCode) {
@@ -384,9 +384,14 @@ export default function DashboardPage() {
         console.error(err)
       }
     }
+    const matchedMember = inviteEmail
+      ? project.members?.find((m) => m.email?.toLowerCase() === inviteEmail.toLowerCase())
+      : null
+    const resolvedRole = role || matchedMember?.designation || 'Collaborator'
     setInviteModalData({
       projectTitle: project.title,
       hostName: user?.displayName || user?.email?.split('@')[0] || 'Project Lead',
+      role: resolvedRole,
       joinCode,
       inviteEmail,
     })
@@ -677,7 +682,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-4">
               <div className="flex-1 h-1.5 bg-[#f4f4f5] dark:bg-[#232325] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[linear-gradient(90deg,#235347_0%,#8EB69B_100%)] transition-[width] duration-300"
+                  className="h-full bg-[#2D6A4F] transition-[width] duration-300"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -747,7 +752,7 @@ export default function DashboardPage() {
                         className={cn(
                           'w-5 h-5 rounded-full flex items-center justify-center border transition-all duration-200 shrink-0 cursor-pointer',
                           task.completed
-                            ? 'task-check-pop bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] border-[#235347] text-[#DAF1DE] shadow-[0_2px_10px_rgba(35,83,71,0.35)]'
+                            ? 'task-check-pop bg-[#2D6A4F] border-[#2D6A4F] text-[#F1F5F2]'
                             : 'border-black/20 dark:border-white/25 hover:border-[#235347] text-transparent'
                         )}
                       >
@@ -840,7 +845,7 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => openInviteCard(activeProject)}
                     aria-label="Open shareable invite card"
-                    className="w-9 h-9 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] flex items-center justify-center shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
                   >
                     <Share2 size={14} strokeWidth={1.6} />
                   </button>
@@ -940,6 +945,7 @@ export default function DashboardPage() {
           onClose={() => setInviteModalData(null)}
           projectTitle={inviteModalData?.projectTitle}
           hostName={inviteModalData?.hostName}
+          role={inviteModalData?.role}
           joinCode={inviteModalData?.joinCode}
           inviteEmail={inviteModalData?.inviteEmail}
         />

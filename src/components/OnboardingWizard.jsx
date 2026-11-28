@@ -103,7 +103,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
       notchWidth={82}
       notchHeight={42}
       notch={
-        <span className="px-2.5 h-7 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[11px] font-mono-tabular flex items-center justify-center">
+        <span className="px-2.5 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular flex items-center justify-center">
           {step}/3
         </span>
       }

@@ -48,6 +48,8 @@ export default function MeetingsPage() {
   const [link, setLink] = useState('')
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [visibility, setVisibility] = useState('private')
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState('')
   const [confirmAction, setConfirmAction] = useState(null)
 
   useEffect(() => {
@@ -127,17 +129,39 @@ export default function MeetingsPage() {
 
   const handleSchedule = async (e) => {
     e.preventDefault()
-    if (!title.trim() || !dateTime || !link.trim()) return
+    if (submitting) return
+    setFormError('')
+
+    const cleanTitle = title.trim()
+    const cleanLink = link.trim()
+    if (!cleanTitle) {
+      setFormError('Please enter a meeting title.')
+      return
+    }
+    if (!dateTime) {
+      setFormError('Please select a date and time.')
+      return
+    }
+    const parsedDate = new Date(dateTime)
+    if (Number.isNaN(parsedDate.getTime())) {
+      setFormError('Please select a valid date and time.')
+      return
+    }
+    if (!cleanLink) {
+      setFormError('Please provide a meeting link.')
+      return
+    }
 
     const selectedProjectInfo = projects.find((p) => p.id === selectedProjectId)
     const pName = selectedProjectInfo ? selectedProjectInfo.title : 'General'
     const effectiveVisibility = selectedProjectId && visibility === 'private' ? 'project' : visibility
 
+    setSubmitting(true)
     try {
       await addDoc(collection(db, 'meetings'), {
-        title: title.trim(),
+        title: cleanTitle,
         dateTime,
-        link: normalizeUrl(link),
+        link: normalizeUrl(cleanLink),
         userId: user.uid,
         userName,
         workspaceId: user.uid,
@@ -156,6 +180,9 @@ export default function MeetingsPage() {
       setVisibility('private')
     } catch (error) {
       console.error('Error scheduling meeting:', error)
+      setFormError(error?.message || 'Failed to schedule meeting. Please try again.')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -302,14 +329,20 @@ export default function MeetingsPage() {
             </div>
           </div>
 
+          {formError && (
+            <p className="text-[13px] text-[#dc2626] dark:text-[#e5484d]" role="alert">
+              {formError}
+            </p>
+          )}
+
           <div className="flex justify-end pt-2">
             <Button
               type="submit"
               variant="accent"
-              disabled={!title.trim() || !dateTime || !link.trim()}
+              disabled={!title.trim() || !dateTime || !link.trim() || submitting}
               className="h-10 px-5 w-full sm:w-auto"
             >
-              Schedule meeting
+              {submitting ? 'Scheduling…' : 'Schedule meeting'}
             </Button>
           </div>
         </form>
@@ -337,7 +370,7 @@ export default function MeetingsPage() {
                       window.open(normalizeUrl(meeting.link), '_blank', 'noopener,noreferrer')
                     }
                     aria-label={`Join ${platform || 'meeting'}`}
-                    className="w-9 h-9 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] flex items-center justify-center shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
                   >
                     <ExternalLink size={14} strokeWidth={1.6} />
                   </button>

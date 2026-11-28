@@ -155,19 +155,8 @@ export default function Herbarium404Background() {
       }
     }
 
-    let lastDraw = 0
-
     const renderFrame = (timeMs) => {
       if (!imageReady) return
-      if (!reducedMotion && document.hidden) {
-        rafId = requestAnimationFrame(renderFrame)
-        return
-      }
-      if (!reducedMotion && lastDraw && timeMs - lastDraw < 42) {
-        rafId = requestAnimationFrame(renderFrame)
-        return
-      }
-      lastDraw = timeMs
       const t = timeMs / 1000
 
       ctx.clearRect(0, 0, width, height)
@@ -225,10 +214,6 @@ export default function Herbarium404Background() {
       vig.addColorStop(1, `rgba(8, 8, 9, ${0.42 + vignetteIntensity * 0.52})`)
       ctx.fillStyle = vig
       ctx.fillRect(0, 0, width, height)
-
-      if (!reducedMotion) {
-        rafId = requestAnimationFrame(renderFrame)
-      }
     }
 
     img.onload = () => {
@@ -237,7 +222,11 @@ export default function Herbarium404Background() {
       rafId = requestAnimationFrame(renderFrame)
     }
 
-    const handleResize = () => rebuildBuffers()
+    const handleResize = () => {
+      rebuildBuffers()
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(renderFrame)
+    }
     window.addEventListener('resize', handleResize)
 
     return () => {

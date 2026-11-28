@@ -86,7 +86,7 @@ export default function AboutPage() {
           notchWidth={96}
           notchHeight={42}
           notch={
-            <span className="px-3 h-7 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[11px] font-mono-tabular font-medium flex items-center justify-center">
+            <span className="px-3 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular font-medium flex items-center justify-center">
               CREDITS
             </span>
           }
@@ -134,7 +134,7 @@ export default function AboutPage() {
                 className={cn(
                   'h-8 px-3.5 rounded-full text-[12px] font-medium transition-all cursor-pointer',
                   activeTab === tab.id
-                    ? 'bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE]'
+                    ? 'bg-[#2D6A4F] text-[#F1F5F2]'
                     : 'cut-box text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed]'
                 )}
               >
@@ -151,7 +151,7 @@ export default function AboutPage() {
             notchWidth={112}
             notchHeight={42}
             notch={
-              <span className="px-3 h-7 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[11px] font-mono-tabular font-medium inline-flex items-center gap-1.5">
+              <span className="px-3 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular font-medium inline-flex items-center gap-1.5">
                 <Film size={12} strokeWidth={1.6} aria-hidden="true" />
                 <span>0:20 FILM</span>
               </span>

@@ -4,22 +4,22 @@ import { cva } from "class-variance-authority"
 import { cn } from "../../lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-[14px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] hover:bg-[#27272a] dark:hover:bg-[#d4d4d8]",
+          "bg-[#1B4335] dark:bg-[#F1F5F2] text-[#F1F5F2] dark:text-[#102B24] hover:bg-[#2D6A4F] dark:hover:bg-[#d8e3dc]",
         accent:
-          "bg-[linear-gradient(135deg,#235347_0%,#163832_58%,#051F20_100%)] text-[#DAF1DE] border border-[#8EB69B]/20 hover:brightness-110 shadow-[0_6px_18px_-6px_rgba(35,83,71,0.5)]",
+          "bg-[#2D6A4F] text-[#F1F5F2] border border-[#95D5B2]/25 hover:bg-[#1B4335]",
         destructive:
           "bg-[#dc2626] dark:bg-[#e5484d] text-white hover:bg-[#b91c1c]",
         outline:
-          "border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] text-[#171717] dark:text-[#ededed]",
+          "border border-[#1B4335]/15 dark:border-[#95D5B2]/15 bg-white dark:bg-[#171B19] hover:bg-[#F1F5F2] dark:hover:bg-[#1E2824] text-[#141917] dark:text-[#F1F5F2]",
         secondary:
-          "bg-[#f4f4f5] dark:bg-[#232325] text-[#171717] dark:text-[#ededed] hover:bg-[#e4e4e7] dark:hover:bg-[#27272a]",
+          "bg-[#E7EDE9] dark:bg-[#1E2824] text-[#141917] dark:text-[#F1F5F2] hover:bg-[#d9e4dd] dark:hover:bg-[#26332E]",
         ghost:
-          "hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed]",
+          "hover:bg-[#1B4335]/[0.06] dark:hover:bg-[#95D5B2]/[0.08] text-[#3E4C46] dark:text-[#94A89E] hover:text-[#141917] dark:hover:text-[#F1F5F2]",
       },
       size: {
         default: "h-9 px-4",

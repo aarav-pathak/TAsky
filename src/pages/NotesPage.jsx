@@ -333,7 +333,7 @@ export default function NotesPage() {
           type="button"
           onClick={handleNewNote}
           aria-label="New note"
-          className="w-9 h-9 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] flex items-center justify-center shadow-sm hover:brightness-110 transition-all cursor-pointer"
+          className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
         >
           <Plus size={16} strokeWidth={1.75} />
         </button>

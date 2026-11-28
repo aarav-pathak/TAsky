@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Copy, Download, Share2, X } from 'lucide-react'
 import { NotchCard, TaskFlowMark } from '../design'
 
-function renderInviteCanvas({ projectTitle, hostName, joinCode, joinUrl, inviteEmail }) {
+function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, inviteEmail }) {
   const w = 960
   const h = 600
   const canvas = document.createElement('canvas')
@@ -12,18 +12,18 @@ function renderInviteCanvas({ projectTitle, hostName, joinCode, joinUrl, inviteE
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  // Outer backdrop
-  ctx.fillStyle = '#0c0d0e'
+  // Outer backdrop — deep forest neutral
+  ctx.fillStyle = '#102B24'
   ctx.fillRect(0, 0, w, h)
 
   // Card path with smooth top-right concave notch
   const pad = 36
   const cw = w - pad * 2
   const ch = h - pad * 2
-  const r = 34
+  const r = 24
   const nw = 220
   const nh = 74
-  const nr = 24
+  const nr = 20
   const x0 = pad + cw - nw
   const y0 = pad + nh
 
@@ -44,21 +44,21 @@ function renderInviteCanvas({ projectTitle, hostName, joinCode, joinUrl, inviteE
   ctx.arcTo(pad, pad, pad + r, pad, r)
   ctx.closePath()
 
-  const cardGrad = ctx.createRadialGradient(pad + 120, pad + 60, 20, pad + 260, pad + 220, 620)
-  cardGrad.addColorStop(0, '#1d463c')
-  cardGrad.addColorStop(0.55, '#121a18')
-  cardGrad.addColorStop(1, '#111214')
-  ctx.fillStyle = cardGrad
+  ctx.fillStyle = '#171B19'
   ctx.fill()
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)'
+  ctx.strokeStyle = 'rgba(149, 213, 178, 0.22)'
   ctx.lineWidth = 2
   ctx.stroke()
   ctx.clip()
 
+  // Subtle top forest header band
+  ctx.fillStyle = '#1B4335'
+  ctx.fillRect(pad, pad, cw, 6)
+
   // Bottom footer bar
-  ctx.fillStyle = 'rgba(0,0,0,0.34)'
+  ctx.fillStyle = 'rgba(16, 43, 36, 0.72)'
   ctx.fillRect(pad, pad + ch - 110, cw, 110)
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)'
+  ctx.strokeStyle = 'rgba(149, 213, 178, 0.14)'
   ctx.beginPath()
   ctx.moveTo(pad, pad + ch - 110)
   ctx.lineTo(pad + cw, pad + ch - 110)
@@ -66,26 +66,26 @@ function renderInviteCanvas({ projectTitle, hostName, joinCode, joinUrl, inviteE
   ctx.restore()
 
   // Notch pill
-  ctx.fillStyle = '#181a1b'
+  ctx.fillStyle = '#1B4335'
   ctx.beginPath()
-  ctx.roundRect(pad + cw - nw + 16, pad + 4, nw - 20, nh - 16, 28)
+  ctx.roundRect(pad + cw - nw + 16, pad + 4, nw - 20, nh - 16, 18)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(142,182,155,0.3)'
+  ctx.strokeStyle = 'rgba(149, 213, 178, 0.3)'
   ctx.lineWidth = 1.5
   ctx.stroke()
-  ctx.fillStyle = '#DAF1DE'
-  ctx.font = '600 16px "JetBrains Mono", monospace'
+  ctx.fillStyle = '#F1F5F2'
+  ctx.font = '600 15px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText('WORKSPACE', pad + cw - nw / 2 + 6, pad + (nh - 8) / 2)
 
   // Brand mark + name
   ctx.textAlign = 'left'
-  ctx.fillStyle = '#ededed'
+  ctx.fillStyle = '#F1F5F2'
   ctx.beginPath()
   ctx.roundRect(pad + 44, pad + 42, 44, 44, 11)
   ctx.fill()
-  ctx.fillStyle = '#141415'
+  ctx.fillStyle = '#102B24'
   ctx.fillRect(pad + 54, pad + 52, 10, 10)
   ctx.fillRect(pad + 68, pad + 66, 10, 10)
   ctx.globalAlpha = 0.45
@@ -93,57 +93,64 @@ function renderInviteCanvas({ projectTitle, hostName, joinCode, joinUrl, inviteE
   ctx.fillRect(pad + 54, pad + 66, 10, 10)
   ctx.globalAlpha = 1
 
-  ctx.fillStyle = '#ededed'
+  ctx.fillStyle = '#F1F5F2'
   ctx.font = '600 24px Inter, system-ui, sans-serif'
   ctx.fillText('TaskFlow', pad + 104, pad + 65)
 
   // Main title
-  ctx.fillStyle = '#ffffff'
-  ctx.font = '600 46px Inter, system-ui, sans-serif'
-  ctx.fillText(`Join ${projectTitle}`, pad + 44, pad + 158)
+  ctx.fillStyle = '#F1F5F2'
+  ctx.font = '600 42px Inter, system-ui, sans-serif'
+  const cleanTitle = projectTitle.length > 26 ? `${projectTitle.slice(0, 25)}…` : projectTitle
+  ctx.fillText(`Join ${cleanTitle}`, pad + 44, pad + 154)
+
+  if (inviteEmail) {
+    ctx.fillStyle = '#95D5B2'
+    ctx.font = '400 18px Inter, system-ui, sans-serif'
+    ctx.fillText(`Invited: ${inviteEmail}`, pad + 44, pad + 192)
+  }
 
   // Metadata 3 columns
-  const metaY = pad + 230
+  const metaY = pad + 236
   const cols = [
-    { label: inviteEmail ? 'Invited' : 'Role', value: inviteEmail || 'Team Member' },
+    { label: 'Role', value: role || 'Collaborator' },
     { label: 'Host', value: hostName || 'Workspace Lead' },
-    { label: 'Invite Code', value: joinCode || 'TASKFLOW' },
+    { label: 'Invite Code', value: joinCode || 'OPEN' },
   ]
   cols.forEach((col, i) => {
     const cx = pad + 44 + i * 265
     if (i > 0) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.14)'
+      ctx.strokeStyle = 'rgba(149, 213, 178, 0.16)'
       ctx.lineWidth = 1.5
       ctx.beginPath()
       ctx.moveTo(cx - 24, metaY - 12)
       ctx.lineTo(cx - 24, metaY + 34)
       ctx.stroke()
     }
-    ctx.fillStyle = '#8EB69B'
+    ctx.fillStyle = '#95D5B2'
     ctx.font = '500 15px Inter, system-ui, sans-serif'
     ctx.fillText(col.label, cx, metaY)
-    ctx.fillStyle = '#f4f4f5'
+    ctx.fillStyle = '#F1F5F2'
     ctx.font = '600 22px Inter, system-ui, sans-serif'
     const text = col.value.length > 18 ? `${col.value.slice(0, 17)}…` : col.value
     ctx.fillText(text, cx, metaY + 30)
   })
 
   // Description
-  ctx.fillStyle = '#a1a1a6'
-  ctx.font = '400 20px Inter, system-ui, sans-serif'
-  ctx.fillText('Collaborate on tasks, standups, notes, and meetings in one shared workspace.', pad + 44, pad + 332)
+  ctx.fillStyle = '#B7C7BF'
+  ctx.font = '400 19px Inter, system-ui, sans-serif'
+  ctx.fillText('Collaborate on tasks, standups, notes, and meetings in one shared workspace.', pad + 44, pad + 338)
 
   // Footer
-  ctx.fillStyle = '#DAF1DE'
-  ctx.font = '500 19px "JetBrains Mono", monospace'
+  ctx.fillStyle = '#95D5B2'
+  ctx.font = '500 18px "JetBrains Mono", monospace'
   const shortUrl = joinUrl.length > 44 ? `${joinUrl.slice(0, 43)}…` : joinUrl
   ctx.fillText(shortUrl, pad + 44, pad + ch - 55)
 
-  ctx.fillStyle = '#235347'
+  ctx.fillStyle = '#2D6A4F'
   ctx.beginPath()
-  ctx.roundRect(pad + cw - 220, pad + ch - 82, 176, 54, 27)
+  ctx.roundRect(pad + cw - 220, pad + ch - 82, 176, 54, 14)
   ctx.fill()
-  ctx.fillStyle = '#DAF1DE'
+  ctx.fillStyle = '#F1F5F2'
   ctx.font = '600 18px Inter, system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.fillText('Join Workspace', pad + cw - 132, pad + ch - 54)
@@ -153,11 +160,12 @@ function renderInviteCanvas({ projectTitle, hostName, joinCode, joinUrl, inviteE
 
 function downloadInvitePng(params) {
   const canvas = renderInviteCanvas(params)
-  if (!canvas) return
+  if (!canvas) return false
   const link = document.createElement('a')
   link.download = `taskflow-invite-${params.joinCode || 'workspace'}.png`
   link.href = canvas.toDataURL('image/png')
   link.click()
+  return true
 }
 
 export default function InviteCardModal({
@@ -165,45 +173,99 @@ export default function InviteCardModal({
   onClose,
   projectTitle = 'Workspace',
   hostName = 'Workspace Lead',
+  role = 'Collaborator',
   joinCode = '',
   inviteEmail = '',
 }) {
   const [copied, setCopied] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [shareNote, setShareNote] = useState('')
+  const shareLockRef = useRef(false)
 
   if (!isOpen) return null
 
-  const joinUrl = joinCode
-    ? `${window.location.origin}/join/${joinCode}`
+  const resolvedRole = role?.trim() || 'Collaborator'
+  const resolvedCode = joinCode?.trim() || ''
+  const joinUrl = resolvedCode
+    ? `${window.location.origin}/join/${resolvedCode}`
     : `${window.location.origin}/dashboard`
 
   const inviteMessage = [
     `You're invited to join ${projectTitle} on TaskFlow.`,
+    '',
     `Host: ${hostName}`,
-    joinCode ? `Code: ${joinCode}` : null,
-    `Join: ${joinUrl}`,
+    `Role: ${resolvedRole}`,
+    resolvedCode ? `Invite Code: ${resolvedCode}` : null,
+    '',
+    `Join here: ${joinUrl}`,
   ]
-    .filter(Boolean)
+    .filter((line) => line !== null)
     .join('\n')
 
+  const copyText = async (text) => {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  }
+
   const handleCopy = async () => {
+    setShareNote('')
     try {
-      await navigator.clipboard.writeText(inviteMessage)
+      await copyText(inviteMessage)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch (err) {
       console.error(err)
+      setShareNote('Could not copy invite link. Please copy it manually.')
+    }
+  }
+
+  const handleDownloadPng = () => {
+    setShareNote('')
+    const ok = downloadInvitePng({
+      projectTitle,
+      hostName,
+      role: resolvedRole,
+      joinCode: resolvedCode,
+      joinUrl,
+      inviteEmail,
+    })
+    if (ok) {
+      setShareNote('Invitation card PNG downloaded.')
     }
   }
 
   const handleShareCard = async () => {
+    if (shareLockRef.current) return
+    shareLockRef.current = true
+    setSharing(true)
     setShareNote('')
-    const canvas = renderInviteCanvas({ projectTitle, hostName, joinCode, joinUrl, inviteEmail })
-    if (canvas && navigator.share) {
-      try {
+
+    try {
+      const canvas = renderInviteCanvas({
+        projectTitle,
+        hostName,
+        role: resolvedRole,
+        joinCode: resolvedCode,
+        joinUrl,
+        inviteEmail,
+      })
+
+      if (canvas && navigator.share) {
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
         if (blob) {
-          const file = new File([blob], `taskflow-invite-${joinCode || 'workspace'}.png`, {
+          const file = new File([blob], `taskflow-invite-${resolvedCode || 'workspace'}.png`, {
             type: 'image/png',
           })
           if (navigator.canShare?.({ files: [file] })) {
@@ -212,106 +274,130 @@ export default function InviteCardModal({
               text: inviteMessage,
               files: [file],
             })
+            setShareNote('Invitation shared.')
             return
           }
         }
-      } catch (err) {
-        if (err?.name === 'AbortError') return
-      }
-    }
 
-    // Fallback: download PNG card + copy message & open WhatsApp with full invite message
-    downloadInvitePng({ projectTitle, hostName, joinCode, joinUrl, inviteEmail })
-    try {
-      await navigator.clipboard.writeText(inviteMessage)
-    } catch {
-      // ignore clipboard errors
+        // Native text share fallback (single share call, no duplicated url field)
+        await navigator.share({
+          title: `Join ${projectTitle} on TaskFlow`,
+          text: inviteMessage,
+        })
+        setShareNote('Invitation shared.')
+        return
+      }
+
+      // Desktop / unsupported browser fallback: copy clean invite + download PNG once
+      await copyText(inviteMessage).catch(() => {})
+      downloadInvitePng({
+        projectTitle,
+        hostName,
+        role: resolvedRole,
+        joinCode: resolvedCode,
+        joinUrl,
+        inviteEmail,
+      })
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+      setShareNote('Invitation message copied and PNG card downloaded.')
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+      console.error('Share failed:', err)
+      try {
+        await copyText(inviteMessage)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+        setShareNote('Native share unavailable. Clean invitation copied to clipboard.')
+      } catch {
+        setShareNote('Could not share invitation. Please use Copy link.')
+      }
+    } finally {
+      shareLockRef.current = false
+      setSharing(false)
     }
-    setShareNote('Card PNG downloaded and invite message copied.')
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(inviteMessage)}`,
-      '_blank',
-      'noopener,noreferrer'
-    )
   }
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Share workspace invite card"
     >
       <div className="fixed inset-0" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-[500px] flex flex-col gap-3">
+      <div className="relative z-10 w-full max-w-[500px] flex flex-col gap-3 my-auto">
         <NotchCard
           corner="tr"
           notchWidth={132}
           notchHeight={44}
-          radius={24}
-          notchRadius={16}
+          radius={20}
+          notchRadius={14}
           notch={
-            <span className="px-3.5 h-8 rounded-full bg-[#163832]/90 border border-[#8EB69B]/25 text-[#DAF1DE] text-[11px] font-mono-tabular font-medium tracking-wide flex items-center justify-center">
+            <span className="px-3.5 h-8 rounded-full bg-[#1B4335] border border-[#95D5B2]/25 text-[#F1F5F2] text-[11px] font-mono-tabular font-medium tracking-wide flex items-center justify-center">
               WORKSPACE
             </span>
           }
-          contentClassName="grain-surface overflow-hidden bg-[radial-gradient(ellipse_at_top_left,rgba(35,83,71,0.45),rgba(17,18,20,0.96)_68%)] text-[#ededed] border border-white/[0.1]"
+          contentClassName="overflow-hidden bg-[#171B19] text-[#F1F5F2] border border-[#95D5B2]/15"
         >
-          <div className="p-6 flex flex-col gap-5">
-            {/* Brand + Close */}
-            <div className="flex items-center justify-between pr-32">
+          <div className="p-5 sm:p-6 flex flex-col gap-5">
+            {/* Brand */}
+            <div className="flex items-center justify-between pr-28 sm:pr-32">
               <div className="flex items-center gap-2.5">
                 <TaskFlowMark size={28} />
-                <span className="text-[14px] font-medium text-[#ededed]">TaskFlow</span>
+                <span className="text-[14px] font-medium text-[#F1F5F2]">TaskFlow</span>
               </div>
             </div>
 
             {/* Title */}
             <div>
-              <h2 className="text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-white leading-tight">
+              <h2 className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.02em] text-[#F1F5F2] leading-tight break-words">
                 Join {projectTitle}
               </h2>
+              {inviteEmail && (
+                <p className="text-[12px] text-[#95D5B2] mt-1 truncate">
+                  Invited: {inviteEmail}
+                </p>
+              )}
             </div>
 
             {/* 3-Column Metadata */}
-            <div className="grid grid-cols-3 gap-3 py-1 border-y border-white/[0.08]">
-              <div className="py-2 pr-2 border-r border-white/[0.08]">
-                <div className="text-[11px] text-[#8EB69B]">
-                  {inviteEmail ? 'Invited' : 'Role'}
-                </div>
-                <div className="text-[13px] font-medium text-[#f4f4f5] truncate mt-0.5">
-                  {inviteEmail || 'Member'}
+            <div className="grid grid-cols-3 gap-3 py-1 border-y border-[#95D5B2]/12">
+              <div className="py-2 pr-2 border-r border-[#95D5B2]/12 min-w-0">
+                <div className="text-[11px] text-[#95D5B2]">Role</div>
+                <div className="text-[13px] font-medium text-[#F1F5F2] truncate mt-0.5">
+                  {resolvedRole}
                 </div>
               </div>
-              <div className="py-2 pr-2 border-r border-white/[0.08]">
-                <div className="text-[11px] text-[#8EB69B]">Host</div>
-                <div className="text-[13px] font-medium text-[#f4f4f5] truncate mt-0.5">
+              <div className="py-2 pr-2 border-r border-[#95D5B2]/12 min-w-0">
+                <div className="text-[11px] text-[#95D5B2]">Host</div>
+                <div className="text-[13px] font-medium text-[#F1F5F2] truncate mt-0.5">
                   {hostName}
                 </div>
               </div>
-              <div className="py-2">
-                <div className="text-[11px] text-[#8EB69B]">Code</div>
-                <div className="text-[13px] font-mono-tabular font-medium text-[#DAF1DE] truncate mt-0.5">
-                  {joinCode || 'OPEN'}
+              <div className="py-2 min-w-0">
+                <div className="text-[11px] text-[#95D5B2]">Invite Code</div>
+                <div className="text-[13px] font-mono-tabular font-medium text-[#F1F5F2] truncate mt-0.5">
+                  {resolvedCode || 'OPEN'}
                 </div>
               </div>
             </div>
 
-            <p className="text-[13px] text-[#a1a1a6] leading-relaxed">
+            <p className="text-[13px] text-[#B7C7BF] leading-relaxed">
               Collaborate on tasks, daily standups, notes, and scheduled meetings in one shared workspace.
             </p>
           </div>
 
           {/* Card Footer */}
-          <div className="px-6 py-4 bg-black/35 border-t border-white/[0.08] flex items-center justify-between gap-3">
-            <span className="text-[12px] font-mono-tabular text-[#8EB69B] truncate">
+          <div className="px-5 sm:px-6 py-4 bg-[#102B24] border-t border-[#95D5B2]/12 flex items-center justify-between gap-3">
+            <span className="text-[12px] font-mono-tabular text-[#95D5B2] truncate">
               {joinUrl.replace(/^https?:\/\//, '')}
             </span>
             <button
               type="button"
               onClick={handleCopy}
-              className="h-9 px-4 rounded-full bg-[linear-gradient(135deg,#235347_0%,#163832_58%,#051F20_100%)] text-[#DAF1DE] border border-[#8EB69B]/25 text-[12px] font-medium inline-flex items-center gap-1.5 shrink-0 hover:brightness-110 transition-all cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#2D6A4F] text-[#F1F5F2] border border-[#95D5B2]/20 text-[12px] font-medium inline-flex items-center gap-1.5 shrink-0 hover:bg-[#1B4335] transition-colors cursor-pointer"
             >
               {copied ? <Check size={13} strokeWidth={2} /> : <Copy size={13} strokeWidth={1.6} />}
               <span>{copied ? 'Copied' : 'Copy link'}</span>
@@ -321,13 +407,11 @@ export default function InviteCardModal({
 
         {/* Share & Download Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() =>
-                downloadInvitePng({ projectTitle, hostName, joinCode, joinUrl, inviteEmail })
-              }
-              className="h-9 px-4 rounded-full bg-white/90 text-[#141415] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors cursor-pointer"
+              onClick={handleDownloadPng}
+              className="h-9 px-4 rounded-lg bg-[#F1F5F2] text-[#102B24] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors cursor-pointer"
             >
               <Download size={14} strokeWidth={1.6} />
               <span>Download PNG</span>
@@ -336,10 +420,11 @@ export default function InviteCardModal({
             <button
               type="button"
               onClick={handleShareCard}
-              className="h-9 px-4 rounded-full bg-[#163832] text-[#DAF1DE] border border-[#8EB69B]/25 text-[12px] font-medium inline-flex items-center gap-1.5 hover:brightness-110 transition-all cursor-pointer"
+              disabled={sharing}
+              className="h-9 px-4 rounded-lg bg-[#2D6A4F] text-[#F1F5F2] border border-[#95D5B2]/25 text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[#1B4335] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <Share2 size={14} strokeWidth={1.6} />
-              <span>Share card &amp; link</span>
+              <span>{sharing ? 'Sharing…' : 'Share invite'}</span>
             </button>
           </div>
 
@@ -347,14 +432,16 @@ export default function InviteCardModal({
             type="button"
             onClick={onClose}
             aria-label="Close invite card"
-            className="w-9 h-9 rounded-full bg-white/10 text-[#ededed] border border-white/[0.12] flex items-center justify-center hover:bg-white/20 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-lg bg-[#171B19] text-[#F1F5F2] border border-[#95D5B2]/15 flex items-center justify-center hover:bg-[#1E2824] transition-colors cursor-pointer"
           >
             <X size={15} strokeWidth={1.6} />
           </button>
         </div>
 
         {shareNote && (
-          <p className="text-[12px] text-[#8EB69B] px-2">{shareNote}</p>
+          <p className="text-[12px] text-[#95D5B2] px-1" role="status">
+            {shareNote}
+          </p>
         )}
       </div>
     </div>,

@@ -94,7 +94,7 @@ export function NotchCard({
               maskRepeat: 'no-repeat',
             }}
             className={cn(
-              'relative bg-white/75 dark:bg-[#18181b]/68 backdrop-blur-xl',
+              'relative bg-white/92 dark:bg-[#171B19]/92',
               contentClassName
             )}
           >

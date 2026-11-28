@@ -21,7 +21,15 @@ const NAV_ITEMS = [
 ]
 
 export default function Layout() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
+  const avatarUser = profile
+    ? {
+        uid: user?.uid,
+        email: user?.email,
+        displayName: profile.displayName || user?.displayName,
+        photoURL: profile.photoURL || user?.photoURL,
+      }
+    : user
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -107,14 +115,14 @@ export default function Layout() {
                 : 'ring-1 ring-black/[0.08] dark:ring-white/[0.12] hover:ring-black/[0.2] dark:hover:ring-white/[0.28]'
             )}
           >
-            <UserAvatar user={user} size={28} />
+            <UserAvatar user={avatarUser} size={28} />
           </button>
         </div>
       </aside>
 
       {/* Mobile Top Notch */}
       <header className="md:hidden sticky top-0 z-40 px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1 pointer-events-none">
-        <div className="h-12 px-3 rounded-full bg-white/60 dark:bg-[#141415]/55 backdrop-blur-xl grain-surface border border-black/[0.07] dark:border-white/[0.09] shadow-[0_4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] flex items-center justify-between pointer-events-auto">
+        <div className="h-12 px-3 rounded-full bg-white/92 dark:bg-[#171B19]/92 border border-[#1B4335]/12 dark:border-[#95D5B2]/12 shadow-sm flex items-center justify-between pointer-events-auto">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -139,7 +147,7 @@ export default function Layout() {
               aria-label="Profile and settings"
               className="w-8 h-8 rounded-full flex items-center justify-center ring-1 ring-black/[0.08] dark:ring-white/[0.12] hover:opacity-85 transition-opacity cursor-pointer"
             >
-              <UserAvatar user={user} size={28} />
+              <UserAvatar user={avatarUser} size={28} />
             </button>
           </div>
         </div>
@@ -201,7 +209,7 @@ export default function Layout() {
               transform: `translateX(${activeNavIndex * 64}px)`,
               transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
-            className="pointer-events-none absolute -top-[14px] left-[13px] w-[38px] h-[38px] rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] border border-[#8EB69B]/30 shadow-[0_6px_16px_-3px_rgba(35,83,71,0.55)]"
+            className="pointer-events-none absolute -top-[14px] left-[13px] w-[38px] h-[38px] rounded-full bg-[#2D6A4F] border border-[#95D5B2]/35 shadow-sm"
           />
         )}
 

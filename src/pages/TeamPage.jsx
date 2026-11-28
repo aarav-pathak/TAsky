@@ -12,6 +12,7 @@ import {
   arrayUnion,
 } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
+import { useUserProfiles } from '../hooks/useUserProfiles'
 import { Share2, Trash2, Users } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Select } from '../components/ui/select'
@@ -22,9 +23,12 @@ import { cn } from '../lib/utils'
 const generateJoinCode = () => crypto.randomUUID().slice(0, 6).toUpperCase()
 
 export default function TeamPage() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
+  const { resolveUser } = useUserProfiles(Boolean(user))
   const [members, setMembers] = useState([])
   const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteRole, setInviteRole] = useState('Collaborator')
+  const [inviting, setInviting] = useState(false)
   const [projects, setProjects] = useState([])
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -74,7 +78,7 @@ export default function TeamPage() {
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || null
   const projectMembers = selectedProject?.members || []
 
-  const openInviteCard = async (email = '') => {
+  const openInviteCard = async (email = '', role = '') => {
     const targetProj = selectedProject || projects[0]
     let joinCode = targetProj?.joinCode || ''
     if (targetProj && !joinCode) {
@@ -85,9 +89,17 @@ export default function TeamPage() {
         console.error(err)
       }
     }
+    const isHost = targetProj ? targetProj.leaderId === user?.uid : true
+    const defaultRole = email
+      ? inviteRole || 'Collaborator'
+      : isHost
+        ? 'Collaborator'
+        : 'Team Member'
+
     setInviteModalData({
       projectTitle: targetProj?.title || 'TaskFlow Workspace',
-      hostName: user?.displayName || user?.email?.split('@')[0] || 'Workspace Lead',
+      hostName: profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Workspace Lead',
+      role: role || defaultRole,
       joinCode,
       inviteEmail: email,
     })
@@ -95,17 +107,20 @@ export default function TeamPage() {
 
   const handleInvite = async (e) => {
     e.preventDefault()
+    if (inviting) return
     const email = inviteEmail.trim().toLowerCase()
     if (!email) return
+    setInviting(true)
     setFeedback(null)
 
+    const assignedRole = inviteRole.trim() || 'Collaborator'
     const alreadyInWorkspace = members.some((m) => m.email?.toLowerCase() === email)
 
     try {
       if (!alreadyInWorkspace) {
         await addDoc(collection(db, 'workspace_members'), {
           email,
-          role: 'Member',
+          role: assignedRole,
           status: 'Pending',
           workspaceId: user.uid,
           createdAt: serverTimestamp(),
@@ -121,7 +136,7 @@ export default function TeamPage() {
           await updateDoc(doc(db, 'projects', selectedProjectId), {
             members: arrayUnion({
               email,
-              designation: 'Member',
+              designation: assignedRole,
               uid: `pending_${email}`,
             }),
           })
@@ -129,11 +144,13 @@ export default function TeamPage() {
       }
 
       setInviteEmail('')
-      setFeedback({ type: 'success', text: `Invited ${email}.` })
-      await openInviteCard(email)
+      setFeedback({ type: 'success', text: `Invited ${email} as ${assignedRole}.` })
+      await openInviteCard(email, assignedRole)
     } catch (error) {
       console.error('Error inviting member:', error)
       setFeedback({ type: 'error', text: 'Failed to invite member.' })
+    } finally {
+      setInviting(false)
     }
   }
 
@@ -207,7 +224,27 @@ export default function TeamPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="invite-project" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                <label htmlFor="invite-role" className="text-[13px] font-medium text-[#525252] dark:text-[#94A89E]">
+                  Role
+                </label>
+                <Select
+                  id="invite-role"
+                  value={inviteRole}
+                  onChange={setInviteRole}
+                  ariaLabel="Invited role"
+                  className="h-10 w-full"
+                  options={[
+                    { value: 'Collaborator', label: 'Collaborator' },
+                    { value: 'Engineering', label: 'Engineering' },
+                    { value: 'Design', label: 'Design' },
+                    { value: 'Product', label: 'Product' },
+                    { value: 'Project Lead', label: 'Project Lead' },
+                  ]}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="invite-project" className="text-[13px] font-medium text-[#525252] dark:text-[#94A89E]">
                   Project (optional)
                 </label>
                 <Select
@@ -227,8 +264,8 @@ export default function TeamPage() {
               </div>
 
               <div className="flex items-center gap-2 pt-1">
-                <Button type="submit" variant="accent" disabled={!inviteEmail.trim()} className="flex-1 h-10">
-                  Invite &amp; generate card
+                <Button type="submit" variant="accent" disabled={!inviteEmail.trim() || inviting} className="flex-1 h-10">
+                  {inviting ? 'Inviting…' : 'Invite & generate card'}
                 </Button>
               </div>
             </form>
@@ -266,13 +303,10 @@ export default function TeamPage() {
               }
               contentClassName="grain-surface p-4 flex items-center gap-3.5"
             >
-              {hoveredMember.isSelf ? (
-                <UserAvatar user={user} size={42} />
-              ) : (
-                <span className="w-[42px] h-[42px] rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[14px] font-medium flex items-center justify-center shrink-0">
-                  {hoveredMember.initial}
-                </span>
-              )}
+              <UserAvatar
+                user={hoveredMember.resolvedUser || (hoveredMember.isSelf ? { ...user, photoURL: profile?.photoURL || user?.photoURL } : { email: hoveredMember.email, displayName: hoveredMember.name })}
+                size={42}
+              />
               <div className="min-w-0 flex-1 pr-20">
                 <div className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] truncate">
                   {hoveredMember.name}
@@ -336,7 +370,7 @@ export default function TeamPage() {
                     type="button"
                     onClick={() => openInviteCard()}
                     aria-label="Share project invite card"
-                    className="w-10 h-10 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] flex items-center justify-center shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                    className="w-10 h-10 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
                   >
                     <Share2 size={15} strokeWidth={1.6} />
                   </button>
@@ -365,15 +399,17 @@ export default function TeamPage() {
                   ) : (
                     projectMembers.map((m, idx) => {
                       const isPending = !m.uid || m.uid.startsWith('pending_')
-                      const name = m.email?.split('@')[0] || 'Member'
+                      const resolved = resolveUser(m)
+                      const name = resolved?.displayName || m.email?.split('@')[0] || 'Member'
                       const detail = {
                         name,
                         email: m.email,
                         initial: name.charAt(0).toUpperCase(),
                         project: selectedProject.title,
-                        role: m.designation || 'Member',
+                        role: m.designation || 'Collaborator',
                         status: isPending ? 'Pending' : 'Joined',
                         isSelf: m.uid === user?.uid,
+                        resolvedUser: resolved,
                       }
                       return (
                         <div
@@ -382,16 +418,13 @@ export default function TeamPage() {
                           onMouseEnter={() => setHoveredMember(detail)}
                           onFocus={() => setHoveredMember(detail)}
                           onClick={() => setHoveredMember(detail)}
-                          className="px-3 py-2 rounded-xl bg-white/55 dark:bg-[#141415]/55 border border-black/[0.05] dark:border-white/[0.06] hover:border-[#235347]/45 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-white/55 dark:bg-[#141415]/55 border border-black/[0.05] dark:border-white/[0.06] hover:border-[#2D6A4F]/45 flex items-center justify-between gap-3 transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            {detail.isSelf ? (
-                              <UserAvatar user={user} size={26} />
-                            ) : (
-                              <span className="w-[26px] h-[26px] rounded-full bg-[#235347]/15 dark:bg-[#235347]/35 text-[#163832] dark:text-[#DAF1DE] text-[11px] font-medium flex items-center justify-center shrink-0">
-                                {detail.initial}
-                              </span>
-                            )}
+                            <UserAvatar
+                              user={detail.isSelf ? { ...user, photoURL: profile?.photoURL || user?.photoURL } : resolved}
+                              size={26}
+                            />
                             <div className="min-w-0">
                               <div className="text-[13px] font-medium text-[#171717] dark:text-[#ededed] truncate">
                                 {m.email}
@@ -438,15 +471,17 @@ export default function TeamPage() {
                 </div>
               ) : (
                 members.map((member) => {
-                  const name = member.name || (member.email ? member.email.split('@')[0] : 'Unknown')
+                  const resolved = resolveUser({ email: member.email, displayName: member.name })
+                  const name = resolved?.displayName || member.name || (member.email ? member.email.split('@')[0] : 'Unknown')
                   const detail = {
                     name,
                     email: member.email || '',
                     initial: name.charAt(0).toUpperCase(),
                     project: selectedProject?.title || 'TaskFlow Workspace',
-                    role: member.role || 'Member',
+                    role: member.role || 'Collaborator',
                     status: member.status === 'Pending' ? 'Pending' : 'Joined',
-                    isSelf: false,
+                    isSelf: member.email?.toLowerCase() === user?.email?.toLowerCase(),
+                    resolvedUser: resolved,
                   }
                   return (
                     <div
@@ -456,9 +491,7 @@ export default function TeamPage() {
                       className="px-6 py-3.5 flex items-center justify-between gap-4 group hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#235347]/12 dark:bg-[#235347]/30 text-[#163832] dark:text-[#8EB69B] text-[12px] font-medium shrink-0">
-                          {detail.initial}
-                        </div>
+                        <UserAvatar user={resolved} size={36} />
                         <div className="flex flex-col min-w-0">
                           <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] truncate">
                             {name}
@@ -477,10 +510,10 @@ export default function TeamPage() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
-                            openInviteCard(member.email || '')
+                            openInviteCard(member.email || '', member.role || 'Collaborator')
                           }}
                           aria-label="Share invite card"
-                          className="p-1.5 rounded-md text-[#737373] hover:text-[#235347] dark:hover:text-[#8EB69B] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          className="p-1.5 rounded-md text-[#737373] hover:text-[#2D6A4F] dark:hover:text-[#95D5B2] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                         >
                           <Share2 size={14} strokeWidth={1.5} />
                         </button>
@@ -510,6 +543,7 @@ export default function TeamPage() {
         onClose={() => setInviteModalData(null)}
         projectTitle={inviteModalData?.projectTitle}
         hostName={inviteModalData?.hostName}
+        role={inviteModalData?.role}
         joinCode={inviteModalData?.joinCode}
         inviteEmail={inviteModalData?.inviteEmail}
       />

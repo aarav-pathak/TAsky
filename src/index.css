@@ -15,9 +15,10 @@
   --color-steel-900: #141415;
   --color-steel-950: #0f0f10;
 
-  --color-accent-500: #235347;
-  --color-accent-400: #8EB69B;
-  --color-accent-950: #051F20;
+  --color-accent-500: #2D6A4F;
+  --color-accent-400: #95D5B2;
+  --color-accent-800: #1B4335;
+  --color-accent-950: #102B24;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -37,18 +38,18 @@
 }
 
 :root {
-  --background: #fafafa;
-  --foreground: #171717;
+  --background: #F1F5F2;
+  --foreground: #141917;
   --card: #ffffff;
-  --card-foreground: #171717;
-  --primary: #171717;
-  --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #171717;
-  --muted: #f4f4f5;
-  --muted-foreground: #737373;
-  --border: rgba(23, 23, 23, 0.08);
-  --ring: #235347;
+  --card-foreground: #141917;
+  --primary: #1B4335;
+  --primary-foreground: #F1F5F2;
+  --secondary: #e7ede9;
+  --secondary-foreground: #141917;
+  --muted: #e7ede9;
+  --muted-foreground: #5c6b64;
+  --border: rgba(27, 67, 53, 0.12);
+  --ring: #2D6A4F;
 
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -56,18 +57,18 @@
 }
 
 .dark {
-  --background: #141415;
-  --foreground: #ededed;
-  --card: #19191b;
-  --card-foreground: #ededed;
-  --primary: #ededed;
-  --primary-foreground: #141415;
-  --secondary: #232325;
-  --secondary-foreground: #ededed;
-  --muted: #232325;
-  --muted-foreground: #85858b;
-  --border: rgba(237, 237, 237, 0.08);
-  --ring: #235347;
+  --background: #102B24;
+  --foreground: #F1F5F2;
+  --card: #171B19;
+  --card-foreground: #F1F5F2;
+  --primary: #F1F5F2;
+  --primary-foreground: #102B24;
+  --secondary: #1E2824;
+  --secondary-foreground: #F1F5F2;
+  --muted: #1E2824;
+  --muted-foreground: #94A89E;
+  --border: rgba(149, 213, 178, 0.12);
+  --ring: #2D6A4F;
 }
 
 *, *::before, *::after {
@@ -94,62 +95,34 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.grain-surface::after {
-  display: none;
-}
-
-.dark .grain-surface::after {
-  display: none;
-}
-
 .glass-surface {
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(12px) saturate(1.2);
-  -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  border: 1px solid rgba(23, 23, 23, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(27, 67, 53, 0.1);
 }
 
 .dark .glass-surface {
-  background: rgba(25, 25, 27, 0.86);
-  border: 1px solid rgba(237, 237, 237, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: rgba(23, 27, 25, 0.92);
+  border: 1px solid rgba(149, 213, 178, 0.12);
 }
 
 .cut-frame {
-  background: rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(23, 23, 23, 0.1);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 12px 32px -12px rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(27, 67, 53, 0.12);
 }
 
 .dark .cut-frame {
-  background: rgba(18, 18, 20, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 20px 44px -16px rgba(0, 0, 0, 0.55);
+  background: rgba(23, 27, 25, 0.72);
+  border: 1px solid rgba(149, 213, 178, 0.12);
 }
 
 .cut-box {
-  background: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid rgba(23, 23, 23, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -1px 0 rgba(23, 23, 23, 0.04),
-    0 0 0 3px rgba(23, 23, 23, 0.025);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(27, 67, 53, 0.1);
 }
 
 .dark .cut-box {
-  background: rgba(24, 24, 27, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
-    0 0 0 3px rgba(0, 0, 0, 0.22);
+  background: rgba(23, 27, 25, 0.9);
+  border: 1px solid rgba(149, 213, 178, 0.12);
 }
 
 .no-scrollbar::-webkit-scrollbar {

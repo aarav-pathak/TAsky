@@ -364,7 +364,7 @@ export default function CalendarPage() {
                         className={cn(
                           'w-9 h-9 rounded-full text-[13px] font-mono-tabular flex flex-col items-center justify-center relative transition-all cursor-pointer',
                           isSelected
-                            ? 'bg-[linear-gradient(135deg,#235347_0%,#163832_58%,#051F20_100%)] text-[#DAF1DE] font-medium shadow-[0_6px_16px_-4px_rgba(35,83,71,0.5)]'
+                            ? 'bg-[#2D6A4F] text-[#F1F5F2] font-medium'
                             : hasItems
                               ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#171717] dark:text-[#ededed]'
                               : 'text-[#525252] dark:text-[#a1a1a6]',
@@ -618,7 +618,7 @@ export default function CalendarPage() {
                           className={cn(
                             'text-[12px] font-mono-tabular w-6 h-6 flex items-center justify-center rounded-full',
                             isToday
-                              ? 'bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] font-medium'
+                              ? 'bg-[#2D6A4F] text-[#F1F5F2] font-medium'
                               : isSelected
                                 ? 'text-[#163832] dark:text-[#8EB69B] font-semibold'
                                 : 'text-[#525252] dark:text-[#a1a1a6]'
@@ -676,7 +676,7 @@ export default function CalendarPage() {
               notchWidth={56}
               notchHeight={48}
               notch={
-                <span className="w-9 h-9 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[12px] font-mono-tabular font-medium flex items-center justify-center shadow-sm">
+                <span className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[12px] font-mono-tabular font-medium flex items-center justify-center">
                   {activeDayNumber}
                 </span>
               }

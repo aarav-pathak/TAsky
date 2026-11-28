@@ -7,6 +7,9 @@ import {
   signUpWithEmail,
   signInWithGoogle,
   handleGoogleRedirectResult,
+  sendPhoneOtp,
+  verifyPhoneOtp,
+  clearRecaptcha,
 } from '../lib/auth'
 import {
   ArrowRight,
@@ -44,28 +47,58 @@ function formatAuthError(err) {
   if (code === 'auth/email-already-in-use') return 'An account with this email already exists. Try signing in.'
   if (code === 'auth/weak-password') return 'Password must be at least 6 characters.'
   if (code === 'auth/invalid-email') return 'Please enter a valid email address.'
-  if (code === 'auth/popup-closed-by-user') return 'Sign-in popup was closed.'
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Sign-in popup was closed before completing.'
+  }
+  if (code === 'auth/popup-blocked') return 'Popup was blocked. Redirecting to Google sign-in…'
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'An account already exists with this email using a different sign-in method.'
+  }
+  if (code === 'auth/invalid-phone-number') return 'Please enter a valid phone number with country code.'
+  if (code === 'auth/missing-phone-number') return 'Please enter your phone number.'
+  if (code === 'auth/invalid-verification-code') return 'Invalid verification code. Please check and try again.'
+  if (code === 'auth/code-expired') return 'Verification code expired. Please request a new one.'
+  if (code === 'auth/captcha-check-failed') return 'reCAPTCHA verification failed. Please try again.'
+  if (code === 'auth/quota-exceeded') return 'SMS quota exceeded. Please try again later or use email.'
   if (code === 'auth/network-request-failed') return 'Network error. Check your internet connection and try again.'
   if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait a moment and try again.'
-  if (code === 'auth/operation-not-allowed') return 'Email/password sign-in is disabled in Firebase Console.'
+  if (code === 'auth/operation-not-allowed') return 'This sign-in method is not enabled in Firebase Console.'
   if (code === 'auth/unauthorized-domain') return 'This domain is not authorized in Firebase Console.'
   return err?.message || 'Authentication failed.'
 }
 
+const COUNTRY_CODES = [
+  { code: '+1', label: 'US/CA (+1)' },
+  { code: '+91', label: 'IN (+91)' },
+  { code: '+44', label: 'UK (+44)' },
+  { code: '+61', label: 'AU (+61)' },
+  { code: '+65', label: 'SG (+65)' },
+  { code: '+49', label: 'DE (+49)' },
+  { code: '+971', label: 'AE (+971)' },
+]
+
 export default function AuthPage() {
   const [mode, setMode] = useState('signin') // 'signin' | 'signup'
-  const [step, setStep] = useState('email') // 'email' | 'password' | 'onboarding'
+  const [authMethod, setAuthMethod] = useState('email') // 'email' | 'phone'
+  const [step, setStep] = useState('email') // 'email' | 'password' | 'otp' | 'onboarding'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [countryCode, setCountryCode] = useState('+91')
+  const [phoneInput, setPhoneInput] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [confirmationResult, setConfirmationResult] = useState(null)
   const [displayName, setDisplayName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const emailInputRef = useRef(null)
   const pendingOnboardingRef = useRef(false)
+  const authLockRef = useRef(false)
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
   const { theme, toggleTheme } = useTheme()
+
+  useEffect(() => () => clearRecaptcha(), [])
 
   useEffect(() => {
     handleGoogleRedirectResult()
@@ -163,6 +196,8 @@ export default function AuthPage() {
   }
 
   const handleGoogleSubmit = async () => {
+    if (authLockRef.current) return
+    authLockRef.current = true
     setLoading(true)
     setError('')
     try {
@@ -172,8 +207,10 @@ export default function AuthPage() {
           result.user.metadata?.creationTime &&
           result.user.metadata.creationTime === result.user.metadata.lastSignInTime
         if (isNew) {
+          pendingOnboardingRef.current = true
           setDisplayName(result.user.displayName || result.user.email?.split('@')[0] || '')
           setStep('onboarding')
+          pendingOnboardingRef.current = false
         } else {
           navigate('/dashboard', { replace: true })
         }
@@ -181,6 +218,67 @@ export default function AuthPage() {
     } catch (err) {
       setError(formatAuthError(err))
     } finally {
+      authLockRef.current = false
+      setLoading(false)
+    }
+  }
+
+  const handlePhoneSendOtp = async (e) => {
+    e.preventDefault()
+    if (authLockRef.current) return
+    const digits = phoneInput.replace(/[^\d]/g, '')
+    if (digits.length < 6 || digits.length > 15) {
+      setError('Please enter a valid phone number.')
+      return
+    }
+    const e164 = `${countryCode}${digits}`
+    authLockRef.current = true
+    setLoading(true)
+    setError('')
+    try {
+      const confirmation = await sendPhoneOtp(e164, 'recaptcha-container')
+      setConfirmationResult(confirmation)
+      setOtpCode('')
+      setStep('otp')
+    } catch (err) {
+      setError(formatAuthError(err))
+    } finally {
+      authLockRef.current = false
+      setLoading(false)
+    }
+  }
+
+  const handleOtpVerify = async (e) => {
+    e.preventDefault()
+    if (authLockRef.current) return
+    const cleanOtp = otpCode.replace(/\s+/g, '')
+    if (cleanOtp.length < 6) {
+      setError('Please enter the 6-digit verification code.')
+      return
+    }
+    authLockRef.current = true
+    setLoading(true)
+    setError('')
+    try {
+      const result = await verifyPhoneOtp(confirmationResult, cleanOtp)
+      clearRecaptcha()
+      if (result?.user) {
+        const isNew =
+          result.user.metadata?.creationTime &&
+          result.user.metadata.creationTime === result.user.metadata.lastSignInTime
+        if (isNew) {
+          pendingOnboardingRef.current = true
+          setDisplayName(result.user.displayName || result.user.phoneNumber || '')
+          setStep('onboarding')
+          pendingOnboardingRef.current = false
+        } else {
+          navigate('/dashboard', { replace: true })
+        }
+      }
+    } catch (err) {
+      setError(formatAuthError(err))
+    } finally {
+      authLockRef.current = false
       setLoading(false)
     }
   }
@@ -244,12 +342,16 @@ export default function AuthPage() {
                   ? mode === 'signin'
                     ? 'Sign in to TaskFlow'
                     : 'Create your workspace'
-                  : 'Enter your password'}
+                  : step === 'otp'
+                    ? 'Verify phone number'
+                    : 'Enter your password'}
               </h1>
-              <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6] mb-6">
+              <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6] mb-5">
                 {step === 'email'
                   ? 'Projects, tasks, notes, and meetings in one place.'
-                  : email}
+                  : step === 'otp'
+                    ? `Enter the 6-digit code sent to ${countryCode}${phoneInput.replace(/[^\d]/g, '')}`
+                    : email}
               </p>
 
               {error && (
@@ -263,30 +365,93 @@ export default function AuthPage() {
 
               {step === 'email' ? (
                 <div className="flex flex-col gap-4">
-                  <form noValidate onSubmit={handleEmailStep} className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1.5">
-                      <label htmlFor="auth-email" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
-                        Email
-                      </label>
-                      <input
-                        ref={emailInputRef}
-                        id="auth-email"
-                        type="email"
-                        autoFocus
-                        value={email}
-                        onChange={(e) => {
-                          setEmail(e.target.value)
-                          if (error) setError('')
+                  <div className="flex items-center gap-2 text-[12px]">
+                    {[
+                      { id: 'email', label: 'Email' },
+                      { id: 'phone', label: 'Phone' },
+                    ].map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setAuthMethod(m.id)
+                          setError('')
                         }}
-                        placeholder="name@company.com"
-                        className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#235347] dark:focus:border-[#8EB69B] transition-colors"
-                      />
-                    </div>
-                    <Button type="submit" variant="accent" className="w-full h-10">
-                      <span>Continue</span>
-                      <ArrowRight size={16} strokeWidth={1.5} />
-                    </Button>
-                  </form>
+                        className={
+                          authMethod === m.id
+                            ? 'px-3 py-1 rounded-md font-medium bg-[#2D6A4F]/15 dark:bg-[#2D6A4F]/35 text-[#1B4335] dark:text-[#95D5B2] border border-[#2D6A4F]/25 cursor-pointer'
+                            : 'px-3 py-1 rounded-md font-medium text-[#5C6B64] dark:text-[#94A89E] hover:text-[#141917] dark:hover:text-[#F1F5F2] cursor-pointer'
+                        }
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {authMethod === 'email' ? (
+                    <form noValidate onSubmit={handleEmailStep} className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="auth-email" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                          Email
+                        </label>
+                        <input
+                          ref={emailInputRef}
+                          id="auth-email"
+                          type="email"
+                          autoFocus
+                          value={email}
+                          onChange={(e) => {
+                            setEmail(e.target.value)
+                            if (error) setError('')
+                          }}
+                          placeholder="name@company.com"
+                          className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] placeholder:text-[#5C6B64] dark:placeholder:text-[#94A89E] focus:outline-none focus:border-[#2D6A4F] transition-colors"
+                        />
+                      </div>
+                      <Button type="submit" variant="accent" className="w-full h-10">
+                        <span>Continue</span>
+                        <ArrowRight size={16} strokeWidth={1.5} />
+                      </Button>
+                    </form>
+                  ) : (
+                    <form noValidate onSubmit={handlePhoneSendOtp} className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="auth-phone" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                          Phone number
+                        </label>
+                        <div className="flex gap-2">
+                          <select
+                            aria-label="Country code"
+                            value={countryCode}
+                            onChange={(e) => setCountryCode(e.target.value)}
+                            className="h-10 px-2 rounded-lg text-[13px] font-mono-tabular bg-[#fafafa] dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] focus:outline-none focus:border-[#2D6A4F]"
+                          >
+                            {COUNTRY_CODES.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            id="auth-phone"
+                            type="tel"
+                            inputMode="tel"
+                            value={phoneInput}
+                            onChange={(e) => {
+                              setPhoneInput(e.target.value)
+                              if (error) setError('')
+                            }}
+                            placeholder="9876543210"
+                            className="flex-1 min-w-0 h-10 px-3 rounded-lg text-[14px] font-mono-tabular bg-[#fafafa] dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] placeholder:text-[#5C6B64] dark:placeholder:text-[#94A89E] focus:outline-none focus:border-[#2D6A4F] transition-colors"
+                          />
+                        </div>
+                      </div>
+                      <Button type="submit" variant="accent" disabled={loading} className="w-full h-10">
+                        <span>{loading ? 'Sending code…' : 'Send verification code'}</span>
+                        <ArrowRight size={16} strokeWidth={1.5} />
+                      </Button>
+                    </form>
+                  )}
 
                   <div className="flex items-center gap-3 my-1">
                     <div className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.08]" />
@@ -310,6 +475,49 @@ export default function AuthPage() {
                     <span>Continue with Google</span>
                   </Button>
                 </div>
+              ) : step === 'otp' ? (
+                <form noValidate onSubmit={handleOtpVerify} className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="auth-otp" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                      Verification code
+                    </label>
+                    <input
+                      id="auth-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      autoFocus
+                      value={otpCode}
+                      onChange={(e) => {
+                        setOtpCode(e.target.value.replace(/[^\d]/g, ''))
+                        if (error) setError('')
+                      }}
+                      placeholder="123456"
+                      className="h-10 px-3 rounded-lg text-[14px] font-mono-tabular tracking-widest bg-[#fafafa] dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] placeholder:text-[#5C6B64] dark:placeholder:text-[#94A89E] focus:outline-none focus:border-[#2D6A4F] transition-colors"
+                    />
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={loading}
+                      onClick={() => {
+                        clearRecaptcha()
+                        setConfirmationResult(null)
+                        setStep('email')
+                        setError('')
+                      }}
+                      className="h-10 px-3"
+                    >
+                      <ArrowLeft size={16} strokeWidth={1.5} />
+                      <span>Back</span>
+                    </Button>
+                    <Button type="submit" variant="accent" disabled={loading} className="flex-1 h-10">
+                      {loading ? 'Verifying…' : 'Verify & continue'}
+                    </Button>
+                  </div>
+                </form>
               ) : (
                 <form noValidate onSubmit={handlePasswordSubmit} className="flex flex-col gap-3">
                   <div className="flex flex-col gap-1.5">
@@ -371,6 +579,7 @@ export default function AuthPage() {
             <DownloadAppCard dismissible className="max-w-6xl" />
           </>
         )}
+        <div id="recaptcha-container" aria-hidden="true" />
       </main>
 
       <footer className="relative z-10 py-4 px-6 flex items-center justify-center gap-4 text-[12px] text-[#737373] dark:text-[#85858b]">

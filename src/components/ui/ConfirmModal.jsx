@@ -57,7 +57,7 @@ export default function ConfirmModal({
               'h-9 px-4 rounded-lg text-[13px] font-medium text-white transition-colors cursor-pointer',
               destructive
                 ? 'bg-[#dc2626] hover:bg-[#b91c1c]'
-                : 'bg-[linear-gradient(135deg,#235347_0%,#163832_58%,#051F20_100%)] text-[#DAF1DE] hover:brightness-110'
+                : 'bg-[#2D6A4F] text-[#F1F5F2] hover:bg-[#1B4335]'
             )}
           >
             {confirmText}

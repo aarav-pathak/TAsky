@@ -59,7 +59,7 @@ export default function DownloadAppCard({ dismissible = false, className }) {
         <a
           href="/TaskFlow.apk"
           download="TaskFlow.apk"
-          className="h-9 px-4 rounded-xl bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[13px] font-medium inline-flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all"
+          className="h-9 px-4 rounded-lg bg-[#2D6A4F] text-[#F1F5F2] text-[13px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#1B4335] transition-colors"
         >
           <Download size={15} strokeWidth={1.6} aria-hidden="true" />
           <span>Download APK</span>
