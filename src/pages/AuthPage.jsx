@@ -11,9 +11,43 @@ import {
   signInWithGoogle,
   handleGoogleRedirectResult,
 } from '../lib/auth'
-import { ArrowRight, ArrowLeft, Sun, Moon, Check } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowLeft,
+  Sun,
+  Moon,
+  Check,
+  FolderKanban,
+  CheckSquare,
+  Calendar,
+  FileText,
+  Users,
+  Video,
+  Layers,
+} from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { DataConnectorShowcase } from '../components/ui/data-connector-showcase'
+import DiamondBackground from '../components/DiamondBackground'
+import { TaskFlowLogo } from '../design'
+
+const WORKSPACE_CONNECTORS = [
+  { id: 'projects', name: 'Projects', status: 'Synced', latencyMs: 12, side: 'left', slot: 'top', icon: FolderKanban },
+  { id: 'tasks', name: 'Tasks', status: 'Ready', latencyMs: 9, side: 'left', slot: 'middle', icon: CheckSquare },
+  { id: 'calendar', name: 'Calendar', status: 'Synced', latencyMs: 14, side: 'left', slot: 'bottom', icon: Calendar },
+  { id: 'notes', name: 'Notes', status: 'Ready', latencyMs: 11, side: 'right', slot: 'top', icon: FileText },
+  { id: 'team', name: 'Team', status: 'Synced', latencyMs: 16, side: 'right', slot: 'middle', icon: Users },
+  { id: 'meetings', name: 'Meetings', status: 'Streaming', latencyMs: 18, side: 'right', slot: 'bottom', icon: Video },
+]
+
+function formatAuthError(err) {
+  const code = err?.code || ''
+  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') return 'Incorrect email or password.'
+  if (code === 'auth/email-already-in-use') return 'An account with this email already exists. Try signing in.'
+  if (code === 'auth/weak-password') return 'Password must be at least 6 characters.'
+  if (code === 'auth/invalid-email') return 'Please enter a valid email address.'
+  if (code === 'auth/popup-closed-by-user') return 'Sign-in popup was closed.'
+  return err?.message || 'Authentication failed.'
+}
 
 export default function AuthPage() {
   const [mode, setMode] = useState('signin') // 'signin' | 'signup'
@@ -82,10 +116,10 @@ export default function AuthPage() {
           setStep('onboarding')
           setOnboardStep(1)
         } catch (signUpErr) {
-          setError(signUpErr.message || 'Authentication failed')
+          setError(formatAuthError(signUpErr))
         }
       } else {
-        setError(err.message || 'Authentication failed')
+        setError(formatAuthError(err))
       }
     } finally {
       setLoading(false)
@@ -110,7 +144,7 @@ export default function AuthPage() {
         }
       }
     } catch (err) {
-      setError(err.message || 'Google sign-in failed')
+      setError(formatAuthError(err))
     } finally {
       setLoading(false)
     }
@@ -136,27 +170,19 @@ export default function AuthPage() {
       }
       navigate('/dashboard', { replace: true })
     } catch (err) {
-      setError(err.message || 'Could not complete setup')
+      setError(err.message || 'Could not complete setup.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#fafafa] dark:bg-[#141415] text-[#171717] dark:text-[#ededed] flex flex-col">
+    <div className="min-h-screen relative overflow-hidden bg-[#fafafa] dark:bg-[#141415] text-[#171717] dark:text-[#ededed] flex flex-col">
+      <DiamondBackground />
+
       {/* Top Bar */}
-      <header className="h-14 px-6 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between max-w-6xl w-full mx-auto">
-        <div className="flex items-center gap-2.5">
-          <span className="w-7 h-7 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] flex items-center justify-center shrink-0">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
-              <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
-              <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
-              <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="text-[16px] font-semibold tracking-[-0.01em]">TaskFlow</span>
-        </div>
+      <header className="relative z-10 h-14 px-6 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between max-w-6xl w-full mx-auto">
+        <TaskFlowLogo size={28} />
 
         <button
           type="button"
@@ -169,19 +195,19 @@ export default function AuthPage() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex items-center justify-center p-6">
+      <main className="relative z-10 flex-1 flex items-center justify-center p-6">
         {step === 'onboarding' ? (
-          <div className="w-full max-w-[420px] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-8">
+          <div className="w-full max-w-[420px] cut-box grain-surface rounded-[24px] p-8">
             <div className="flex items-center justify-between mb-6">
               <span className="text-[12px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
                 Step {onboardStep} of 2
               </span>
               <div className="flex gap-1.5">
-                <span className="w-6 h-1.5 rounded-full bg-[#2563eb]" />
+                <span className="w-6 h-1.5 rounded-full bg-[#235347]" />
                 <span
                   className={
                     onboardStep === 2
-                      ? 'w-6 h-1.5 rounded-full bg-[#2563eb]'
+                      ? 'w-6 h-1.5 rounded-full bg-[#235347]'
                       : 'w-6 h-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.08]'
                   }
                 />
@@ -282,7 +308,7 @@ export default function AuthPage() {
         ) : (
           <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-center">
             {/* Auth Card */}
-            <div className="w-full bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-7 shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-none">
+            <div className="w-full cut-box grain-surface rounded-[24px] p-7">
               <div className="grid grid-cols-2 gap-1 p-1 bg-[#f4f4f5] dark:bg-[#232325] rounded-lg mb-6">
                 {[
                   { id: 'signin', label: 'Sign in' },
@@ -315,7 +341,7 @@ export default function AuthPage() {
               </h1>
               <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6] mb-6">
                 {step === 'email'
-                  ? 'Projects, deadlines, notes, and meetings in one place.'
+                  ? 'Projects, tasks, notes, and meetings in one place.'
                   : email}
               </p>
 
@@ -385,10 +411,11 @@ export default function AuthPage() {
                       id="auth-password"
                       type="password"
                       required
+                      minLength={6}
                       autoFocus
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter password"
+                      placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter password'}
                       className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#2563eb] dark:focus:border-[#3b82f6] transition-colors"
                     />
                   </div>
@@ -415,13 +442,15 @@ export default function AuthPage() {
               )}
             </div>
 
-            {/* DataConnectorShowcase */}
+            {/* Workflow Showcase */}
             <DataConnectorShowcase
-              badge="Data sync"
-              title="Connect your data"
-              description="Query live tables across databases and data warehouses without ETL delays."
-              ctaLabel="Get started today"
-              defaultActiveId="postgres"
+              badge="Workflow sync"
+              badgeIcon={<Layers size={14} strokeWidth={1.5} aria-hidden="true" />}
+              title="Connect your work"
+              description="Projects, tasks, calendars, notes, and meetings synced in one workspace."
+              ctaLabel="Get started"
+              connectors={WORKSPACE_CONNECTORS}
+              defaultActiveId={null}
               showStatusPill
               animatePulse
               onCtaClick={focusAuthInput}
@@ -430,6 +459,16 @@ export default function AuthPage() {
           </div>
         )}
       </main>
+
+      <footer className="relative z-10 py-4 px-6 flex items-center justify-center gap-4 text-[12px] text-[#737373] dark:text-[#85858b]">
+        <button
+          type="button"
+          onClick={() => navigate('/about')}
+          className="hover:text-[#171717] dark:hover:text-[#ededed] transition-colors cursor-pointer"
+        >
+          About &amp; Credits · Terms · Privacy · Cookies
+        </button>
+      </footer>
     </div>
   )
 }

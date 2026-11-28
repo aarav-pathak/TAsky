@@ -1,41 +1,51 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import ProtectedRoute from './components/ProtectedRoute'
-import AuthPage from './pages/AuthPage'
-import DashboardPage from './pages/DashboardPage'
-import CalendarPage from './pages/CalendarPage'
-import NotesPage from './pages/NotesPage'
-import TeamPage from './pages/TeamPage'
-import MeetingsPage from './pages/MeetingsPage'
-import JoinPage from './pages/JoinPage'
+import PageLoader from './components/PageLoader'
 import Layout from './components/Layout'
+
+const AuthPage = lazy(() => import('./pages/AuthPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const CalendarPage = lazy(() => import('./pages/CalendarPage'))
+const NotesPage = lazy(() => import('./pages/NotesPage'))
+const TeamPage = lazy(() => import('./pages/TeamPage'))
+const MeetingsPage = lazy(() => import('./pages/MeetingsPage'))
+const JoinPage = lazy(() => import('./pages/JoinPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 export default function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
-          <Routes>
-            <Route path="/auth" element={<AuthPage />} />
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/auth" element={<AuthPage />} />
+              <Route path="/about" element={<AboutPage />} />
 
-            <Route
-              element={
-                <ProtectedRoute>
-                  <Layout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/calendar" element={<CalendarPage />} />
-              <Route path="/notes" element={<NotesPage />} />
-              <Route path="/team" element={<TeamPage />} />
-              <Route path="/meetings" element={<MeetingsPage />} />
-              <Route path="/join/:code" element={<JoinPage />} />
-            </Route>
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <Layout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/calendar" element={<CalendarPage />} />
+                <Route path="/notes" element={<NotesPage />} />
+                <Route path="/team" element={<TeamPage />} />
+                <Route path="/meetings" element={<MeetingsPage />} />
+                <Route path="/join/:code" element={<JoinPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+              </Route>
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

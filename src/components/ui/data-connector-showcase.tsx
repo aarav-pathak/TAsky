@@ -49,6 +49,8 @@ export interface DataConnectorItem {
 export interface DataConnectorShowcaseProps {
   /** Label text rendered inside the top pill badge. */
   badge?: string;
+  /** Optional icon rendered inside the top pill badge. */
+  badgeIcon?: React.ReactNode;
   /** Main centered heading text. */
   title?: string;
   /** Supporting two-line description below the heading. */
@@ -388,6 +390,7 @@ const CIRCUIT_JUNCTION_DOTS = [
  */
 export function DataConnectorShowcase({
   badge = "Data sync",
+  badgeIcon,
   title = "Connect your data",
   description = "Query live tables across databases and data warehouses without ETL delays.",
   ctaLabel = "Get started today",
@@ -507,7 +510,7 @@ export function DataConnectorShowcase({
     <>
       {badge && (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
-          <Database className="h-3.5 w-3.5 stroke-[1.75]" aria-hidden="true" />
+          {badgeIcon ?? <Database className="h-3.5 w-3.5 stroke-[1.75]" aria-hidden="true" />}
           <span>{badge}</span>
         </span>
       )}
@@ -622,11 +625,11 @@ export function DataConnectorShowcase({
               );
             })}
 
-            <div className="relative z-10 flex flex-col items-center px-8 pt-[7.5%] lg:pt-[10.5%] text-center">
+            <div className="relative z-10 flex flex-col items-center px-8 pt-[5%] lg:pt-[6.5%] text-center">
               {renderHeaderContent()}
             </div>
 
-            <div className="absolute left-1/2 top-[65.5%] z-20 -translate-x-1/2 -translate-y-1/2">
+            <div className="absolute left-1/2 top-[68.5%] z-20 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
               {renderStatusPill()}
             </div>
 

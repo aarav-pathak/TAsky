@@ -14,10 +14,17 @@ import {
   limit,
 } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
-import { Check, Trash2, ArrowLeft, Plus, Link2, MoreHorizontal, ChevronDown, ChevronUp } from 'lucide-react'
+import { useTheme } from '../contexts/ThemeContext'
+import { Check, Trash2, ArrowLeft, Plus, Link2, MoreHorizontal, ChevronDown, ChevronUp, Share2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Button } from '../components/ui/button'
+import { Select } from '../components/ui/select'
 import ConfirmModal from '../components/ui/ConfirmModal'
+import GlassFolder from '../components/ui/glass-folder-cards'
+import InviteCardModal from '../components/InviteCardModal'
+import { NotchCard } from '../design'
+
+const FOLDER_ARTS = ['aurora', 'glacier', 'verdant', 'ember', 'dusk']
 
 const generateJoinCode = () => crypto.randomUUID().slice(0, 6).toUpperCase()
 
@@ -69,6 +76,7 @@ function StatusBadge({ status }) {
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const { theme } = useTheme()
   const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
 
   const [projects, setProjects] = useState([])
@@ -84,6 +92,8 @@ export default function DashboardPage() {
   const [isActivityExpanded, setIsActivityExpanded] = useState(false)
   const [isRenaming, setIsRenaming] = useState(false)
   const [editTitle, setEditTitle] = useState('')
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [inviteModalData, setInviteModalData] = useState(null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [toast, setToast] = useState(null)
   const [confirmAction, setConfirmAction] = useState(null)
@@ -248,6 +258,7 @@ export default function DashboardPage() {
       })
       await logActivity('created project', title, docRef.id)
       setNewProjectTitle('')
+      setIsCreateModalOpen(false)
       showToast('Project created.')
     } catch (err) {
       console.error(err)
@@ -361,13 +372,32 @@ export default function DashboardPage() {
     })
   }
 
+  const openInviteCard = async (project, inviteEmail = '') => {
+    if (!project) return
+    let joinCode = project.joinCode
+    if (!joinCode) {
+      joinCode = generateJoinCode()
+      try {
+        await updateDoc(doc(db, 'projects', project.id), { joinCode })
+      } catch (err) {
+        console.error(err)
+      }
+    }
+    setInviteModalData({
+      projectTitle: project.title,
+      hostName: user?.displayName || user?.email?.split('@')[0] || 'Project Lead',
+      joinCode,
+      inviteEmail,
+    })
+  }
+
   const handleCopyJoinLink = async (projectId) => {
     const project = projects.find((p) => p.id === projectId)
     if (!project) return
 
     let joinCode = project.joinCode
     if (!joinCode) {
-      joinCode = Math.random().toString(36).substring(2, 8).toUpperCase()
+      joinCode = generateJoinCode()
       try {
         await updateDoc(doc(db, 'projects', projectId), { joinCode })
       } catch (err) {
@@ -531,7 +561,7 @@ export default function DashboardPage() {
           </button>
 
           {/* Project Header Card */}
-          <div className="bg-white dark:bg-[#19191b] p-6 rounded-xl border border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-4">
+          <div className="relative z-20 cut-box grain-surface rounded-[22px] p-6 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               {isRenaming ? (
                 <input
@@ -540,7 +570,7 @@ export default function DashboardPage() {
                   onChange={(e) => setEditTitle(e.target.value)}
                   onBlur={handleRenameSubmit}
                   onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit()}
-                  className="text-[24px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed] bg-transparent border-b border-[#2563eb] outline-none w-full max-w-md"
+                  className="text-[24px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed] bg-transparent border-b border-[#235347] outline-none w-full max-w-md"
                 />
               ) : (
                 <h1
@@ -553,26 +583,38 @@ export default function DashboardPage() {
                   title={isLeader ? 'Click to rename' : undefined}
                   className={cn(
                     'text-[24px] md:text-[28px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]',
-                    isLeader && 'cursor-pointer hover:text-[#2563eb] dark:hover:text-[#3b82f6] transition-colors'
+                    isLeader && 'cursor-pointer hover:text-[#235347] dark:hover:text-[#8EB69B] transition-colors'
                   )}
                 >
                   {activeProject.title}
                 </h1>
               )}
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openInviteCard(activeProject)}
+                  className="h-8 gap-1.5"
+                >
+                  <Share2 size={13} strokeWidth={1.6} />
+                  <span>Invite</span>
+                </Button>
+
                 {isLeader ? (
                   <>
-                    <select
+                    <Select
                       value={activeProject.healthStatus || 'on_track'}
-                      onChange={(e) => handleHealthChange(e.target.value)}
-                      aria-label="Project status"
-                      className="h-8 px-2.5 rounded-lg text-[13px] font-medium bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#2563eb] cursor-pointer"
-                    >
-                      <option value="on_track">On track</option>
-                      <option value="review">Review</option>
-                      <option value="blocked">Blocked</option>
-                    </select>
+                      onChange={handleHealthChange}
+                      ariaLabel="Project status"
+                      className="h-8 min-w-[116px]"
+                      options={[
+                        { value: 'on_track', label: 'On track', dot: 'bg-[#16a34a] dark:bg-[#4cc38a]' },
+                        { value: 'review', label: 'Review', dot: 'bg-[#d97706] dark:bg-[#f59e0b]' },
+                        { value: 'blocked', label: 'Blocked', dot: 'bg-[#dc2626] dark:bg-[#e5484d]' },
+                      ]}
+                    />
 
                     <div className="relative" ref={menuRef}>
                       <Button
@@ -581,23 +623,34 @@ export default function DashboardPage() {
                         size="icon"
                         onClick={() => setIsMenuOpen((prev) => !prev)}
                         aria-label="Project actions"
-                        className="h-8 w-8"
+                        className="h-8 w-8 rounded-xl"
                       >
                         <MoreHorizontal size={16} strokeWidth={1.5} />
                       </Button>
 
                       {isMenuOpen && (
-                        <div className="absolute right-0 mt-1.5 w-44 bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:shadow-none p-1 z-30">
+                        <div className="absolute right-0 mt-1.5 w-48 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] grain-surface rounded-[18px] p-1.5 flex flex-col gap-1 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.65)] z-50">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsMenuOpen(false)
+                              openInviteCard(activeProject)
+                            }}
+                            className="w-full h-9 px-3 rounded-[12px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-black/[0.03] dark:bg-white/[0.05] text-[#171717] dark:text-[#ededed] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
+                          >
+                            <span>Share invite card</span>
+                            <Share2 size={14} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b]" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
                               handleCopyJoinLink(activeProject.id)
                               setIsMenuOpen(false)
                             }}
-                            className="w-full h-8 px-2.5 rounded-lg text-[13px] text-left flex items-center gap-2 text-[#171717] dark:text-[#ededed] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                            className="w-full h-9 px-3 rounded-[12px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-black/[0.03] dark:bg-white/[0.05] text-[#171717] dark:text-[#ededed] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
                           >
-                            <Link2 size={14} strokeWidth={1.5} className="text-[#737373]" />
                             <span>Copy join link</span>
+                            <Link2 size={14} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b]" />
                           </button>
                           <button
                             type="button"
@@ -605,10 +658,10 @@ export default function DashboardPage() {
                               setIsMenuOpen(false)
                               handleDeleteProject(activeProject.id, activeProject.title)
                             }}
-                            className="w-full h-8 px-2.5 rounded-lg text-[13px] text-left flex items-center gap-2 text-[#dc2626] dark:text-[#e5484d] hover:bg-[#dc2626]/10 transition-colors cursor-pointer"
+                            className="w-full h-9 px-3 rounded-[12px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#dc2626]/8 dark:bg-[#e5484d]/12 text-[#dc2626] dark:text-[#e5484d] hover:bg-[#dc2626]/15 transition-colors cursor-pointer"
                           >
-                            <Trash2 size={14} strokeWidth={1.5} />
                             <span>Delete project</span>
+                            <Trash2 size={14} strokeWidth={1.5} />
                           </button>
                         </div>
                       )}
@@ -623,7 +676,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-4">
               <div className="flex-1 h-1.5 bg-[#f4f4f5] dark:bg-[#232325] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#2563eb] dark:bg-[#3b82f6] transition-[width] duration-300"
+                  className="h-full bg-[linear-gradient(90deg,#235347_0%,#8EB69B_100%)] transition-[width] duration-300"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -643,42 +696,66 @@ export default function DashboardPage() {
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                   placeholder="Add a task"
-                  className="flex-1 h-10 px-3 rounded-lg text-[14px] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#2563eb] dark:focus:border-[#3b82f6] transition-colors"
+                  className="flex-1 h-10 px-3 rounded-lg text-[14px] cut-box text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#235347] transition-colors"
                 />
-                <Button type="submit" disabled={!newTaskTitle.trim()} className="h-10">
+                <Button type="submit" variant="accent" disabled={!newTaskTitle.trim()} className="h-10">
                   <Plus size={16} strokeWidth={1.5} />
                   <span>Add</span>
                 </Button>
               </form>
 
-              <div className="flex flex-col gap-2">
+              <NotchCard
+                corner="br"
+                notchWidth={54}
+                notchHeight={46}
+                notch={
+                  <span className="w-9 h-9 rounded-full cut-box flex items-center justify-center text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                    {total}
+                  </span>
+                }
+                contentClassName="grain-surface p-4 pb-12 flex flex-col gap-2 min-h-[160px]"
+              >
+                <div className="flex items-center justify-between px-1 pb-1">
+                  <span className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                    Checklist
+                  </span>
+                  <span className="text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                    {completed} done
+                  </span>
+                </div>
+
                 {projectTasks.length === 0 ? (
-                  <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-8 text-center text-[13px] text-[#737373] dark:text-[#85858b]">
+                  <div className="py-10 text-center text-[13px] text-[#737373] dark:text-[#85858b]">
                     No tasks in this project yet.
                   </div>
                 ) : (
                   projectTasks.map((task) => (
                     <div
                       key={task.id}
-                      className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] px-4 py-3 rounded-xl flex items-center gap-3 group"
+                      className={cn(
+                        'border px-3.5 py-2.5 rounded-2xl flex items-center gap-3 group transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        task.completed
+                          ? 'bg-black/[0.025] dark:bg-white/[0.025] border-black/[0.04] dark:border-white/[0.04] opacity-55 scale-[0.985]'
+                          : 'bg-white/70 dark:bg-[#141415]/65 border-black/[0.06] dark:border-white/[0.07] hover:border-[#235347]/35'
+                      )}
                     >
                       <button
                         type="button"
                         onClick={() => toggleTask(task.id, task.completed)}
                         aria-label={task.completed ? 'Mark task incomplete' : 'Mark task complete'}
                         className={cn(
-                          'w-4 h-4 rounded flex items-center justify-center border transition-colors shrink-0 cursor-pointer',
+                          'w-5 h-5 rounded-full flex items-center justify-center border transition-all duration-200 shrink-0 cursor-pointer',
                           task.completed
-                            ? 'bg-[#2563eb] border-[#2563eb] text-white'
-                            : 'border-black/20 dark:border-white/20 hover:border-[#2563eb] text-transparent'
+                            ? 'task-check-pop bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] border-[#235347] text-[#DAF1DE] shadow-[0_2px_10px_rgba(35,83,71,0.35)]'
+                            : 'border-black/20 dark:border-white/25 hover:border-[#235347] text-transparent'
                         )}
                       >
-                        <Check size={12} strokeWidth={2} />
+                        <Check size={11} strokeWidth={2.5} />
                       </button>
 
                       <span
                         className={cn(
-                          'flex-1 text-[14px] transition-colors',
+                          'flex-1 text-[14px] transition-all duration-300',
                           task.completed
                             ? 'text-[#737373] dark:text-[#85858b] line-through'
                             : 'text-[#171717] dark:text-[#ededed]'
@@ -691,20 +768,30 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => deleteTask(task.id)}
                         aria-label="Delete task"
-                        className="p-1 rounded-md text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                        className="p-1.5 rounded-lg text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                       >
-                        <Trash2 size={15} strokeWidth={1.5} />
+                        <Trash2 size={14} strokeWidth={1.5} />
                       </button>
                     </div>
                   ))
                 )}
-              </div>
+              </NotchCard>
             </div>
 
             {/* Standups & Members */}
             <div className="flex flex-col gap-6">
-              <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 flex flex-col gap-4">
-                <h2 className="text-[14px] font-medium text-[#171717] dark:text-[#ededed]">
+              <NotchCard
+                corner="tr"
+                notchWidth={54}
+                notchHeight={46}
+                notch={
+                  <span className="w-9 h-9 rounded-full cut-box flex items-center justify-center text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                    {uniqueStandups.length}
+                  </span>
+                }
+                contentClassName="grain-surface p-5 flex flex-col gap-4"
+              >
+                <h2 className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] pr-12">
                   Daily standup
                 </h2>
 
@@ -715,7 +802,7 @@ export default function DashboardPage() {
                   onKeyDown={handlePostStandup}
                   maxLength={120}
                   placeholder="Share what you are working on"
-                  className="w-full h-9 px-3 rounded-lg text-[13px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#2563eb]"
+                  className="w-full h-9 px-3 rounded-lg text-[13px] bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#235347]"
                 />
 
                 <div className="flex flex-col gap-3">
@@ -741,10 +828,25 @@ export default function DashboardPage() {
                     ))
                   )}
                 </div>
-              </div>
+              </NotchCard>
 
-              <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 flex flex-col gap-4">
-                <h2 className="text-[14px] font-medium text-[#171717] dark:text-[#ededed]">
+              <NotchCard
+                corner="tr"
+                notchWidth={54}
+                notchHeight={46}
+                notch={
+                  <button
+                    type="button"
+                    onClick={() => openInviteCard(activeProject)}
+                    aria-label="Open shareable invite card"
+                    className="w-9 h-9 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] flex items-center justify-center shadow-sm hover:brightness-110 transition-all cursor-pointer"
+                  >
+                    <Share2 size={14} strokeWidth={1.6} />
+                  </button>
+                }
+                contentClassName="grain-surface p-5 flex flex-col gap-4"
+              >
+                <h2 className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] pr-12">
                   Team members
                 </h2>
 
@@ -764,7 +866,7 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => handleRemoveMember(idx)}
                               aria-label="Remove member"
-                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 text-[#737373] hover:text-[#dc2626] transition-opacity cursor-pointer"
+                              className="opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 p-1 text-[#737373] hover:text-[#dc2626] transition-opacity cursor-pointer"
                             >
                               <Trash2 size={14} strokeWidth={1.5} />
                             </button>
@@ -793,7 +895,7 @@ export default function DashboardPage() {
                           }}
                           onBlur={(e) => handleUpdateDesignation(idx, e.target.value)}
                           placeholder="Role"
-                          className="bg-transparent border-0 border-b border-black/[0.08] dark:border-white/[0.08] focus:border-[#2563eb] outline-none text-[12px] text-[#525252] dark:text-[#a1a1a6] py-0.5"
+                          className="bg-transparent border-0 border-b border-black/[0.08] dark:border-white/[0.08] focus:border-[#235347] outline-none text-[12px] text-[#525252] dark:text-[#a1a1a6] py-0.5"
                         />
                       ) : (
                         <span className="text-[12px] text-[#525252] dark:text-[#a1a1a6]">
@@ -806,7 +908,11 @@ export default function DashboardPage() {
 
                 {isLeader && (
                   <form
-                    onSubmit={handleAddMember}
+                    onSubmit={async (e) => {
+                      const invited = newMemberEmail.trim()
+                      await handleAddMember(e)
+                      if (invited) openInviteCard(activeProject, invited)
+                    }}
                     className="flex items-center gap-2 pt-3 border-t border-black/[0.08] dark:border-white/[0.08]"
                   >
                     <input
@@ -815,19 +921,27 @@ export default function DashboardPage() {
                       value={newMemberEmail}
                       onChange={(e) => setNewMemberEmail(e.target.value)}
                       placeholder="Invite by email"
-                      className="flex-1 h-9 px-2.5 rounded-lg bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] focus:border-[#2563eb] outline-none text-[13px] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373]"
+                      className="flex-1 h-9 px-2.5 rounded-lg bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] focus:border-[#235347] outline-none text-[13px] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373]"
                     />
-                    <Button type="submit" size="icon" className="h-9 w-9 shrink-0" aria-label="Invite member">
+                    <Button type="submit" variant="accent" size="icon" className="h-9 w-9 shrink-0" aria-label="Invite member">
                       <Plus size={16} strokeWidth={1.5} />
                     </Button>
                   </form>
                 )}
-              </div>
+              </NotchCard>
             </div>
           </div>
         </div>
 
         {toastPortal}
+        <InviteCardModal
+          isOpen={!!inviteModalData}
+          onClose={() => setInviteModalData(null)}
+          projectTitle={inviteModalData?.projectTitle}
+          hostName={inviteModalData?.hostName}
+          joinCode={inviteModalData?.joinCode}
+          inviteEmail={inviteModalData?.inviteEmail}
+        />
         <ConfirmModal
           isOpen={!!confirmAction}
           onClose={() => setConfirmAction(null)}
@@ -849,159 +963,298 @@ export default function DashboardPage() {
     (act) => !act.projectId || projects.some((p) => p.id === act.projectId)
   )
 
+  const healthCounts = {
+    on_track: projects.filter((p) => (p.healthStatus || 'on_track') === 'on_track').length,
+    review: projects.filter((p) => p.healthStatus === 'review').length,
+    blocked: projects.filter((p) => p.healthStatus === 'blocked').length,
+  }
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#171717] dark:text-[#ededed]">
-          Projects
-        </h1>
-      </div>
-
-      {/* Compact Stats Row */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5">
-          <div className="text-[13px] text-[#525252] dark:text-[#a1a1a6]">Active projects</div>
-          <div className="text-[28px] font-medium font-mono-tabular leading-none mt-2 text-[#171717] dark:text-[#ededed]">
-            {projects.length}
-          </div>
+    <div className="relative">
+      <div className="relative z-10 flex flex-col gap-5">
+        <div className="flex items-center justify-between">
+          <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#171717] dark:text-[#ededed]">
+            Projects
+          </h1>
+          <span className="text-[12px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
+            {projects.length} {projects.length === 1 ? 'workspace' : 'workspaces'}
+          </span>
         </div>
-        <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5">
-          <div className="text-[13px] text-[#525252] dark:text-[#a1a1a6]">Open tasks</div>
-          <div className="text-[28px] font-medium font-mono-tabular leading-none mt-2 text-[#171717] dark:text-[#ededed]">
-            {openCount}
-          </div>
-        </div>
-        <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5">
-          <div className="text-[13px] text-[#525252] dark:text-[#a1a1a6]">Completed</div>
-          <div className="text-[28px] font-medium font-mono-tabular leading-none mt-2 text-[#171717] dark:text-[#ededed]">
-            {completedCount}
-          </div>
-        </div>
-      </div>
 
-      {/* Create Project */}
-      <form onSubmit={handleCreateProject} className="flex flex-col sm:flex-row gap-3">
-        <input
-          type="text"
-          value={newProjectTitle}
-          onChange={(e) => setNewProjectTitle(e.target.value)}
-          placeholder="New project name"
-          className="flex-1 h-10 px-3.5 rounded-lg text-[14px] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#2563eb] dark:focus:border-[#3b82f6] transition-colors"
-        />
-        <Button type="submit" variant="accent" disabled={!newProjectTitle.trim()} className="h-10 px-5">
-          <Plus size={16} strokeWidth={1.5} />
-          <span>Create project</span>
-        </Button>
-      </form>
+        {/* Mobile Compact Summary Strip */}
+        <div className="grid grid-cols-3 gap-2.5 xl:hidden">
+          {[
+            { label: 'Active', value: projects.length },
+            { label: 'Open', value: openCount },
+            { label: 'Done', value: completedCount },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="cut-box grain-surface rounded-[18px] px-3 py-2.5 flex flex-col gap-1"
+            >
+              <span className="text-[12px] text-[#525252] dark:text-[#a1a1a6]">{stat.label}</span>
+              <span className="text-[20px] font-medium font-mono-tabular leading-none text-[#171717] dark:text-[#ededed]">
+                {stat.value}
+              </span>
+            </div>
+          ))}
+        </div>
 
-      {/* Projects Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {projects.length === 0 ? (
-          <div className="col-span-full bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl py-12 text-center text-[14px] text-[#737373] dark:text-[#85858b]">
-            No projects yet. Create one above to get started.
+        {/* Sculpted Bento Frame */}
+        <div className="md:cut-frame rounded-[22px] md:rounded-[28px] p-0 md:p-4 grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-4">
+          {/* Main Left Panel: Transparent stage so Herbarium matrix backdrop shows through */}
+          <div className="rounded-[22px] p-4 sm:p-6 flex flex-col bg-transparent border border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <div className="flex items-center justify-between mb-4 sm:mb-6">
+              <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed]">
+                Workspaces
+              </span>
+              <span className="text-[12px] text-[#525252] dark:text-[#a1a1a6]">
+                Click + or select a folder
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-8 sm:gap-y-10 justify-items-center py-2">
+              <GlassFolder
+                label="New project"
+                meta="Create workspace"
+                tone={theme === 'dark' ? 'dark' : 'light'}
+                art="none"
+                action="add"
+                width={272}
+                appearDelay={0}
+                files={[{ name: 'Click + to create', meta: 'Project' }]}
+                onAdd={() => {
+                  setIsCreateModalOpen(true)
+                }}
+                onFileSelect={() => setIsCreateModalOpen(true)}
+              />
+
+              {projects.map((p, index) => {
+                const { progress, completed, total } = getProjectStats(p.id)
+                const projectTasks = tasks.filter((t) => t.projectId === p.id)
+                const isLeader = user.uid === p.leaderId
+                const artPreset = FOLDER_ARTS[index % FOLDER_ARTS.length]
+                const folderFiles =
+                  projectTasks.length > 0
+                    ? projectTasks.slice(0, 4).map((t) => ({
+                        name: t.title,
+                        meta: t.completed ? 'Done' : 'Open',
+                      }))
+                    : [{ name: 'No tasks yet', meta: STATUS_META[p.healthStatus]?.label || 'On track' }]
+
+                const menuItems = [
+                  { label: 'Open workspace', onSelect: () => setSelectedProjectId(p.id) },
+                  { label: 'Copy join link', onSelect: () => handleCopyJoinLink(p.id) },
+                  ...(isLeader
+                    ? [
+                        {
+                          label: 'Delete project',
+                          danger: true,
+                          onSelect: () => handleDeleteProject(p.id, p.title),
+                        },
+                      ]
+                    : []),
+                ]
+
+                return (
+                  <GlassFolder
+                    key={p.id}
+                    label={p.title}
+                    meta={total === 0 ? 'No tasks' : `${completed}/${total} tasks · ${progress}%`}
+                    tone={theme === 'dark' ? 'dark' : 'light'}
+                    art={artPreset}
+                    seed={(index + 1) * 7}
+                    action="more"
+                    width={272}
+                    appearDelay={Math.min((index + 1) * 80, 320)}
+                    files={folderFiles}
+                    menu={menuItems}
+                    onFileSelect={() => setSelectedProjectId(p.id)}
+                  />
+                )
+              })}
+            </div>
           </div>
-        ) : (
-          projects.map((p) => {
-            const { progress, completed, total } = getProjectStats(p.id)
-            return (
+
+          {/* Right Bento Column */}
+          <div className="flex flex-col gap-4">
+            {/* Stacked Stats with concave corner notch (desktop) */}
+            <NotchCard
+              className="hidden xl:block"
+              notchWidth={54}
+              notchHeight={46}
+              notch={
+                <span className="w-9 h-9 rounded-full cut-box flex items-center justify-center text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                  {projects.length}
+                </span>
+              }
+              contentClassName="p-5 flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between pr-12">
+                <span className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                  Summary
+                </span>
+              </div>
+              <div className="grid grid-cols-3 xl:grid-cols-1 gap-2.5">
+                {[
+                  { label: 'Active projects', value: projects.length },
+                  { label: 'Open tasks', value: openCount },
+                  { label: 'Completed', value: completedCount },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-[14px] px-3.5 py-2.5 bg-white/60 dark:bg-[#141415]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2"
+                  >
+                    <span className="text-[13px] text-[#525252] dark:text-[#a1a1a6] truncate">
+                      {stat.label}
+                    </span>
+                    <span className="text-[18px] font-medium font-mono-tabular text-[#171717] dark:text-[#ededed]">
+                      {stat.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </NotchCard>
+
+            {/* Health Breakdown with concave corner notch */}
+            <NotchCard
+              notchWidth={54}
+              notchHeight={46}
+              notch={
+                <span className="w-9 h-9 rounded-full cut-box flex items-center justify-center">
+                  <span className="w-2 h-2 rounded-full bg-[#16a34a] dark:bg-[#4cc38a]" />
+                </span>
+              }
+              contentClassName="p-5 flex flex-col gap-3"
+            >
+              <span className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6] pr-12">
+                Project health
+              </span>
+              <div className="flex flex-col gap-2">
+                {Object.entries(STATUS_META).map(([key, meta]) => (
+                  <div
+                    key={key}
+                    className="rounded-[14px] px-3.5 py-2 bg-white/60 dark:bg-[#141415]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between"
+                  >
+                    <span className="inline-flex items-center gap-2 text-[13px] text-[#171717] dark:text-[#ededed]">
+                      <span className={cn('w-1.5 h-1.5 rounded-full', meta.dot)} />
+                      <span>{meta.label}</span>
+                    </span>
+                    <span className="text-[13px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
+                      {healthCounts[key]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </NotchCard>
+
+            {/* Recent Activity with concave corner notch */}
+            <NotchCard
+              className="flex-1"
+              notchWidth={54}
+              notchHeight={46}
+              notch={
+                <button
+                  type="button"
+                  onClick={() => setIsActivityExpanded((prev) => !prev)}
+                  aria-label="Toggle recent activity"
+                  className="w-9 h-9 rounded-full cut-box flex items-center justify-center text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] cursor-pointer"
+                >
+                  {isActivityExpanded ? (
+                    <ChevronUp size={15} strokeWidth={1.5} />
+                  ) : (
+                    <ChevronDown size={15} strokeWidth={1.5} />
+                  )}
+                </button>
+              }
+              contentClassName="p-5 h-full flex flex-col min-h-[200px]"
+            >
               <button
-                key={p.id}
                 type="button"
-                onClick={() => setSelectedProjectId(p.id)}
-                className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] hover:border-black/20 dark:hover:border-white/20 rounded-xl p-5 flex flex-col text-left transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb]"
+                onClick={() => setIsActivityExpanded((prev) => !prev)}
+                className="w-full flex items-center justify-between text-left cursor-pointer mb-2 pr-12"
               >
-                <div className="flex items-start justify-between gap-3 w-full mb-4">
-                  <h2 className="text-[16px] font-medium text-[#171717] dark:text-[#ededed] truncate">
-                    {p.title}
-                  </h2>
-                  <StatusBadge status={p.healthStatus || 'on_track'} />
-                </div>
-
-                <div className="flex flex-col gap-2 w-full mt-auto">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="text-[#737373] dark:text-[#85858b]">
-                      {total === 0 ? 'No tasks' : `${completed} of ${total} tasks`}
-                    </span>
-                    <span className="font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
-                      {progress}%
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 bg-[#f4f4f5] dark:bg-[#232325] rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#2563eb] dark:bg-[#3b82f6] transition-[width] duration-300"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between w-full mt-4 pt-3 border-t border-black/[0.06] dark:border-white/[0.06]">
-                  <div className="flex -space-x-1.5">
-                    {p.members?.slice(0, 5).map((m, i) => (
-                      <div
-                        key={m.email || i}
-                        title={m.email}
-                        className="h-6 w-6 rounded-md ring-2 ring-white dark:ring-[#19191b] bg-[#f4f4f5] dark:bg-[#232325] text-[10px] font-medium flex items-center justify-center text-[#525252] dark:text-[#a1a1a6]"
-                      >
-                        {m.email?.substring(0, 2).toUpperCase() || 'U'}
-                      </div>
-                    ))}
-                    {p.members?.length > 5 && (
-                      <div className="h-6 w-6 rounded-md ring-2 ring-white dark:ring-[#19191b] bg-[#f4f4f5] dark:bg-[#232325] text-[10px] font-mono-tabular flex items-center justify-center text-[#737373] dark:text-[#85858b]">
-                        +{p.members.length - 5}
-                      </div>
-                    )}
-                  </div>
-                  <span className="text-[12px] text-[#737373] dark:text-[#85858b] font-mono-tabular">
-                    {p.members?.length || 1} {(p.members?.length || 1) === 1 ? 'member' : 'members'}
-                  </span>
-                </div>
+                <span className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                  Recent activity
+                </span>
               </button>
-            )
-          })
-        )}
-      </div>
 
-      {/* Recent Activity */}
-      <div className="bg-white dark:bg-[#19191b] rounded-xl p-5 border border-black/[0.08] dark:border-white/[0.08]">
-        <button
-          type="button"
-          onClick={() => setIsActivityExpanded((prev) => !prev)}
-          className="w-full flex items-center justify-between text-left cursor-pointer"
-        >
-          <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed]">
-            Recent activity
-          </span>
-          <span className="text-[#737373] dark:text-[#85858b]">
-            {isActivityExpanded ? <ChevronUp size={16} strokeWidth={1.5} /> : <ChevronDown size={16} strokeWidth={1.5} />}
-          </span>
-        </button>
-
-        {isActivityExpanded && (
-          <div className="flex flex-col divide-y divide-black/[0.06] dark:divide-white/[0.06] mt-3 max-h-56 overflow-y-auto">
-            {visibleActivities.length === 0 ? (
-              <p className="text-[13px] text-[#737373] dark:text-[#85858b] py-3">
-                No recent activity.
-              </p>
-            ) : (
-              visibleActivities.slice(0, 10).map((act) => (
-                <div key={act.id} className="flex items-center gap-3 py-2.5">
-                  <div className="w-6 h-6 rounded-md bg-[#f4f4f5] dark:bg-[#232325] text-[11px] font-medium text-[#525252] dark:text-[#a1a1a6] flex items-center justify-center shrink-0">
-                    {act.userName?.substring(0, 2).toUpperCase() || 'U'}
-                  </div>
-                  <div className="flex-1 min-w-0 text-[13px] truncate">
-                    <span className="font-medium text-[#171717] dark:text-[#ededed]">{act.userName}</span>
-                    <span className="text-[#525252] dark:text-[#a1a1a6]"> {act.action} </span>
-                    <span className="font-medium text-[#171717] dark:text-[#ededed]">{act.target}</span>
-                  </div>
-                  <span className="text-[12px] font-mono-tabular text-[#737373] dark:text-[#85858b] shrink-0">
-                    {formatActivityTime(act.timestamp)}
-                  </span>
-                </div>
-              ))
-            )}
+              <div className="flex flex-col divide-y divide-black/[0.06] dark:divide-white/[0.06] overflow-y-auto max-h-[220px]">
+                {visibleActivities.length === 0 ? (
+                  <p className="text-[13px] text-[#737373] dark:text-[#85858b] py-3">
+                    No recent activity.
+                  </p>
+                ) : (
+                  visibleActivities.slice(0, isActivityExpanded ? 10 : 4).map((act) => (
+                    <div key={act.id} className="flex items-center gap-2.5 py-2">
+                      <div className="w-6 h-6 rounded-md bg-[#f4f4f5] dark:bg-[#232325] text-[10px] font-medium text-[#525252] dark:text-[#a1a1a6] flex items-center justify-center shrink-0">
+                        {act.userName?.substring(0, 2).toUpperCase() || 'U'}
+                      </div>
+                      <div className="flex-1 min-w-0 text-[12px] truncate">
+                        <span className="font-medium text-[#171717] dark:text-[#ededed]">
+                          {act.userName}
+                        </span>
+                        <span className="text-[#525252] dark:text-[#a1a1a6]"> {act.action} </span>
+                        <span className="font-medium text-[#171717] dark:text-[#ededed]">
+                          {act.target}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b] shrink-0">
+                        {formatActivityTime(act.timestamp)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </NotchCard>
           </div>
+        </div>
+
+      {isCreateModalOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="fixed inset-0" onClick={() => setIsCreateModalOpen(false)} />
+            <form
+              onSubmit={handleCreateProject}
+              className="relative cut-box rounded-[22px] w-full max-w-sm p-6 flex flex-col gap-4"
+            >
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#171717] dark:text-[#ededed]">
+                  New project
+                </h2>
+                <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-1">
+                  Name your project folder to start adding tasks and inviting teammates.
+                </p>
+              </div>
+              <input
+                type="text"
+                autoFocus
+                required
+                value={newProjectTitle}
+                onChange={(e) => setNewProjectTitle(e.target.value)}
+                placeholder="Project name"
+                className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#2563eb]"
+              />
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setIsCreateModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="accent" disabled={!newProjectTitle.trim()}>
+                  Create project
+                </Button>
+              </div>
+            </form>
+          </div>,
+          document.body
         )}
-      </div>
 
       {toastPortal}
       <ConfirmModal
@@ -1012,6 +1265,7 @@ export default function DashboardPage() {
         onConfirm={confirmAction?.onConfirm}
         destructive={confirmAction?.destructive}
       />
+      </div>
     </div>
   )
 }

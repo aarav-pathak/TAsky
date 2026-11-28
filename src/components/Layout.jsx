@@ -1,18 +1,15 @@
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { useTheme } from '../contexts/ThemeContext'
-import { auth } from '../lib/firebase'
-import { signOut } from 'firebase/auth'
 import { cn } from '../lib/utils'
+import { TaskFlowLogo, TaskFlowMark, UserAvatar } from '../design'
+import HerbariumBackground from './HerbariumBackground'
 import {
   FolderKanban,
   Calendar,
   FileText,
   Users,
   Video,
-  LogOut,
-  Sun,
-  Moon,
+  Info,
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -25,178 +22,212 @@ const NAV_ITEMS = [
 
 export default function Layout() {
   const { user } = useAuth()
-  const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
 
-  const handleSignOut = async () => {
-    await signOut(auth)
-    navigate('/auth')
-  }
-
-  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Account'
-  const initials = displayName.charAt(0).toUpperCase()
+  const isProfile = location.pathname.startsWith('/profile')
+  const activeNavIndex = Math.max(
+    0,
+    NAV_ITEMS.findIndex((item) => location.pathname.startsWith(item.path))
+  )
+  const isNavRoute = NAV_ITEMS.some((item) => location.pathname.startsWith(item.path))
 
   return (
-    <div className="min-h-screen bg-[#fafafa] dark:bg-[#141415] text-[#171717] dark:text-[#ededed] flex flex-col md:flex-row font-sans">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-[240px] md:shrink-0 md:flex-col md:sticky md:top-0 md:h-screen bg-[#f4f4f5] dark:bg-[#0f0f10] border-r border-black/[0.08] dark:border-white/[0.08] p-4">
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="flex items-center gap-2.5 px-2 py-2 mb-6 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] cursor-pointer"
-        >
-          <span className="w-7 h-7 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] flex items-center justify-center shrink-0">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
-              <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
-              <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
-              <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="text-[16px] font-semibold tracking-[-0.01em] text-[#171717] dark:text-[#ededed]">
-            TaskFlow
-          </span>
-        </button>
+    <div className="min-h-screen bg-[#ececee] dark:bg-[#080809] text-[#171717] dark:text-[#ededed] flex flex-col md:flex-row font-sans">
+      {/* Desktop Icon Rail */}
+      <aside className="hidden md:flex md:w-[60px] md:shrink-0 md:flex-col md:items-center md:justify-between md:sticky md:top-0 md:h-screen py-4 z-30">
+        <div className="flex flex-col items-center gap-5">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            title="TaskFlow"
+            aria-label="TaskFlow home"
+            className="flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer"
+          >
+            <TaskFlowMark size={28} />
+          </button>
 
-        <nav className="flex flex-col gap-1 flex-1" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
-            const isActive = location.pathname.startsWith(item.path)
+          <nav className="flex flex-col items-center gap-2" aria-label="Main navigation">
+            {NAV_ITEMS.map((item) => {
+              const isActive = location.pathname.startsWith(item.path)
+              const NavIcon = item.icon
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => navigate(item.path)}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer',
+                    isActive
+                      ? 'bg-[#171717] text-white dark:bg-[#ededed] dark:text-[#080809]'
+                      : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                  )}
+                >
+                  <NavIcon size={17} strokeWidth={1.6} />
+                  <span className="pointer-events-none absolute left-12 px-2 py-1 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#080809] text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-sm">
+                    {item.label}
+                  </span>
+                </button>
+              )
+            })}
+          </nav>
+        </div>
+
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/about')}
+            title="About & Policies"
+            aria-label="About and policies"
+            className={cn(
+              'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer',
+              location.pathname.startsWith('/about')
+                ? 'bg-[#171717] text-white dark:bg-[#ededed] dark:text-[#080809]'
+                : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+            )}
+          >
+            <Info size={16} strokeWidth={1.6} />
+            <span className="pointer-events-none absolute left-12 px-2 py-1 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#080809] text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-sm">
+              About
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/profile')}
+            title={user?.displayName || user?.email?.split('@')[0] || 'Profile'}
+            aria-label="Profile and settings"
+            className={cn(
+              'w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer',
+              isProfile
+                ? 'ring-2 ring-[#171717] dark:ring-[#ededed]'
+                : 'ring-1 ring-black/[0.08] dark:ring-white/[0.12] hover:ring-black/[0.2] dark:hover:ring-white/[0.28]'
+            )}
+          >
+            <UserAvatar user={user} size={28} />
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Top Notch */}
+      <header className="md:hidden sticky top-0 z-40 px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1 pointer-events-none">
+        <div className="h-12 px-3 rounded-full bg-white/60 dark:bg-[#141415]/55 backdrop-blur-xl grain-surface border border-black/[0.07] dark:border-white/[0.09] shadow-[0_4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.35)] flex items-center justify-between pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="flex items-center text-left pl-0.5 cursor-pointer"
+          >
+            <TaskFlowLogo size={24} textClassName="text-[14px]" />
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/about')}
+              aria-label="About and policies"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+            >
+              <Info size={16} strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/profile')}
+              aria-label="Profile and settings"
+              className="w-8 h-8 rounded-full flex items-center justify-center ring-1 ring-black/[0.08] dark:ring-white/[0.12] hover:opacity-85 transition-opacity cursor-pointer"
+            >
+              <UserAvatar user={user} size={28} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 md:my-2 md:mr-2 md:rounded-[22px] bg-[#fafafa] dark:bg-[#141415] md:border md:border-black/[0.08] dark:md:border-white/[0.07] md:shadow-[0_2px_18px_rgba(0,0,0,0.04)] dark:md:shadow-none overflow-x-hidden relative">
+        <HerbariumBackground />
+        <div className="relative z-10 h-full w-full max-w-[1440px] mx-auto px-3.5 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8">
+          <Outlet />
+        </div>
+      </main>
+
+      {/* Mobile Sliding Concave-Cradle Navigation */}
+      <nav
+        className="md:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[320px] h-[58px] z-40 select-none"
+        aria-label="Mobile navigation"
+      >
+        {/* SVG bar with smooth sliding concave cradle */}
+        <svg
+          width="320"
+          height="58"
+          viewBox="0 0 320 58"
+          className="absolute inset-0 w-full h-full drop-shadow-[0_12px_28px_rgba(0,0,0,0.22)] pointer-events-none"
+          aria-hidden="true"
+        >
+          <defs>
+            <mask id="mobile-dock-cradle-mask">
+              <rect x="0" y="0" width="320" height="58" rx="22" fill="white" />
+              {isNavRoute && (
+                <path
+                  d="M 4 0 C 12 0, 14 23, 32 23 C 50 23, 52 0, 60 0 Z"
+                  fill="black"
+                  style={{
+                    transform: `translateX(${activeNavIndex * 64}px)`,
+                    transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                />
+              )}
+            </mask>
+          </defs>
+          <rect
+            x="0"
+            y="0"
+            width="320"
+            height="58"
+            rx="22"
+            mask="url(#mobile-dock-cradle-mask)"
+            className="fill-white/90 dark:fill-[#18181b]/92 stroke-black/[0.08] dark:stroke-white/[0.1]"
+            strokeWidth="1"
+          />
+        </svg>
+
+        {/* Floating circular active pill */}
+        {isNavRoute && (
+          <span
+            aria-hidden="true"
+            style={{
+              transform: `translateX(${activeNavIndex * 64}px)`,
+              transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className="pointer-events-none absolute -top-[16px] left-[10px] w-11 h-11 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] border border-[#8EB69B]/30 shadow-[0_8px_20px_-4px_rgba(35,83,71,0.65)]"
+          />
+        )}
+
+        <div className="relative z-10 grid grid-cols-5 h-full items-center">
+          {NAV_ITEMS.map((item, idx) => {
+            const isActive = isNavRoute && idx === activeNavIndex
             const NavIcon = item.icon
             return (
               <button
                 key={item.path}
                 type="button"
                 onClick={() => navigate(item.path)}
+                aria-label={item.label}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[14px] transition-colors duration-150 text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] cursor-pointer',
+                  'h-full flex items-center justify-center cursor-pointer transition-transform duration-200',
                   isActive
-                    ? 'bg-white dark:bg-[#19191b] text-[#171717] dark:text-[#ededed] font-medium border border-black/[0.08] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)]'
-                    : 'text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.04] dark:hover:bg-white/[0.04] border border-transparent'
+                    ? '-translate-y-[18px] text-[#DAF1DE]'
+                    : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed]'
                 )}
               >
-                <NavIcon
-                  size={16}
-                  strokeWidth={1.5}
-                  className={cn(
-                    'shrink-0',
-                    isActive ? 'text-[#2563eb] dark:text-[#3b82f6]' : 'text-[#737373] dark:text-[#85858b]'
-                  )}
-                />
-                <span className="truncate">{item.label}</span>
+                <NavIcon size={18} strokeWidth={1.7} />
               </button>
             )
           })}
-        </nav>
-
-        <div className="pt-4 border-t border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] cursor-pointer"
-          >
-            {theme === 'dark' ? (
-              <Sun size={16} strokeWidth={1.5} className="text-[#85858b] shrink-0" />
-            ) : (
-              <Moon size={16} strokeWidth={1.5} className="text-[#737373] shrink-0" />
-            )}
-            <span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
-          </button>
-
-          <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white/80 dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08]">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-6 h-6 rounded-md bg-[#171717] dark:bg-[#232325] text-white dark:text-[#ededed] text-[11px] font-medium flex items-center justify-center shrink-0">
-                {initials}
-              </span>
-              <span className="text-[13px] font-medium text-[#171717] dark:text-[#ededed] truncate">
-                {displayName}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign out"
-              aria-label="Sign out"
-              className="p-1.5 rounded-md text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] cursor-pointer"
-            >
-              <LogOut size={15} strokeWidth={1.5} />
-            </button>
-          </div>
         </div>
-      </aside>
-
-      {/* Mobile Top Bar */}
-      <header className="md:hidden sticky top-0 z-40 h-14 px-4 bg-[#fafafa]/95 dark:bg-[#141415]/95 backdrop-blur-sm border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="flex items-center gap-2 text-left"
-        >
-          <span className="w-6 h-6 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] flex items-center justify-center">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
-              <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
-              <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
-              <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">TaskFlow</span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#525252] dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b]"
-          >
-            {theme === 'dark' ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
-          </button>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            aria-label="Sign out"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#525252] dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b]"
-          >
-            <LogOut size={16} strokeWidth={1.5} />
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-4 md:px-8 py-6 pb-24 md:pb-8">
-        <div key={location.pathname} className="h-full w-full">
-          <Outlet />
-        </div>
-      </main>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-[#fafafa]/95 dark:bg-[#0f0f10]/95 backdrop-blur-sm border-t border-black/[0.08] dark:border-white/[0.08] px-2 flex items-center justify-around"
-        aria-label="Mobile navigation"
-      >
-        {NAV_ITEMS.map((item) => {
-          const isActive = location.pathname.startsWith(item.path)
-          const NavIcon = item.icon
-          return (
-            <button
-              key={item.path}
-              type="button"
-              onClick={() => navigate(item.path)}
-              aria-current={isActive ? 'page' : undefined}
-              className={cn(
-                'flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-[11px] transition-colors duration-150',
-                isActive
-                  ? 'text-[#2563eb] dark:text-[#3b82f6] font-medium'
-                  : 'text-[#737373] dark:text-[#85858b]'
-              )}
-            >
-              <NavIcon size={18} strokeWidth={1.5} />
-              <span>{item.label}</span>
-            </button>
-          )
-        })}
       </nav>
     </div>
   )

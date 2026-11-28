@@ -98,7 +98,7 @@ export default function DateTimePicker({ value, onChange, className }) {
       <button
         type="button"
         onClick={openPicker}
-        className="h-10 w-full flex items-center gap-2.5 bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] rounded-lg px-3 text-[14px] text-[#171717] dark:text-[#ededed] cursor-pointer hover:border-black/20 dark:hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] transition-colors text-left"
+        className="h-10 w-full flex items-center gap-2.5 bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] rounded-lg px-3 text-[14px] text-[#171717] dark:text-[#ededed] cursor-pointer hover:border-black/20 dark:hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] transition-colors text-left"
       >
         <CalendarIcon size={16} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b] shrink-0" />
         <span className={cn('flex-1 truncate font-mono-tabular text-[13px]', !value && 'text-[#737373] dark:text-[#85858b] font-sans')}>
@@ -170,7 +170,7 @@ export default function DateTimePicker({ value, onChange, className }) {
                           className={cn(
                             'w-8 h-8 rounded-lg text-[12px] font-mono-tabular transition-colors cursor-pointer',
                             isSelected(day)
-                              ? 'bg-[#2563eb] text-white font-medium'
+                              ? 'bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] font-medium'
                               : isToday(day)
                                 ? 'bg-[#f4f4f5] dark:bg-[#232325] text-[#171717] dark:text-[#ededed] font-medium'
                                 : 'text-[#525252] dark:text-[#a1a1a6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -196,7 +196,7 @@ export default function DateTimePicker({ value, onChange, className }) {
                         className={cn(
                           'w-full h-8 flex items-center justify-center text-[13px] font-mono-tabular transition-colors cursor-pointer',
                           draftDate.getHours() === i
-                            ? 'bg-[#2563eb] text-white font-medium'
+                            ? 'bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] font-medium'
                             : 'text-[#525252] dark:text-[#a1a1a6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                         )}
                       >
@@ -217,7 +217,7 @@ export default function DateTimePicker({ value, onChange, className }) {
                         className={cn(
                           'w-full h-8 flex items-center justify-center text-[13px] font-mono-tabular transition-colors cursor-pointer',
                           draftDate.getMinutes() === m
-                            ? 'bg-[#2563eb] text-white font-medium'
+                            ? 'bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] font-medium'
                             : 'text-[#525252] dark:text-[#a1a1a6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                         )}
                       >

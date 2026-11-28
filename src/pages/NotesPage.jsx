@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { db } from '../lib/firebase'
 import {
   collection,
@@ -15,9 +15,15 @@ import { useTheme } from '../contexts/ThemeContext'
 import { Plus, Maximize2, Minimize2, Trash2, Lock, Globe, PenTool, FileText, ArrowLeft } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Button } from '../components/ui/button'
+import { Select } from '../components/ui/select'
 import ConfirmModal from '../components/ui/ConfirmModal'
-import { Tldraw } from '@tldraw/tldraw'
-import '@tldraw/tldraw/tldraw.css'
+import { NotchCard } from '../design'
+const LazyTldraw = lazy(() =>
+  import('@tldraw/tldraw').then(async (m) => {
+    await import('@tldraw/tldraw/tldraw.css')
+    return { default: m.Tldraw }
+  })
+)
 
 export default function NotesPage() {
   const { user } = useAuth()
@@ -126,9 +132,10 @@ export default function NotesPage() {
     const unsubscribe = editor.store.listen(
       () => {
         if (canvasAutoSaveTimeoutRef.current) clearTimeout(canvasAutoSaveTimeoutRef.current)
+        setIsSavingCanvas(true)
         canvasAutoSaveTimeoutRef.current = setTimeout(async () => {
+          canvasAutoSaveTimeoutRef.current = null
           try {
-            setIsSavingCanvas(true)
             const snapshot = editor.store.getSnapshot()
             await updateDoc(doc(db, 'notes', activeNoteId), {
               canvasData: JSON.stringify(snapshot),
@@ -141,7 +148,7 @@ export default function NotesPage() {
           } finally {
             setIsSavingCanvas(false)
           }
-        }, 2500)
+        }, 800)
       },
       { source: 'user', scope: 'document' }
     )
@@ -152,12 +159,15 @@ export default function NotesPage() {
     }
   }, [editor, activeNoteId, autoSaveEnabled, isReadonly, userName])
 
-  const forceSave = async () => {
-    if (!activeNoteId || !autoSaveEnabled || isReadonly) return
+  const forceSave = async (ignoreAutoSaveFlag = false) => {
+    if (!activeNoteId || isReadonly) return
+    if (!ignoreAutoSaveFlag && !autoSaveEnabled) return
 
-    if (typingTimeoutRef.current) {
-      clearTimeout(typingTimeoutRef.current)
-      typingTimeoutRef.current = null
+    if (typingTimeoutRef.current || ignoreAutoSaveFlag) {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current)
+        typingTimeoutRef.current = null
+      }
       try {
         setIsSavingText(true)
         await updateDoc(doc(db, 'notes', activeNoteId), {
@@ -174,9 +184,11 @@ export default function NotesPage() {
       }
     }
 
-    if (canvasAutoSaveTimeoutRef.current && editor) {
-      clearTimeout(canvasAutoSaveTimeoutRef.current)
-      canvasAutoSaveTimeoutRef.current = null
+    if ((canvasAutoSaveTimeoutRef.current || ignoreAutoSaveFlag) && editor) {
+      if (canvasAutoSaveTimeoutRef.current) {
+        clearTimeout(canvasAutoSaveTimeoutRef.current)
+        canvasAutoSaveTimeoutRef.current = null
+      }
       try {
         setIsSavingCanvas(true)
         const snapshot = editor.store.getSnapshot()
@@ -192,6 +204,11 @@ export default function NotesPage() {
         setIsSavingCanvas(false)
       }
     }
+  }
+
+  const handleToggleViewMode = async () => {
+    await forceSave(true)
+    setViewMode((prev) => (prev === 'text' ? 'canvas' : 'text'))
   }
 
   const handleSelectNote = async (note) => {
@@ -307,7 +324,22 @@ export default function NotesPage() {
   const isOwner = activeNote && (activeNote.authorId === user?.uid || activeNote.userId === user?.uid)
 
   return (
-    <div className="flex flex-col md:flex-row h-[calc(100vh-8.5rem)] md:h-[calc(100vh-4rem)] bg-white dark:bg-[#19191b] rounded-xl border border-black/[0.08] dark:border-white/[0.08] overflow-hidden">
+    <NotchCard
+      corner="tr"
+      notchWidth={54}
+      notchHeight={46}
+      notch={
+        <button
+          type="button"
+          onClick={handleNewNote}
+          aria-label="New note"
+          className="w-9 h-9 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] flex items-center justify-center shadow-sm hover:brightness-110 transition-all cursor-pointer"
+        >
+          <Plus size={16} strokeWidth={1.75} />
+        </button>
+      }
+      contentClassName="flex flex-col md:flex-row h-[calc(100dvh-11.5rem)] md:h-[calc(100vh-4.5rem)] overflow-hidden"
+    >
       {/* Notes Sidebar */}
       <div
         className={cn(
@@ -315,8 +347,8 @@ export default function NotesPage() {
           !isMobileListView && 'hidden md:flex'
         )}
       >
-        <div className="p-4 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-3">
-          <Button type="button" variant="accent" onClick={handleNewNote} className="w-full h-9">
+        <div className="p-4 pr-14 md:pr-4 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-3">
+          <Button type="button" variant="accent" onClick={handleNewNote} className="hidden md:flex w-full h-9">
             <Plus size={16} strokeWidth={1.5} />
             <span>New note</span>
           </Button>
@@ -396,7 +428,7 @@ export default function NotesPage() {
           </div>
         ) : (
           <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="px-6 pt-5 pb-4 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-3 shrink-0">
+            <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-2.5 sm:gap-3 shrink-0">
               <div className="md:hidden">
                 <button
                   type="button"
@@ -414,25 +446,22 @@ export default function NotesPage() {
                 onChange={(e) => triggerAutoSave(e.target.value, content)}
                 placeholder="Note title"
                 disabled={isReadonly}
-                className="text-[24px] font-semibold tracking-[-0.02em] bg-transparent outline-none text-[#171717] dark:text-[#ededed] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] disabled:opacity-70"
+                className="text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] pr-14 bg-transparent outline-none text-[#171717] dark:text-[#ededed] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] disabled:opacity-70"
               />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
                     value={activeNote.projectId || ''}
-                    onChange={(e) => handleUpdateMeta({ projectId: e.target.value || null })}
+                    onChange={(val) => handleUpdateMeta({ projectId: val || null })}
                     disabled={isReadonly}
-                    aria-label="Project"
-                    className="h-8 px-2.5 rounded-lg text-[12px] font-medium bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#2563eb] cursor-pointer disabled:opacity-60"
-                  >
-                    <option value="">No project</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
-                  </select>
+                    ariaLabel="Project"
+                    className="h-8 min-w-[128px] text-[12px]"
+                    options={[
+                      { value: '', label: 'No project' },
+                      ...projects.map((p) => ({ value: p.id, label: p.title })),
+                    ]}
+                  />
 
                   <Button
                     type="button"
@@ -463,7 +492,7 @@ export default function NotesPage() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setViewMode(viewMode === 'text' ? 'canvas' : 'text')}
+                    onClick={handleToggleViewMode}
                     className="h-8 text-[12px]"
                   >
                     {viewMode === 'text' ? (
@@ -511,11 +540,24 @@ export default function NotesPage() {
                     <>
                       <button
                         type="button"
-                        onClick={() => setAutoSaveEnabled((prev) => !prev)}
+                        onClick={() => {
+                          const next = !autoSaveEnabled
+                          setAutoSaveEnabled(next)
+                          if (next) forceSave(true)
+                        }}
                         className="hover:text-[#171717] dark:hover:text-[#ededed] transition-colors cursor-pointer"
                       >
                         Autosave: {autoSaveEnabled ? 'On' : 'Off'}
                       </button>
+                      {!autoSaveEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => forceSave(true)}
+                          className="px-2 py-0.5 rounded-md bg-[#235347] text-[#DAF1DE] text-[11px] font-medium cursor-pointer"
+                        >
+                          Save
+                        </button>
+                      )}
                       <span
                         className={cn(
                           'font-mono-tabular',
@@ -540,31 +582,39 @@ export default function NotesPage() {
               <textarea
                 value={content}
                 onChange={(e) => triggerAutoSave(title, e.target.value)}
-                onBlur={forceSave}
+                onBlur={() => forceSave()}
                 disabled={isReadonly}
                 placeholder="Write your note"
-                className="flex-1 w-full p-6 bg-transparent outline-none resize-none text-[14px] text-[#171717] dark:text-[#ededed] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] leading-relaxed disabled:opacity-75"
+                className="flex-1 w-full p-4 sm:p-6 bg-transparent outline-none resize-none text-[14px] text-[#171717] dark:text-[#ededed] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] leading-relaxed disabled:opacity-75"
               />
             ) : (
               <div
                 ref={canvasWrapperRef}
                 className="flex-1 relative w-full bg-white dark:bg-[#141415] touch-none overflow-hidden"
               >
-                <Tldraw
-                  key={`tldraw-${activeNoteId}`}
-                  onMount={(editorInstance) => {
-                    setEditor(editorInstance)
-                    if (activeNote.canvasData) {
-                      try {
-                        editorInstance.store.loadSnapshot(JSON.parse(activeNote.canvasData))
-                      } catch (err) {
-                        console.error('Failed to load canvas snapshot:', err)
+                <Suspense
+                  fallback={
+                    <div className="h-full w-full flex items-center justify-center text-[13px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                      Loading canvas…
+                    </div>
+                  }
+                >
+                  <LazyTldraw
+                    key={`tldraw-${activeNoteId}`}
+                    onMount={(editorInstance) => {
+                      setEditor(editorInstance)
+                      if (activeNote.canvasData) {
+                        try {
+                          editorInstance.store.loadSnapshot(JSON.parse(activeNote.canvasData))
+                        } catch (err) {
+                          console.error('Failed to load canvas snapshot:', err)
+                        }
                       }
-                    }
-                  }}
-                  isReadonly={isReadonly}
-                  inferDarkMode
-                />
+                    }}
+                    isReadonly={isReadonly}
+                    inferDarkMode
+                  />
+                </Suspense>
 
                 {isFullscreen && (
                   <button
@@ -590,6 +640,6 @@ export default function NotesPage() {
         onConfirm={confirmAction?.onConfirm}
         destructive={confirmAction?.destructive}
       />
-    </div>
+    </NotchCard>
   )
 }

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { db } from '../lib/firebase'
 import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
+import { TaskFlowLogo } from '../design'
 
 export default function JoinPage() {
   const { code } = useParams()
@@ -65,10 +66,8 @@ export default function JoinPage() {
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center">
-      <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-8 max-w-sm w-full text-center">
-        <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#171717] dark:text-[#ededed] mb-2">
-          TaskFlow
-        </h1>
+      <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-8 max-w-sm w-full text-center flex flex-col items-center gap-3">
+        <TaskFlowLogo size={32} textClassName="text-[18px]" />
         <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6]">{status}</p>
       </div>
     </div>
