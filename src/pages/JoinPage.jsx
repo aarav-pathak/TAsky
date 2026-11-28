@@ -8,11 +8,11 @@ export default function JoinPage() {
   const { code } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
-  
-  const [status, setStatus] = useState('Joining project...')
+  const [status, setStatus] = useState('Joining project…')
 
   useEffect(() => {
     if (!user || !code) return
+    let timerId
 
     const joinProject = async () => {
       try {
@@ -21,61 +21,55 @@ export default function JoinPage() {
 
         if (snapshot.empty) {
           setStatus('Invalid or expired join link.')
-          setTimeout(() => navigate('/dashboard'), 3000)
+          timerId = setTimeout(() => navigate('/dashboard', { replace: true }), 2500)
           return
         }
 
         const projectDoc = snapshot.docs[0]
         const projectData = projectDoc.data()
+        const members = projectData.members || []
 
-        // Check if user is already a member (either fully joined or pending)
-        const existingMemberIndex = projectData.members?.findIndex(
-          m => m.uid === user.uid || m.email?.toLowerCase() === user.email?.toLowerCase()
+        const existingIndex = members.findIndex(
+          (m) => m.uid === user.uid || m.email?.toLowerCase() === user.email?.toLowerCase()
         )
 
-        let updatedMembers = [...(projectData.members || [])]
+        const updatedMembers = [...members]
         let needsUpdate = false
 
-        if (existingMemberIndex === -1) {
-          // New member completely joining via link
-          const newMember = { uid: user.uid, email: user.email, designation: 'Member' }
-          updatedMembers.push(newMember)
+        if (existingIndex === -1) {
+          updatedMembers.push({ uid: user.uid, email: user.email, designation: 'Member' })
           needsUpdate = true
-        } else {
-          // Already in the list, check if they are pending and convert them to joined
-          const existingMember = updatedMembers[existingMemberIndex]
-          if (existingMember.uid.startsWith('pending_')) {
-            updatedMembers[existingMemberIndex] = {
-              ...existingMember,
-              uid: user.uid // Promote from pending to fully joined
-            }
-            needsUpdate = true
-          }
+        } else if (!updatedMembers[existingIndex].uid || updatedMembers[existingIndex].uid.startsWith('pending_')) {
+          updatedMembers[existingIndex] = { ...updatedMembers[existingIndex], uid: user.uid }
+          needsUpdate = true
         }
 
         if (needsUpdate) {
-          await updateDoc(doc(db, 'projects', projectDoc.id), {
-            members: updatedMembers
-          })
+          await updateDoc(doc(db, 'projects', projectDoc.id), { members: updatedMembers })
         }
 
-        setStatus('Successfully joined project! Redirecting...')
-        setTimeout(() => navigate('/dashboard'), 1500)
+        setStatus(`Joined ${projectData.title || 'project'}. Redirecting…`)
+        timerId = setTimeout(() => navigate('/dashboard', { replace: true }), 1200)
       } catch (error) {
         console.error('Error joining project:', error)
-        setStatus('Failed to join project. Please try again.')
-        setTimeout(() => navigate('/dashboard'), 3000)
+        setStatus('Failed to join project. Redirecting…')
+        timerId = setTimeout(() => navigate('/dashboard', { replace: true }), 2500)
       }
     }
 
     joinProject()
+    return () => {
+      if (timerId) clearTimeout(timerId)
+    }
   }, [code, user, navigate])
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-steel-50 dark:bg-steel-900 transition-colors pt-20">
-      <div className="bg-white dark:bg-steel-800 p-8 rounded-xl shadow-sm border border-steel-200 dark:border-steel-700 max-w-md w-full text-center">
-        <h2 className="text-xl font-bold text-steel-800 dark:text-steel-100 mb-4">TaskFlow</h2>
-        <p className="text-steel-600 dark:text-steel-400">{status}</p>
+    <div className="min-h-[60vh] flex items-center justify-center">
+      <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-8 max-w-sm w-full text-center">
+        <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#171717] dark:text-[#ededed] mb-2">
+          TaskFlow
+        </h1>
+        <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6]">{status}</p>
       </div>
     </div>
   )

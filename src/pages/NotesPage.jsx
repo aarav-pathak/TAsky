@@ -1,15 +1,21 @@
-// src/pages/NotesPage.jsx [Modified: 2026-04-20_11:19:20]
 import { useState, useEffect, useRef } from 'react'
 import { db } from '../lib/firebase'
-import { collection, query, onSnapshot, addDoc, doc, updateDoc, serverTimestamp, getDoc, deleteDoc } from 'firebase/firestore'
+import {
+  collection,
+  query,
+  onSnapshot,
+  addDoc,
+  doc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
-import { Plus, Settings, Maximize2, Minimize2, Trash2 } from 'lucide-react'
+import { Plus, Maximize2, Minimize2, Trash2, Lock, Globe, PenTool, FileText, ArrowLeft } from 'lucide-react'
 import { cn } from '../lib/utils'
-import FloatingActionMenu from '../components/ui/floating-action-menu'
-import { LiquidButton } from '../components/ui/liquid-glass-button'
+import { Button } from '../components/ui/button'
 import ConfirmModal from '../components/ui/ConfirmModal'
-
 import { Tldraw } from '@tldraw/tldraw'
 import '@tldraw/tldraw/tldraw.css'
 
@@ -17,16 +23,15 @@ export default function NotesPage() {
   const { user } = useAuth()
   const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
   const { theme } = useTheme()
-  
+
   const [notes, setNotes] = useState([])
   const [activeNoteId, setActiveNoteId] = useState(null)
-  const activeNote = notes.find(n => n.id === activeNoteId) || null
-  
+  const activeNote = notes.find((n) => n.id === activeNoteId) || null
+
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [viewMode, setViewMode] = useState('text') // 'text' | 'canvas'
-  const [filterTab, setFilterTab] = useState('my') // 'my' | 'team'
-  const [initialData, setInitialData] = useState(null)
+  const [viewMode, setViewMode] = useState('text')
+  const [filterTab, setFilterTab] = useState('my')
   const [projects, setProjects] = useState([])
 
   const [editor, setEditor] = useState(null)
@@ -34,157 +39,158 @@ export default function NotesPage() {
   const [isSavingText, setIsSavingText] = useState(false)
   const [autoSaveEnabled, setAutoSaveEnabled] = useState(true)
   const typingTimeoutRef = useRef(null)
-  
-  const canvasWrapperRef = useRef(null)
   const canvasAutoSaveTimeoutRef = useRef(null)
+  const canvasWrapperRef = useRef(null)
+  const initializedRef = useRef(false)
+
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMobileListView, setIsMobileListView] = useState(true)
   const [confirmAction, setConfirmAction] = useState(null)
 
-  // Listen for fullscreen changes
   useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement)
-    }
+    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange', handleFullscreenChange)
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
   }, [])
 
   const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
-      if (canvasWrapperRef.current?.requestFullscreen) {
-        await canvasWrapperRef.current.requestFullscreen()
-      }
+      await canvasWrapperRef.current?.requestFullscreen?.()
     } else {
-      if (document.exitFullscreen) {
-        await document.exitFullscreen()
-      }
+      await document.exitFullscreen?.()
     }
   }
 
-  // Fetch notes
   useEffect(() => {
     if (!user) return
 
-    const q = query(collection(db, 'notes'))
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetchedNotes = []
-      snapshot.forEach((doc) => {
-        // Handle backwards compatibility (userId vs authorId)
-        const data = doc.data()
+    const unsubNotes = onSnapshot(query(collection(db, 'notes')), (snapshot) => {
+      const fetched = []
+      snapshot.forEach((d) => {
+        const data = d.data()
         const isAuthor = data.authorId === user.uid || data.userId === user.uid
-        const isTeam = data.visibility === 'team'
-        
-        if (isAuthor || isTeam) {
-          fetchedNotes.push({ id: doc.id, ...data })
+        if (isAuthor || data.visibility === 'team') {
+          fetched.push({ id: d.id, ...data })
         }
       })
-      
-      fetchedNotes.sort((a, b) => {
+
+      fetched.sort((a, b) => {
         const timeA = a.updatedAt?.toMillis ? a.updatedAt.toMillis() : 0
         const timeB = b.updatedAt?.toMillis ? b.updatedAt.toMillis() : 0
         return timeB - timeA
       })
-      
-      setNotes(fetchedNotes)
 
-      if (!activeNoteId && fetchedNotes.length > 0) {
-        const first = fetchedNotes[0]
+      setNotes(fetched)
+
+      if (!initializedRef.current && fetched.length > 0) {
+        initializedRef.current = true
+        const first = fetched[0]
         setActiveNoteId(first.id)
         setTitle(first.title || '')
         setContent(first.content || '')
       }
     })
 
-    return () => unsubscribe()
-  }, [user, activeNoteId])
-
-  // Fetch projects for dropdown
-  useEffect(() => {
-    if (!user) return
-    const q = query(collection(db, 'projects'))
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubProjects = onSnapshot(query(collection(db, 'projects')), (snapshot) => {
       const projData = []
-      snapshot.forEach(d => {
+      const userEmail = user.email?.toLowerCase()
+      snapshot.forEach((d) => {
         const data = d.data()
         const isLeader = data.leaderId === user.uid
-        const isMember = data.members?.some(m => m.uid === user.uid || m.email === user.email)
-        if (isLeader || isMember) {
-          projData.push({ id: d.id, ...data })
-        }
+        const isMember = data.members?.some(
+          (m) => m.uid === user.uid || (userEmail && m.email?.toLowerCase() === userEmail)
+        )
+        if (isLeader || isMember) projData.push({ id: d.id, ...data })
       })
       setProjects(projData)
     })
-    return () => unsubscribe()
+
+    return () => {
+      unsubNotes()
+      unsubProjects()
+    }
   }, [user])
 
-  // Sync Tldraw editor theme
   useEffect(() => {
     if (!editor) return
     editor.user.updateUserPreferences({ colorScheme: theme })
   }, [editor, theme])
 
-  // Canvas Autosave Logic
+  const isReadonly = Boolean(
+    activeNote && filterTab === 'team' && activeNote.authorId !== user?.uid && activeNote.userId !== user?.uid
+  )
+
   useEffect(() => {
-    if (!editor || !activeNoteId || !autoSaveEnabled || (filterTab === 'team' && activeNote?.authorId !== user.uid)) return
+    if (!editor || !activeNoteId || !autoSaveEnabled || isReadonly) return
 
-    const unsubscribe = editor.store.listen(() => {
-      if (canvasAutoSaveTimeoutRef.current) {
-        clearTimeout(canvasAutoSaveTimeoutRef.current)
-      }
-
-      canvasAutoSaveTimeoutRef.current = setTimeout(async () => {
-        try {
-          setIsSavingCanvas(true)
-          const snapshot = editor.store.getSnapshot()
-          const noteRef = doc(db, 'notes', activeNoteId)
-          await updateDoc(noteRef, {
-            canvasData: JSON.stringify(snapshot),
-            lastEditedBy: userName,
-            updatedAt: serverTimestamp(),
-            lastEditedAt: serverTimestamp()
-          })
-        } catch (error) {
-          console.error("Canvas autosave failed:", error)
-        } finally {
-          setIsSavingCanvas(false)
-        }
-      }, 3000) // 3s throttle
-    }, { source: 'user', scope: 'document' })
+    const unsubscribe = editor.store.listen(
+      () => {
+        if (canvasAutoSaveTimeoutRef.current) clearTimeout(canvasAutoSaveTimeoutRef.current)
+        canvasAutoSaveTimeoutRef.current = setTimeout(async () => {
+          try {
+            setIsSavingCanvas(true)
+            const snapshot = editor.store.getSnapshot()
+            await updateDoc(doc(db, 'notes', activeNoteId), {
+              canvasData: JSON.stringify(snapshot),
+              lastEditedBy: userName,
+              updatedAt: serverTimestamp(),
+              lastEditedAt: serverTimestamp(),
+            })
+          } catch (error) {
+            console.error('Canvas autosave failed:', error)
+          } finally {
+            setIsSavingCanvas(false)
+          }
+        }, 2500)
+      },
+      { source: 'user', scope: 'document' }
+    )
 
     return () => {
       unsubscribe()
       if (canvasAutoSaveTimeoutRef.current) clearTimeout(canvasAutoSaveTimeoutRef.current)
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
     }
-  }, [editor, activeNoteId, user.uid, activeNote?.authorId, filterTab, userName])
+  }, [editor, activeNoteId, autoSaveEnabled, isReadonly, userName])
 
   const forceSave = async () => {
-    if (!activeNoteId || !autoSaveEnabled) return
-    
-    // If there's a pending text save, save it now
+    if (!activeNoteId || !autoSaveEnabled || isReadonly) return
+
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current)
+      typingTimeoutRef.current = null
       try {
         setIsSavingText(true)
-        const noteRef = doc(db, 'notes', activeNoteId)
-        await updateDoc(noteRef, {
-          title: title,
-          content: content,
+        await updateDoc(doc(db, 'notes', activeNoteId), {
+          title,
+          content,
           lastEditedBy: userName,
           updatedAt: serverTimestamp(),
-          lastEditedAt: serverTimestamp()
+          lastEditedAt: serverTimestamp(),
         })
-      } catch (e) { console.error(e) } finally { setIsSavingText(false) }
-      typingTimeoutRef.current = null
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setIsSavingText(false)
+      }
     }
 
-    // If there's a pending canvas save, save it now
     if (canvasAutoSaveTimeoutRef.current && editor) {
       clearTimeout(canvasAutoSaveTimeoutRef.current)
-      handleSaveCanvas()
       canvasAutoSaveTimeoutRef.current = null
+      try {
+        setIsSavingCanvas(true)
+        const snapshot = editor.store.getSnapshot()
+        await updateDoc(doc(db, 'notes', activeNoteId), {
+          canvasData: JSON.stringify(snapshot),
+          lastEditedBy: userName,
+          updatedAt: serverTimestamp(),
+          lastEditedAt: serverTimestamp(),
+        })
+      } catch (e) {
+        console.error(e)
+      } finally {
+        setIsSavingCanvas(false)
+      }
     }
   }
 
@@ -193,26 +199,15 @@ export default function NotesPage() {
       if (window.innerWidth < 768) setIsMobileListView(false)
       return
     }
-    
-    // Critical: Force save current note before switching
     await forceSave()
-
     setActiveNoteId(note.id)
     setTitle(note.title || '')
     setContent(note.content || '')
-    
-    if (note.canvasData) {
-      setInitialData(JSON.parse(note.canvasData))
-    } else {
-      setInitialData(null)
-    }
-
-    if (window.innerWidth < 768) {
-      setIsMobileListView(false)
-    }
+    if (window.innerWidth < 768) setIsMobileListView(false)
   }
 
   const handleNewNote = async () => {
+    await forceSave()
     try {
       const docRef = await addDoc(collection(db, 'notes'), {
         title: '',
@@ -220,32 +215,27 @@ export default function NotesPage() {
         userId: user.uid,
         authorId: user.uid,
         projectId: null,
-        visibility: 'private',
+        visibility: filterTab === 'team' ? 'team' : 'private',
         lastEditedBy: userName,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        lastEditedAt: serverTimestamp()
+        lastEditedAt: serverTimestamp(),
       })
-      // Set the active ID immediately. The local state will catch up via onSnapshot.
       setActiveNoteId(docRef.id)
-      
-      // Pre-emptively set local state values to avoid UI jump
       setTitle('')
       setContent('')
-      setInitialData(null)
       setViewMode('text')
-      
       if (window.innerWidth < 768) setIsMobileListView(false)
     } catch (error) {
-      console.error("Error creating new note: ", error)
+      console.error('Error creating new note:', error)
     }
   }
 
-  const handleDeleteNote = async () => {
+  const handleDeleteNote = () => {
     if (!activeNoteId) return
     setConfirmAction({
-      title: "Delete Note",
-      message: "Are you sure you want to delete this note permanently?",
+      title: 'Delete note',
+      message: 'Delete this note permanently?',
       destructive: true,
       onConfirm: async () => {
         try {
@@ -254,342 +244,345 @@ export default function NotesPage() {
           setTitle('')
           setContent('')
         } catch (error) {
-          console.error("Error deleting note: ", error)
+          console.error('Error deleting note:', error)
         }
-      }
+      },
     })
   }
 
   const handleUpdateMeta = async (fieldsToUpdate) => {
     if (!activeNoteId) return
     try {
-      const noteRef = doc(db, 'notes', activeNoteId)
-      await updateDoc(noteRef, {
+      await updateDoc(doc(db, 'notes', activeNoteId), {
         ...fieldsToUpdate,
         lastEditedBy: userName,
         updatedAt: serverTimestamp(),
-        lastEditedAt: serverTimestamp()
+        lastEditedAt: serverTimestamp(),
       })
     } catch (error) {
-      console.error("Error updating note meta: ", error)
+      console.error('Error updating note meta:', error)
     }
   }
 
   const triggerAutoSave = (newTitle, newContent) => {
     setTitle(newTitle)
     setContent(newContent)
+    if (!activeNoteId || !autoSaveEnabled || isReadonly) return
 
-    if (!activeNoteId || !autoSaveEnabled) return
-
-    if (typingTimeoutRef.current) {
-      clearTimeout(typingTimeoutRef.current)
-    }
-
-    // Show "Saving" immediately when they stop typing
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
     setIsSavingText(true)
 
     typingTimeoutRef.current = setTimeout(async () => {
       try {
-        const noteRef = doc(db, 'notes', activeNoteId)
-        await updateDoc(noteRef, {
+        await updateDoc(doc(db, 'notes', activeNoteId), {
           title: newTitle,
           content: newContent,
           lastEditedBy: userName,
           updatedAt: serverTimestamp(),
-          lastEditedAt: serverTimestamp()
+          lastEditedAt: serverTimestamp(),
         })
       } catch (error) {
-        console.error("Error auto-saving text: ", error)
+        console.error('Error auto-saving text:', error)
       } finally {
         setIsSavingText(false)
       }
-    }, 1000)
+    }, 800)
   }
 
-  const handleSaveCanvas = async () => {
-    if (!editor || !activeNoteId) return
-    setIsSavingCanvas(true)
-    try {
-      const snapshot = editor.store.getSnapshot()
-      const noteRef = doc(db, 'notes', activeNoteId)
-      await updateDoc(noteRef, {
-        canvasData: JSON.stringify(snapshot),
-        lastEditedBy: userName,
-        updatedAt: serverTimestamp(),
-        lastEditedAt: serverTimestamp()
-      })
-    } catch (error) {
-      console.error("Error saving canvas: ", error)
-    } finally {
-      setIsSavingCanvas(false)
-    }
-  }
-
-  // Filter logic
-  const filteredNotes = notes.filter(n => {
-    if (filterTab === 'my') {
-      return (n.authorId === user.uid || n.userId === user.uid)
-    } else {
-      return n.visibility === 'team'
-    }
+  const filteredNotes = notes.filter((n) => {
+    if (filterTab === 'my') return n.authorId === user?.uid || n.userId === user?.uid
+    return n.visibility === 'team'
   })
 
   const formatLastEdited = (timestamp) => {
-    if (!timestamp?.toDate) return 'Unknown'
-    const d = timestamp.toDate()
-    return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    if (!timestamp?.toDate) return 'Just now'
+    return timestamp.toDate().toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
   }
 
-  return (
-    <div className="flex flex-col md:flex-row h-[calc(100vh-8rem)] bg-white dark:bg-steel-800 rounded-xl border border-steel-200 dark:border-steel-700 overflow-hidden shadow-sm transition-colors">
-      
-      {/* Left Sidebar (30%) */}
-      <div className={cn(
-        "w-full md:w-[30%] md:min-w-[250px] flex flex-col border-r border-steel-200 dark:border-steel-700 bg-steel-50/30 dark:bg-steel-900/50 transition-colors",
-        !isMobileListView && "hidden md:flex"
-      )}>
-        
-        <div className="p-4 border-b border-steel-200 dark:border-steel-700 transition-colors flex flex-col gap-3">
-          <LiquidButton 
-            onClick={handleNewNote}
-            className="w-full"
-          >
-            <Plus className="w-4 h-4" />
-            New Note
-          </LiquidButton>
+  const isOwner = activeNote && (activeNote.authorId === user?.uid || activeNote.userId === user?.uid)
 
-          <div className="flex items-center gap-4 border-b border-steel-200 dark:border-steel-700 pb-1 mt-1 transition-colors">
-            <button
-              onClick={() => setFilterTab('my')}
-              className={cn("text-xs font-semibold uppercase tracking-wider pb-1.5 transition-colors border-b-2",
-                filterTab === 'my' ? "text-steel-800 dark:text-steel-100 border-steel-800 dark:border-steel-100" : "text-steel-400 border-transparent hover:text-steel-600 dark:hover:text-steel-300"
-              )}
-            >
-              My Notes
-            </button>
-            <button
-              onClick={() => setFilterTab('team')}
-              className={cn("text-xs font-semibold uppercase tracking-wider pb-1.5 transition-colors border-b-2",
-                filterTab === 'team' ? "text-steel-800 dark:text-steel-100 border-steel-800 dark:border-steel-100" : "text-steel-400 border-transparent hover:text-steel-600 dark:hover:text-steel-300"
-              )}
-            >
-              Team Notes
-            </button>
-          </div>
-        </div>
-        
-        <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1">
-          {filteredNotes.length === 0 ? (
-            <div className="text-center p-4 text-steel-400 dark:text-steel-500 text-sm transition-colors">
-              No notes found.
-            </div>
-          ) : (
-            filteredNotes.map((note) => (
-              <div 
-                key={note.id}
-                onClick={() => handleSelectNote(note)}
+  return (
+    <div className="flex flex-col md:flex-row h-[calc(100vh-8.5rem)] md:h-[calc(100vh-4rem)] bg-white dark:bg-[#19191b] rounded-xl border border-black/[0.08] dark:border-white/[0.08] overflow-hidden">
+      {/* Notes Sidebar */}
+      <div
+        className={cn(
+          'w-full md:w-[280px] shrink-0 flex flex-col border-r border-black/[0.08] dark:border-white/[0.08] bg-[#fafafa] dark:bg-[#141415]',
+          !isMobileListView && 'hidden md:flex'
+        )}
+      >
+        <div className="p-4 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-3">
+          <Button type="button" variant="accent" onClick={handleNewNote} className="w-full h-9">
+            <Plus size={16} strokeWidth={1.5} />
+            <span>New note</span>
+          </Button>
+
+          <div className="grid grid-cols-2 gap-1 p-0.5 bg-[#f4f4f5] dark:bg-[#232325] rounded-lg">
+            {[
+              { id: 'my', label: 'My notes' },
+              { id: 'team', label: 'Team notes' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilterTab(tab.id)}
                 className={cn(
-                  "px-3 py-3 rounded-lg cursor-pointer transition-colors flex flex-col gap-1",
-                  activeNoteId === note.id 
-                    ? "bg-white dark:bg-steel-700 border border-steel-200 dark:border-steel-600 shadow-sm" 
-                    : "border border-transparent hover:bg-steel-100/50 dark:hover:bg-steel-800/50 text-steel-600 dark:text-steel-400"
+                  'h-7 rounded-md text-[12px] font-medium transition-colors cursor-pointer',
+                  filterTab === tab.id
+                    ? 'bg-white dark:bg-[#19191b] text-[#171717] dark:text-[#ededed] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
+                    : 'text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed]'
                 )}
               >
-                <div className={cn(
-                  "text-sm font-medium truncate transition-colors",
-                  activeNoteId === note.id ? "text-steel-800 dark:text-steel-50" : "text-steel-700 dark:text-steel-300"
-                )}>
-                  {note.title || "Untitled Note"}
-                </div>
-                <div className="flex items-center justify-between mt-1">
-                  <div className="text-xs text-steel-400 dark:text-steel-500 truncate transition-colors max-w-[70%]">
-                    {note.content || "No text"}
-                  </div>
-                  {note.visibility === 'team' && (
-                    <span className="text-[9px] bg-steel-200 dark:bg-steel-600 text-steel-700 dark:text-steel-300 px-1.5 py-0.5 rounded ml-1 shrink-0">Team</span>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1">
+          {filteredNotes.length === 0 ? (
+            <div className="text-center p-6 text-[13px] text-[#737373] dark:text-[#85858b]">
+              No notes yet.
+            </div>
+          ) : (
+            filteredNotes.map((note) => {
+              const isSelected = activeNoteId === note.id
+              return (
+                <button
+                  key={note.id}
+                  type="button"
+                  onClick={() => handleSelectNote(note)}
+                  className={cn(
+                    'w-full px-3 py-2.5 rounded-lg text-left transition-colors flex flex-col gap-1 cursor-pointer border',
+                    isSelected
+                      ? 'bg-white dark:bg-[#19191b] border-black/[0.08] dark:border-white/[0.08]'
+                      : 'border-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                   )}
-                </div>
-              </div>
-            ))
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+                      {note.title || 'Untitled note'}
+                    </span>
+                    {note.visibility === 'team' && (
+                      <span className="text-[11px] text-[#737373] dark:text-[#85858b] shrink-0">
+                        Team
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[12px] text-[#737373] dark:text-[#85858b] truncate">
+                    {note.content || 'Empty note'}
+                  </span>
+                </button>
+              )
+            })
           )}
         </div>
       </div>
 
-      {/* Right Editor (70%) */}
-      <div className={cn(
-        "flex-1 flex flex-col bg-white dark:bg-steel-800 transition-colors",
-        isMobileListView && "hidden md:flex"
-      )}>
-        {!activeNoteId || !activeNote ? (
-          <div className="flex-1 flex items-center justify-center text-steel-400 dark:text-steel-500 transition-colors">
-            Select a note or create a new one
+      {/* Editor */}
+      <div
+        className={cn(
+          'flex-1 flex flex-col min-w-0 bg-white dark:bg-[#19191b]',
+          isMobileListView && 'hidden md:flex'
+        )}
+      >
+        {!activeNote ? (
+          <div className="flex-1 flex items-center justify-center text-[14px] text-[#737373] dark:text-[#85858b]">
+            Select a note or create a new one.
           </div>
         ) : (
-          <div className="flex-1 flex flex-col overflow-hidden relative">
-            
-            <div className="flex flex-col shrink-0">
-              {/* Back Button for Mobile */}
-              <div className="md:hidden px-6 pt-4">
-                <button 
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="px-6 pt-5 pb-4 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-col gap-3 shrink-0">
+              <div className="md:hidden">
+                <button
+                  type="button"
                   onClick={() => setIsMobileListView(true)}
-                  className="text-steel-500 hover:text-steel-800 dark:text-steel-400 dark:hover:text-steel-100 flex items-center gap-1 text-sm font-medium"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6] cursor-pointer"
                 >
-                  ← Back to Notes
+                  <ArrowLeft size={15} strokeWidth={1.5} />
+                  <span>All notes</span>
                 </button>
               </div>
 
-              {/* Note Title */}
               <input
                 type="text"
                 value={title}
                 onChange={(e) => triggerAutoSave(e.target.value, content)}
-                placeholder="Note Title"
-                className="text-2xl md:text-3xl font-semibold bg-transparent outline-none p-6 md:pb-2 text-steel-800 dark:text-steel-100 placeholder:text-steel-300 dark:placeholder:text-steel-600 transition-colors"
-                disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
+                placeholder="Note title"
+                disabled={isReadonly}
+                className="text-[24px] font-semibold tracking-[-0.02em] bg-transparent outline-none text-[#171717] dark:text-[#ededed] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] disabled:opacity-70"
               />
-              
-                  <div className="px-6 flex flex-col sm:flex-row sm:items-center justify-between border-b border-steel-200 dark:border-steel-700 pb-4 mb-2 transition-colors gap-4">
-                <div className="flex flex-wrap gap-2 md:gap-4 items-center">
-                  
-                  {/* Feature 1: Project Dropdown */}
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] md:text-xs font-semibold text-steel-500 uppercase tracking-wider">
-                      {activeNote.projectId 
-                        ? `Prj: ${projects.find(p => p.id === activeNote.projectId)?.title.substring(0,8) || "..."}` 
-                        : "No Project"}
-                    </span>
-                    <FloatingActionMenu
-                      className="relative bottom-auto right-auto"
-                      direction="down"
-                      icon={Settings}
-                      options={[
-                        { label: "No Project", onClick: () => handleUpdateMeta({ projectId: null }) },
-                        ...projects.map(p => ({
-                          label: p.title,
-                          onClick: () => handleUpdateMeta({ projectId: p.id })
-                        }))
-                      ]}
-                    />
-                  </div>
 
-                  {/* Feature 2: Visibility Toggle */}
-                  <LiquidButton
-                    onClick={() => handleUpdateMeta({ visibility: activeNote.visibility === 'private' ? 'team' : 'private' })}
-                    disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
-                    size="sm"
-                    className="h-8 text-[10px] md:text-xs"
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={activeNote.projectId || ''}
+                    onChange={(e) => handleUpdateMeta({ projectId: e.target.value || null })}
+                    disabled={isReadonly}
+                    aria-label="Project"
+                    className="h-8 px-2.5 rounded-lg text-[12px] font-medium bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#2563eb] cursor-pointer disabled:opacity-60"
                   >
-                    {activeNote.visibility === 'private' ? '🔒 Priv' : '🌐 Team'}
-                  </LiquidButton>
+                    <option value="">No project</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
 
-                  <LiquidButton
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isReadonly}
+                    onClick={() =>
+                      handleUpdateMeta({
+                        visibility: activeNote.visibility === 'private' ? 'team' : 'private',
+                      })
+                    }
+                    className="h-8 text-[12px]"
+                  >
+                    {activeNote.visibility === 'private' ? (
+                      <>
+                        <Lock size={14} strokeWidth={1.5} />
+                        <span>Private</span>
+                      </>
+                    ) : (
+                      <>
+                        <Globe size={14} strokeWidth={1.5} />
+                        <span>Team</span>
+                      </>
+                    )}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setViewMode(viewMode === 'text' ? 'canvas' : 'text')}
-                    size="sm"
-                    className="h-8 text-[10px] md:text-xs"
+                    className="h-8 text-[12px]"
                   >
-                    {viewMode === 'text' ? '🎨 Draw' : '📝 Text'}
-                  </LiquidButton>
-
-                  <LiquidButton
-                    onClick={handleDeleteNote}
-                    variant="destructive"
-                    size="sm"
-                    className="h-8 w-8 p-0 md:w-auto md:px-3 bg-rose-500/10 hover:bg-rose-500 text-rose-500 hover:text-white"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </LiquidButton>
-
-                  {/* Unified Auto-save Indicator & Toggle */}
-                  {(activeNote.authorId === user.uid) && (
-                    <div className="flex items-center gap-2">
-                       <button
-                        onClick={() => setAutoSaveEnabled(!autoSaveEnabled)}
-                        className={cn(
-                          "px-2 py-1 rounded text-[9px] font-bold uppercase tracking-tight transition-colors",
-                          autoSaveEnabled 
-                            ? "bg-steel-800 dark:bg-steel-100 text-white dark:text-steel-900" 
-                            : "bg-steel-100 dark:bg-steel-700 text-steel-400"
-                        )}
-                        title={autoSaveEnabled ? "Auto-save is ON" : "Auto-save is OFF"}
-                      >
-                        {autoSaveEnabled ? "Auto: On" : "Auto: Off"}
-                      </button>
-
-                      <div className={cn(
-                        "flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold transition-all",
-                        (isSavingCanvas || isSavingText) 
-                          ? "bg-amber-500/10 text-amber-500 animate-pulse" 
-                          : "bg-emerald-500/10 text-emerald-500"
-                      )}>
-                        {(isSavingCanvas || isSavingText) ? '☁️ Saving...' : '✅ Saved'}
-                      </div>
-                    </div>
-                  )}
+                    {viewMode === 'text' ? (
+                      <>
+                        <PenTool size={14} strokeWidth={1.5} />
+                        <span>Canvas</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileText size={14} strokeWidth={1.5} />
+                        <span>Text</span>
+                      </>
+                    )}
+                  </Button>
 
                   {viewMode === 'canvas' && (
-                    <LiquidButton
-                      onClick={toggleFullscreen}
+                    <Button
+                      type="button"
+                      variant="outline"
                       size="icon"
-                      className="w-8 h-8 px-0"
+                      onClick={toggleFullscreen}
+                      aria-label="Toggle fullscreen"
+                      className="h-8 w-8"
                     >
-                      <Maximize2 className="w-4 h-4" />
-                    </LiquidButton>
+                      <Maximize2 size={14} strokeWidth={1.5} />
+                    </Button>
+                  )}
+
+                  {isOwner && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleDeleteNote}
+                      aria-label="Delete note"
+                      className="h-8 w-8 text-[#737373] hover:text-[#dc2626] dark:hover:text-[#e5484d]"
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} />
+                    </Button>
                   )}
                 </div>
 
-                {/* Attribution & History */}
-                <div className="text-[9px] md:text-[10px] text-steel-500 font-medium">
-                  Edited by {activeNote.lastEditedBy?.split(' ')[0] || '??'} at {formatLastEdited(activeNote.lastEditedAt)}
+                <div className="flex items-center gap-3 text-[12px] text-[#737373] dark:text-[#85858b]">
+                  {isOwner && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setAutoSaveEnabled((prev) => !prev)}
+                        className="hover:text-[#171717] dark:hover:text-[#ededed] transition-colors cursor-pointer"
+                      >
+                        Autosave: {autoSaveEnabled ? 'On' : 'Off'}
+                      </button>
+                      <span
+                        className={cn(
+                          'font-mono-tabular',
+                          isSavingCanvas || isSavingText
+                            ? 'text-[#d97706] dark:text-[#f59e0b]'
+                            : 'text-[#16a34a] dark:text-[#4cc38a]'
+                        )}
+                      >
+                        {isSavingCanvas || isSavingText ? 'Saving…' : 'Saved'}
+                      </span>
+                    </>
+                  )}
+                  <span className="hidden sm:inline font-mono-tabular">
+                    {activeNote.lastEditedBy?.split(' ')[0] || 'Unknown'} ·{' '}
+                    {formatLastEdited(activeNote.lastEditedAt)}
+                  </span>
                 </div>
               </div>
-              
             </div>
 
-            {/* Conditional Rendering */}
             {viewMode === 'text' ? (
               <textarea
                 value={content}
                 onChange={(e) => triggerAutoSave(title, e.target.value)}
                 onBlur={forceSave}
-                disabled={filterTab === 'team' && activeNote.authorId !== user.uid}
-                placeholder="Start typing..."
-                className="flex-1 w-full p-6 bg-transparent outline-none resize-none text-steel-700 dark:text-steel-300 placeholder:text-steel-300 dark:placeholder:text-steel-600 leading-relaxed transition-colors disabled:opacity-75 disabled:cursor-not-allowed"
+                disabled={isReadonly}
+                placeholder="Write your note"
+                className="flex-1 w-full p-6 bg-transparent outline-none resize-none text-[14px] text-[#171717] dark:text-[#ededed] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] leading-relaxed disabled:opacity-75"
               />
             ) : (
-              <div ref={canvasWrapperRef} className="flex-1 relative w-full bg-white dark:bg-steel-900 transition-colors touch-none overflow-hidden">
-                <Tldraw 
-                  key={`tldraw-${activeNoteId}`} 
+              <div
+                ref={canvasWrapperRef}
+                className="flex-1 relative w-full bg-white dark:bg-[#141415] touch-none overflow-hidden"
+              >
+                <Tldraw
+                  key={`tldraw-${activeNoteId}`}
                   onMount={(editorInstance) => {
                     setEditor(editorInstance)
                     if (activeNote.canvasData) {
                       try {
-                        const snap = JSON.parse(activeNote.canvasData)
-                        editorInstance.store.loadSnapshot(snap)
+                        editorInstance.store.loadSnapshot(JSON.parse(activeNote.canvasData))
                       } catch (err) {
-                        console.error("Failed to load canvas snapshot:", err)
+                        console.error('Failed to load canvas snapshot:', err)
                       }
                     }
-                  }} 
-                  isReadonly={filterTab === 'team' && activeNote.authorId !== user.uid}
-                  inferDarkMode={true}
+                  }}
+                  isReadonly={isReadonly}
+                  inferDarkMode
                 />
-                
+
                 {isFullscreen && (
-                  <button 
+                  <button
+                    type="button"
                     onClick={toggleFullscreen}
-                    className="absolute top-4 right-4 z-[9999] bg-steel-800 text-white p-2 rounded-lg shadow-lg hover:bg-steel-700"
+                    aria-label="Exit fullscreen"
+                    className="absolute top-4 right-4 z-[9999] bg-[#171717] text-white p-2 rounded-lg"
                   >
-                    <Minimize2 className="w-5 h-5" />
+                    <Minimize2 size={16} strokeWidth={1.5} />
                   </button>
                 )}
               </div>
             )}
-
           </div>
         )}
       </div>
 
-      <ConfirmModal 
+      <ConfirmModal
         isOpen={!!confirmAction}
         onClose={() => setConfirmAction(null)}
         title={confirmAction?.title}

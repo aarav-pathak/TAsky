@@ -1,13 +1,7 @@
-// src/lib/auth.js
-// ─────────────────────────────────────────────
-// Pure Firebase Auth helpers — no UI logic here.
-// Uses signInWithRedirect for Google to avoid popup-blocked errors.
-// ─────────────────────────────────────────────
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signInWithRedirect,
   getRedirectResult,
   signOut,
 } from 'firebase/auth'
@@ -25,7 +19,6 @@ export const signInWithEmail = (email, password) => {
 
 export const signInWithGoogle = () => {
   if (!auth) throw new Error('Firebase not configured.')
-  // Use popup instead of redirect — provides immediate feedback and works better on Vercel/localhost
   return signInWithPopup(auth, googleProvider)
 }
 

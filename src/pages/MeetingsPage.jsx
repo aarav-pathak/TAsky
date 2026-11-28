@@ -1,11 +1,39 @@
 import { useState, useEffect } from 'react'
 import { db } from '../lib/firebase'
-import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, deleteDoc, doc } from 'firebase/firestore'
+import {
+  collection,
+  query,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  orderBy,
+  deleteDoc,
+  doc,
+} from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
-import { LiquidButton } from '../components/ui/liquid-glass-button'
-import { Video, Link as LinkIcon, Calendar, Trash2, ExternalLink, ShieldCheck } from 'lucide-react'
+import { Button } from '../components/ui/button'
+import { Video, Link as LinkIcon, Calendar, Trash2, ExternalLink } from 'lucide-react'
 import DateTimePicker from '../components/ui/datetime-picker'
 import ConfirmModal from '../components/ui/ConfirmModal'
+
+function formatMeetingDate(dateStr) {
+  if (!dateStr) return 'Unscheduled'
+  const parsed = new Date(dateStr)
+  if (Number.isNaN(parsed.getTime())) return 'Unscheduled'
+  return parsed.toLocaleString([], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function normalizeUrl(url) {
+  const trimmed = url.trim()
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  return `https://${trimmed}`
+}
 
 export default function MeetingsPage() {
   const { user } = useAuth()
@@ -13,7 +41,6 @@ export default function MeetingsPage() {
 
   const [meetings, setMeetings] = useState([])
   const [projects, setProjects] = useState([])
-  
   const [title, setTitle] = useState('')
   const [dateTime, setDateTime] = useState('')
   const [link, setLink] = useState('')
@@ -23,32 +50,29 @@ export default function MeetingsPage() {
   useEffect(() => {
     if (!user) return
 
-    // Fetch Meetings
-    const q = query(
-      collection(db, 'meetings'),
-      orderBy('dateTime', 'asc')
+    const unsubMeetings = onSnapshot(
+      query(collection(db, 'meetings'), orderBy('dateTime', 'asc')),
+      (snapshot) => {
+        const meetingsData = []
+        snapshot.forEach((d) => {
+          if (d.data().workspaceId === user.uid || d.data().userId === user.uid) {
+            meetingsData.push({ id: d.id, ...d.data() })
+          }
+        })
+        setMeetings(meetingsData)
+      }
     )
-    const unsubMeetings = onSnapshot(q, (snapshot) => {
-      const meetingsData = []
-      snapshot.forEach((doc) => {
-        if (doc.data().workspaceId === user.uid || doc.data().userId === user.uid) {
-          meetingsData.push({ id: doc.id, ...doc.data() })
-        }
-      })
-      setMeetings(meetingsData)
-    })
 
-    // Fetch Projects for Dropdown
-    const qProjects = query(collection(db, 'projects'))
-    const unsubProjects = onSnapshot(qProjects, (snapshot) => {
+    const unsubProjects = onSnapshot(query(collection(db, 'projects')), (snapshot) => {
       const projData = []
-      snapshot.forEach(d => {
+      const userEmail = user.email?.toLowerCase()
+      snapshot.forEach((d) => {
         const data = d.data()
         const isLeader = data.leaderId === user.uid
-        const isMember = data.members?.some(m => m.uid === user.uid || m.email === user.email)
-        if (isLeader || isMember) {
-          projData.push({ id: d.id, ...data })
-        }
+        const isMember = data.members?.some(
+          (m) => m.uid === user.uid || (userEmail && m.email?.toLowerCase() === userEmail)
+        )
+        if (isLeader || isMember) projData.push({ id: d.id, ...data })
       })
       setProjects(projData)
     })
@@ -66,28 +90,27 @@ export default function MeetingsPage() {
         action,
         target,
         projectId,
-        timestamp: serverTimestamp()
+        timestamp: serverTimestamp(),
       })
     } catch (err) {
-      console.error("Activity logging failed:", err)
+      console.error('Activity logging failed:', err)
     }
   }
 
-  const handleDelete = async (id) => {
+  const handleDelete = (id) => {
     setConfirmAction({
-      title: "Delete Meeting",
-      message: "Are you sure you want to delete this meeting?",
+      title: 'Delete meeting',
+      message: 'Delete this scheduled meeting?',
       destructive: true,
       onConfirm: async () => {
-        const meeting = meetings.find(m => m.id === id)
-        const pId = meeting?.projectId || null
+        const meeting = meetings.find((m) => m.id === id)
         try {
           await deleteDoc(doc(db, 'meetings', id))
-          await logActivity('deleted a meeting', meeting ? meeting.title : 'Meeting', pId)
+          await logActivity('deleted a meeting', meeting ? meeting.title : 'Meeting', meeting?.projectId || null)
         } catch (err) {
           console.error(err)
         }
-      }
+      },
     })
   }
 
@@ -95,22 +118,22 @@ export default function MeetingsPage() {
     e.preventDefault()
     if (!title.trim() || !dateTime || !link.trim()) return
 
-    const selectedProjectInfo = projects.find(p => p.id === selectedProjectId)
-    const pName = selectedProjectInfo ? selectedProjectInfo.title : 'General / No Project'
+    const selectedProjectInfo = projects.find((p) => p.id === selectedProjectId)
+    const pName = selectedProjectInfo ? selectedProjectInfo.title : 'General'
 
     try {
       await addDoc(collection(db, 'meetings'), {
         title: title.trim(),
         dateTime,
-        link: link.trim(),
+        link: normalizeUrl(link),
         userId: user.uid,
         userName,
-        workspaceId: user.uid, // legacy mapping compat
+        workspaceId: user.uid,
         projectId: selectedProjectId || null,
         projectName: pName,
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
       })
-      
+
       await logActivity('scheduled a meeting for', pName, selectedProjectId || null)
 
       setTitle('')
@@ -118,218 +141,203 @@ export default function MeetingsPage() {
       setLink('')
       setSelectedProjectId('')
     } catch (error) {
-      console.error("Error scheduling meeting: ", error)
+      console.error('Error scheduling meeting:', error)
     }
   }
 
   const getPlatformLabel = (url) => {
     if (!url) return null
-    const lowerUrl = url.toLowerCase()
-    if (lowerUrl.includes('zoom.us')) return 'Zoom'
-    if (lowerUrl.includes('meet.google')) return 'Meet'
-    if (lowerUrl.includes('teams.microsoft')) return 'Teams'
+    const lower = url.toLowerCase()
+    if (lower.includes('zoom.us')) return 'Zoom'
+    if (lower.includes('meet.google')) return 'Google Meet'
+    if (lower.includes('teams.microsoft')) return 'Teams'
     return null
   }
 
   return (
-    <div className="w-full h-full bg-steel-50 dark:bg-steel-900 flex flex-col items-center pt-8 transition-colors overflow-y-auto">
-      <div className="w-full max-w-5xl px-4 flex flex-col gap-8 pb-12">
-        
-        {/* Add Meeting UI */}
-        <div className="bg-white dark:bg-steel-800 rounded-lg p-6 border border-steel-200 dark:border-steel-700 shadow-sm transition-colors">
-          <div className="flex items-center gap-2 mb-6">
-            <div className="p-2 bg-emerald-500/10 rounded-lg dark:bg-emerald-500/20">
-              <Video className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+    <div className="flex flex-col gap-6">
+      <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#171717] dark:text-[#ededed]">
+        Meetings
+      </h1>
+
+      {/* Schedule Form */}
+      <div className="bg-white dark:bg-[#19191b] rounded-xl p-6 border border-black/[0.08] dark:border-white/[0.08]">
+        <h2 className="text-[16px] font-medium text-[#171717] dark:text-[#ededed] mb-4">
+          Schedule meeting
+        </h2>
+
+        <form onSubmit={handleSchedule} className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="meeting-title" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                Title
+              </label>
+              <input
+                id="meeting-title"
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Weekly sync"
+                autoComplete="off"
+                className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#2563eb]"
+              />
             </div>
-            <h2 className="text-xl font-bold text-steel-800 dark:text-steel-100 transition-colors">Schedule Meeting</h2>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="meeting-project" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                Project (optional)
+              </label>
+              <select
+                id="meeting-project"
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#2563eb] cursor-pointer"
+              >
+                <option value="">General</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <form onSubmit={handleSchedule} className="flex flex-col gap-6">
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex flex-col">
-                <label className="text-xs font-bold text-steel-400 dark:text-steel-500 uppercase tracking-widest mb-1.5 ml-1">Title</label>
-                <div className="relative group">
-                  <input
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="E.g., Weekly Sync"
-                    className="w-full bg-steel-50 dark:bg-steel-900 border border-steel-200 dark:border-steel-700 rounded-xl px-4 py-3 text-sm text-steel-800 dark:text-steel-50 placeholder:text-steel-400 focus:ring-2 focus:ring-steel-200 dark:focus:ring-steel-700 focus:border-steel-400 outline-none transition-all"
-                    autoComplete="off"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col">
-                <label className="text-xs font-bold text-steel-400 dark:text-steel-500 uppercase tracking-widest mb-1.5 ml-1">Assign to Project</label>
-                <select
-                  value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full bg-steel-50 dark:bg-steel-900 border border-steel-200 dark:border-steel-700 rounded-xl px-4 py-3 text-sm text-steel-800 dark:text-steel-50 focus:ring-2 focus:ring-steel-200 dark:focus:ring-steel-700 focus:border-steel-400 outline-none transition-all cursor-pointer appearance-none"
-                >
-                  <option value="">General / No Project</option>
-                  {projects.map(p => (
-                    <option key={p.id} value={p.id}>{p.title}</option>
-                  ))}
-                </select>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                Date and time
+              </span>
+              <DateTimePicker value={dateTime} onChange={setDateTime} />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex flex-col">
-                <label className="text-xs font-bold text-steel-400 dark:text-steel-500 uppercase tracking-widest mb-1.5 ml-1">Date & Time</label>
-                <DateTimePicker 
-                  value={dateTime}
-                  onChange={setDateTime}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="meeting-link" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                Meeting link
+              </label>
+              <div className="relative">
+                <LinkIcon
+                  size={16}
+                  strokeWidth={1.5}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#737373] dark:text-[#85858b] pointer-events-none"
+                />
+                <input
+                  id="meeting-link"
+                  type="url"
+                  required
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  placeholder="https://meet.google.com/..."
+                  autoComplete="off"
+                  className="h-10 w-full pl-9 pr-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#2563eb]"
                 />
               </div>
-
-              <div className="flex flex-col">
-                <label className="text-xs font-bold text-steel-400 dark:text-steel-500 uppercase tracking-widest mb-1.5 ml-1">Meeting Link</label>
-                <div className="flex flex-col gap-2">
-                  <div className="relative">
-                    <LinkIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-steel-400 pointer-events-none" />
-                    <input
-                      type="url"
-                      required
-                      value={link}
-                      onChange={(e) => setLink(e.target.value)}
-                      placeholder="https://zoom.us/j/... or https://meet.google.com/..."
-                      className="w-full bg-steel-50 dark:bg-steel-900 border border-steel-200 dark:border-steel-700 rounded-xl pl-11 pr-4 py-3 text-sm text-steel-800 dark:text-steel-50 placeholder:text-steel-400 focus:ring-2 focus:ring-steel-200 dark:focus:ring-steel-700 focus:border-steel-400 outline-none transition-all"
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setLink('https://meet.google.com/new')}
-                      className="text-[10px] items-center gap-1 font-bold bg-white dark:bg-steel-700 text-steel-600 dark:text-steel-200 px-2.5 py-1.5 rounded-lg border border-steel-200 dark:border-steel-600 hover:bg-steel-50 dark:hover:bg-steel-600 transition-colors shadow-sm"
-                    >
-                      + Google Meet
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLink('https://zoom.us/start/videoconf')}
-                      className="text-[10px] items-center gap-1 font-bold bg-white dark:bg-steel-700 text-steel-600 dark:text-steel-200 px-2.5 py-1.5 rounded-lg border border-steel-200 dark:border-steel-600 hover:bg-steel-50 dark:hover:bg-steel-600 transition-colors shadow-sm"
-                    >
-                      + Zoom
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLink('https://teams.microsoft.com/l/meeting/new')}
-                      className="text-[10px] items-center gap-1 font-bold bg-white dark:bg-steel-700 text-steel-600 dark:text-steel-200 px-2.5 py-1.5 rounded-lg border border-steel-200 dark:border-steel-600 hover:bg-steel-50 dark:hover:bg-steel-600 transition-colors shadow-sm"
-                    >
-                      + Teams
-                    </button>
-                  </div>
-                </div>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {[
+                  { label: 'Google Meet', url: 'https://meet.google.com/new' },
+                  { label: 'Zoom', url: 'https://zoom.us/start/videoconf' },
+                  { label: 'Teams', url: 'https://teams.microsoft.com/l/meeting/new' },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setLink(preset.url)}
+                    className="h-7 px-2.5 rounded-md text-[12px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed] border border-black/[0.06] dark:border-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
               </div>
             </div>
+          </div>
 
-            <div className="flex items-center justify-end pt-4 border-t border-steel-100 dark:border-steel-700">
-              <LiquidButton
-                type="submit"
-                disabled={!title.trim() || !dateTime || !link.trim()}
-                className="w-full md:w-auto px-12"
-              >
-                Schedule Meeting
-              </LiquidButton>
-            </div>
-
-          </form>
-        </div>
-
-        {/* Meetings List UI */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {meetings.length === 0 ? (
-            <div className="col-span-full py-12 text-center text-steel-500 dark:text-steel-400 transition-colors flex flex-col items-center gap-4">
-              <div className="p-4 bg-steel-100 dark:bg-steel-800 rounded-full">
-                <Calendar className="w-12 h-12 opacity-20" />
-              </div>
-              <p className="font-medium">No upcoming meetings scheduled.</p>
-            </div>
-          ) : (
-            meetings.map((meeting) => {
-              const platform = getPlatformLabel(meeting.link)
-              const formattedDate = new Date(meeting.dateTime).toLocaleString([], {
-                weekday: 'short', month: 'short', day: 'numeric',
-                hour: '2-digit', minute: '2-digit'
-              })
-
-              return (
-                <div 
-                  key={meeting.id} 
-                  className="bg-white dark:bg-steel-800 border border-steel-200 dark:border-steel-700 rounded-2xl p-6 flex flex-col transition-all shadow-sm relative group hover:shadow-xl hover:-translate-y-1.5 duration-300 overflow-hidden"
-                >
-                  {/* Status Indicator Bar */}
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500"></div>
-
-                  <div className="flex items-start justify-between mb-4 gap-2">
-                    <div className="flex flex-col gap-1">
-                      <h3 className="text-steel-800 dark:text-steel-100 text-lg font-bold transition-colors line-clamp-1 leading-tight" title={meeting.title}>
-                        {meeting.title}
-                      </h3>
-                      {meeting.projectName && meeting.projectName !== 'General / No Project' && (
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-1.5 h-1.5 rounded-full bg-steel-400"></div>
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-steel-500 dark:text-steel-400">
-                            {meeting.projectName}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    {user.uid === meeting.userId && (
-                      <button 
-                         onClick={() => handleDelete(meeting.id)}
-                         className="p-2 text-rose-500/30 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-all"
-                         title="Delete Meeting"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                  
-                  <div className="flex items-center gap-3 mb-6 bg-steel-50 dark:bg-steel-900/50 p-3 rounded-xl border border-steel-100 dark:border-steel-700/30">
-                    <div className="w-10 h-10 rounded-lg bg-white dark:bg-steel-800 flex items-center justify-center shadow-sm border border-steel-100 dark:border-steel-700 transition-colors">
-                       <Calendar className="w-5 h-5 text-steel-400" />
-                    </div>
-                    <div className="flex flex-col">
-                       <p className="text-steel-800 dark:text-steel-100 text-sm font-bold tracking-tight">
-                         {formattedDate}
-                       </p>
-                       <p className="text-[10px] uppercase font-bold text-steel-400 tracking-wider">
-                         Scheduled By {meeting.userName || 'Unknown'}
-                       </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-auto space-y-3">
-                    <LiquidButton 
-                      onClick={() => window.open(meeting.link, '_blank')}
-                      className="w-full py-6 rounded-xl relative overflow-hidden group/btn"
-                    >
-                      <Video className="w-4 h-4" />
-                      <span>Join via {platform || 'Link'}</span>
-                      <ExternalLink className="w-3 h-3 opacity-50 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
-                    </LiquidButton>
-                    {platform && (
-                      <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">
-                        <ShieldCheck className="w-3 h-3" />
-                         <span>Secure {platform} Auth</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })
-          )}
-        </div>
-        
+          <div className="flex justify-end pt-2">
+            <Button
+              type="submit"
+              variant="accent"
+              disabled={!title.trim() || !dateTime || !link.trim()}
+              className="h-10 px-5"
+            >
+              Schedule meeting
+            </Button>
+          </div>
+        </form>
       </div>
 
-      <ConfirmModal 
+      {/* Meetings Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {meetings.length === 0 ? (
+          <div className="col-span-full bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl py-12 text-center text-[14px] text-[#737373] dark:text-[#85858b]">
+            No upcoming meetings scheduled.
+          </div>
+        ) : (
+          meetings.map((meeting) => {
+            const platform = getPlatformLabel(meeting.link)
+            return (
+              <div
+                key={meeting.id}
+                className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-5 flex flex-col gap-4 group"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3
+                      className="text-[16px] font-medium text-[#171717] dark:text-[#ededed] truncate"
+                      title={meeting.title}
+                    >
+                      {meeting.title}
+                    </h3>
+                    {meeting.projectName &&
+                      meeting.projectName !== 'General' &&
+                      meeting.projectName !== 'General / No Project' && (
+                        <span className="text-[12px] text-[#737373] dark:text-[#85858b]">
+                          {meeting.projectName}
+                        </span>
+                      )}
+                  </div>
+                  {user.uid === meeting.userId && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(meeting.id)}
+                      aria-label="Delete meeting"
+                      className="p-1.5 rounded-md text-[#737373] hover:text-[#dc2626] dark:hover:text-[#e5484d] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      <Trash2 size={15} strokeWidth={1.5} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#141415] border border-black/[0.06] dark:border-white/[0.06]">
+                  <Calendar size={16} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium font-mono-tabular text-[#171717] dark:text-[#ededed]">
+                      {formatMeetingDate(meeting.dateTime)}
+                    </div>
+                    <div className="text-[12px] text-[#737373] dark:text-[#85858b] truncate">
+                      Host: {meeting.userName || 'Unknown'}
+                    </div>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    window.open(normalizeUrl(meeting.link), '_blank', 'noopener,noreferrer')
+                  }
+                  className="w-full h-9 mt-auto"
+                >
+                  <Video size={15} strokeWidth={1.5} />
+                  <span>Join {platform || 'meeting'}</span>
+                  <ExternalLink size={13} strokeWidth={1.5} className="text-[#737373]" />
+                </Button>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      <ConfirmModal
         isOpen={!!confirmAction}
         onClose={() => setConfirmAction(null)}
         title={confirmAction?.title}

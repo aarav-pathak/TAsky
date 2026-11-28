@@ -1,67 +1,86 @@
-import React, { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { updateProfile } from 'firebase/auth'
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
-import { signInWithEmail, signUpWithEmail, signInWithGoogle, handleGoogleRedirectResult } from '../lib/auth'
-import { ArrowRight, CheckCircle2 } from 'lucide-react'
+import { useTheme } from '../contexts/ThemeContext'
+import { db } from '../lib/firebase'
+import {
+  signInWithEmail,
+  signUpWithEmail,
+  signInWithGoogle,
+  handleGoogleRedirectResult,
+} from '../lib/auth'
+import { ArrowRight, ArrowLeft, Sun, Moon, Check } from 'lucide-react'
+import { Button } from '../components/ui/button'
+import { DataConnectorShowcase } from '../components/ui/data-connector-showcase'
 
-// Enhanced Auth Page using Framer Motion
 export default function AuthPage() {
+  const [mode, setMode] = useState('signin') // 'signin' | 'signup'
+  const [step, setStep] = useState('email') // 'email' | 'password' | 'onboarding'
+  const [onboardStep, setOnboardStep] = useState(1) // 1 | 2
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [step, setStep] = useState('email') // 'email' | 'password' | 'success'
+  const [displayName, setDisplayName] = useState('')
+  const [firstProject, setFirstProject] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  
+
+  const emailInputRef = useRef(null)
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
+  const { theme, toggleTheme } = useTheme()
 
-  // Handle Google redirect result (fallback for mobile/legacy)
   useEffect(() => {
-    const checkRedirect = async () => {
-      try {
-        const result = await handleGoogleRedirectResult()
-        if (result?.user) {
-          navigate('/dashboard', { replace: true })
-        }
-      } catch (err) {
+    handleGoogleRedirectResult()
+      .then((result) => {
+        if (result?.user) navigate('/dashboard', { replace: true })
+      })
+      .catch((err) => {
         if (err?.code !== 'auth/no-auth-event') {
-          console.error("Redirect error:", err)
+          console.error('Redirect error:', err)
         }
-      }
-    }
-    checkRedirect()
+      })
   }, [navigate])
 
-  // Redirect if already logged in
   useEffect(() => {
-    if (!authLoading && user && step !== 'success') {
+    if (!authLoading && user && step !== 'onboarding') {
       navigate('/dashboard', { replace: true })
     }
   }, [user, authLoading, navigate, step])
 
-  const handleNextStep = (e) => {
-    e.preventDefault()
-    if (step === 'email' && email) {
-      setError('')
-      setStep('password')
-    }
+  const focusAuthInput = () => {
+    emailInputRef.current?.focus()
   }
 
-  const handleFinalAuth = async (e) => {
+  const handleEmailStep = (e) => {
+    e.preventDefault()
+    if (!email.trim()) return
+    setError('')
+    setStep('password')
+  }
+
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault()
     setLoading(true)
     setError('')
     try {
-      await signInWithEmail(email, password)
-      setStep('success')
-      setTimeout(() => navigate('/dashboard', { replace: true }), 1500)
+      if (mode === 'signup') {
+        await signUpWithEmail(email.trim(), password)
+        setDisplayName(email.trim().split('@')[0])
+        setStep('onboarding')
+        setOnboardStep(1)
+      } else {
+        await signInWithEmail(email.trim(), password)
+        navigate('/dashboard', { replace: true })
+      }
     } catch (err) {
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+      if (mode === 'signin' && (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential')) {
         try {
-          await signUpWithEmail(email, password)
-          setStep('success')
-          setTimeout(() => navigate('/dashboard', { replace: true }), 1500)
+          await signUpWithEmail(email.trim(), password)
+          setDisplayName(email.trim().split('@')[0])
+          setStep('onboarding')
+          setOnboardStep(1)
         } catch (signUpErr) {
           setError(signUpErr.message || 'Authentication failed')
         }
@@ -72,147 +91,345 @@ export default function AuthPage() {
       setLoading(false)
     }
   }
-  
+
   const handleGoogleSubmit = async () => {
     setLoading(true)
     setError('')
     try {
       const result = await signInWithGoogle()
       if (result?.user) {
-        setStep('success')
-        setTimeout(() => navigate('/dashboard', { replace: true }), 1000)
+        const isNew =
+          result.user.metadata?.creationTime &&
+          result.user.metadata.creationTime === result.user.metadata.lastSignInTime
+        if (isNew) {
+          setDisplayName(result.user.displayName || result.user.email?.split('@')[0] || '')
+          setStep('onboarding')
+          setOnboardStep(1)
+        } else {
+          navigate('/dashboard', { replace: true })
+        }
       }
     } catch (err) {
-      setError(err.message || 'Google Auth failed')
+      setError(err.message || 'Google sign-in failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleFinishOnboarding = async (e) => {
+    e.preventDefault()
+    if (!user) return
+    setLoading(true)
+    setError('')
+    try {
+      if (displayName.trim() && displayName.trim() !== user.displayName) {
+        await updateProfile(user, { displayName: displayName.trim() })
+      }
+      if (firstProject.trim()) {
+        await addDoc(collection(db, 'projects'), {
+          title: firstProject.trim(),
+          leaderId: user.uid,
+          members: [{ uid: user.uid, email: user.email, designation: 'Project Lead' }],
+          healthStatus: 'on_track',
+          createdAt: serverTimestamp(),
+        })
+      }
+      navigate('/dashboard', { replace: true })
+    } catch (err) {
+      setError(err.message || 'Could not complete setup')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="flex w-full flex-col min-h-screen bg-black relative overflow-hidden">
-      {/* Background Subtle Gradient Layer instead of heavy WebGL */}
-      <div className="absolute inset-0 z-0 bg-[#050505]">
-         <div className="absolute top-0 inset-x-0 h-1/2 bg-gradient-to-b from-steel-900/40 to-transparent" />
-         <div className="absolute bottom-0 inset-x-0 h-1/3 bg-gradient-to-t from-black to-transparent" />
-         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(40,45,50,0.6)_0%,_transparent_100%)] opacity-70" />
-      </div>
+    <div className="min-h-screen bg-[#fafafa] dark:bg-[#141415] text-[#171717] dark:text-[#ededed] flex flex-col">
+      {/* Top Bar */}
+      <header className="h-14 px-6 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between max-w-6xl w-full mx-auto">
+        <div className="flex items-center gap-2.5">
+          <span className="w-7 h-7 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] flex items-center justify-center shrink-0">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
+              <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+              <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+              <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
+            </svg>
+          </span>
+          <span className="text-[16px] font-semibold tracking-[-0.01em]">TaskFlow</span>
+        </div>
 
-      <div className="relative z-10 flex flex-col items-center justify-center flex-1 px-4">
-        <div className="w-full max-w-sm">
-          <AnimatePresence mode="wait">
-            {step === "email" ? (
-              <motion.div 
-                key="email"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="space-y-8 text-center"
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Toggle theme"
+          className="h-8 w-8 rounded-lg flex items-center justify-center text-[#525252] dark:text-[#a1a1a6] border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#19191b] hover:bg-[#f4f4f5] dark:hover:bg-[#232325] transition-colors cursor-pointer"
+        >
+          {theme === 'dark' ? <Sun size={15} strokeWidth={1.5} /> : <Moon size={15} strokeWidth={1.5} />}
+        </button>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 flex items-center justify-center p-6">
+        {step === 'onboarding' ? (
+          <div className="w-full max-w-[420px] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-8">
+            <div className="flex items-center justify-between mb-6">
+              <span className="text-[12px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                Step {onboardStep} of 2
+              </span>
+              <div className="flex gap-1.5">
+                <span className="w-6 h-1.5 rounded-full bg-[#2563eb]" />
+                <span
+                  className={
+                    onboardStep === 2
+                      ? 'w-6 h-1.5 rounded-full bg-[#2563eb]'
+                      : 'w-6 h-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.08]'
+                  }
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#dc2626]/10 text-[#dc2626] dark:text-[#e5484d] border border-[#dc2626]/20"
               >
-                <div className="space-y-2">
-                  <h1 className="text-4xl font-bold text-white flex items-center justify-center gap-3">
-                     <div className="w-10 h-10 bg-white text-black rounded-lg flex items-center justify-center font-bold text-2xl">T</div>
-                     TaskFlow
-                  </h1>
-                  <p className="text-steel-400 text-lg font-light pt-2">Architect your workflow.</p>
-                </div>
-                
-                {error && (
-                   <div className="text-red-400 text-sm bg-red-500/10 py-2 rounded-full border border-red-500/20 backdrop-blur-sm">
-                     {error}
-                   </div>
-                )}
+                {error}
+              </div>
+            )}
 
-                <form onSubmit={handleNextStep} className="space-y-4">
-                  <div className="relative group">
-                    <input 
-                      type="email" 
-                      placeholder="Enter your email"
-                      className="w-full bg-white/5 border border-white/10 rounded-full py-4 px-6 text-white outline-none focus:border-white/30 transition-all text-center placeholder:text-steel-500"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                    <button type="submit" className="absolute right-2 top-2 bg-white text-black p-2 rounded-full hover:scale-105 transition-transform h-10 w-10 flex items-center justify-center">
-                        <ArrowRight size={20} />
-                    </button>
+            {onboardStep === 1 ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setOnboardStep(2)
+                }}
+                className="flex flex-col gap-4"
+              >
+                <div>
+                  <h1 className="text-[22px] font-semibold tracking-[-0.02em] mb-1">
+                    Set up your profile
+                  </h1>
+                  <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6]">
+                    How should teammates see your name across projects and standups?
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="onboard-name" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                    Full name
+                  </label>
+                  <input
+                    id="onboard-name"
+                    type="text"
+                    required
+                    autoFocus
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Alex Morgan"
+                    className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#2563eb]"
+                  />
+                </div>
+
+                <Button type="submit" variant="accent" className="h-10 w-full mt-2">
+                  <span>Continue</span>
+                  <ArrowRight size={16} strokeWidth={1.5} />
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={handleFinishOnboarding} className="flex flex-col gap-4">
+                <div>
+                  <h1 className="text-[22px] font-semibold tracking-[-0.02em] mb-1">
+                    Create your first project
+                  </h1>
+                  <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6]">
+                    Start tracking tasks right away, or skip and explore the workspace.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="onboard-project" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                    Project name (optional)
+                  </label>
+                  <input
+                    id="onboard-project"
+                    type="text"
+                    autoFocus
+                    value={firstProject}
+                    onChange={(e) => setFirstProject(e.target.value)}
+                    placeholder="Q4 Product Launch"
+                    className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#2563eb]"
+                  />
+                </div>
+
+                <div className="flex gap-2 mt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setOnboardStep(1)}
+                    disabled={loading}
+                    className="h-10 px-3"
+                  >
+                    <ArrowLeft size={16} strokeWidth={1.5} />
+                  </Button>
+                  <Button type="submit" variant="accent" disabled={loading} className="h-10 flex-1">
+                    <Check size={16} strokeWidth={1.5} />
+                    <span>{loading ? 'Finishing…' : 'Open workspace'}</span>
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        ) : (
+          <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-center">
+            {/* Auth Card */}
+            <div className="w-full bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-2xl p-7 shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-none">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-[#f4f4f5] dark:bg-[#232325] rounded-lg mb-6">
+                {[
+                  { id: 'signin', label: 'Sign in' },
+                  { id: 'signup', label: 'Create account' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setMode(tab.id)
+                      setError('')
+                    }}
+                    className={
+                      mode === tab.id
+                        ? 'h-8 rounded-md text-[13px] font-medium bg-white dark:bg-[#19191b] text-[#171717] dark:text-[#ededed] shadow-[0_1px_2px_rgba(0,0,0,0.05)] cursor-pointer'
+                        : 'h-8 rounded-md text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed] cursor-pointer'
+                    }
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <h1 className="text-[22px] font-semibold tracking-[-0.02em] leading-[1.2] mb-1.5">
+                {step === 'email'
+                  ? mode === 'signin'
+                    ? 'Sign in to TaskFlow'
+                    : 'Create your workspace'
+                  : 'Enter your password'}
+              </h1>
+              <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6] mb-6">
+                {step === 'email'
+                  ? 'Projects, deadlines, notes, and meetings in one place.'
+                  : email}
+              </p>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-[#dc2626] dark:text-[#e5484d] border border-[#dc2626]/20 dark:border-[#e5484d]/25"
+                >
+                  {error}
+                </div>
+              )}
+
+              {step === 'email' ? (
+                <div className="flex flex-col gap-4">
+                  <form onSubmit={handleEmailStep} className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="auth-email" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                        Email
+                      </label>
+                      <input
+                        ref={emailInputRef}
+                        id="auth-email"
+                        type="email"
+                        required
+                        autoFocus
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="name@company.com"
+                        className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#2563eb] dark:focus:border-[#3b82f6] transition-colors"
+                      />
+                    </div>
+                    <Button type="submit" variant="accent" className="w-full h-10">
+                      <span>Continue</span>
+                      <ArrowRight size={16} strokeWidth={1.5} />
+                    </Button>
+                  </form>
+
+                  <div className="flex items-center gap-3 my-1">
+                    <div className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.08]" />
+                    <span className="text-[12px] text-[#737373] dark:text-[#85858b]">or</span>
+                    <div className="h-px flex-1 bg-black/[0.08] dark:bg-white/[0.08]" />
                   </div>
-                  
-                  <div className="flex items-center gap-4 py-2">
-                    <div className="h-px bg-white/10 flex-1" />
-                    <span className="text-white/40 text-sm">or</span>
-                    <div className="h-px bg-white/10 flex-1" />
-                  </div>
-                  
-                  <button 
-                    type="button" 
+
+                  <Button
+                    type="button"
+                    variant="outline"
                     onClick={handleGoogleSubmit}
                     disabled={loading}
-                    className="w-full py-4 px-6 rounded-full border border-white/10 text-white/70 flex items-center justify-center gap-3 hover:bg-white/10 transition-colors bg-white/5 disabled:opacity-50"
+                    className="w-full h-10"
                   >
-                    <svg width="20" height="20" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-                        <path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.85l6.1-6.1C34.46 3.1 29.55 1 24 1 14.82 1 7.07 6.48 3.69 14.17l7.09 5.51C12.5 13.36 17.76 9.5 24 9.5z"/>
-                        <path fill="#4285F4" d="M46.1 24.55c0-1.64-.15-3.22-.42-4.73H24v9.17h12.42c-.54 2.9-2.17 5.36-4.63 7.01l7.18 5.58C43.19 37.17 46.1 31.3 46.1 24.55z"/>
-                        <path fill="#FBBC05" d="M10.78 28.32A14.5 14.5 0 0 1 9.5 24c0-1.5.26-2.95.72-4.32l-7.09-5.51A23.02 23.02 0 0 0 1 24c0 3.7.88 7.2 2.44 10.28l7.34-5.96z"/>
-                        <path fill="#34A853" d="M24 47c5.55 0 10.2-1.84 13.6-4.99l-7.18-5.58c-1.88 1.27-4.3 2.02-6.42 2.02-6.24 0-11.5-3.86-13.22-9.13l-7.34 5.96C7.07 41.52 14.82 47 24 47z"/>
+                    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+                      <path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.85l6.1-6.1C34.46 3.1 29.55 1 24 1 14.82 1 7.07 6.48 3.69 14.17l7.09 5.51C12.5 13.36 17.76 9.5 24 9.5z" />
+                      <path fill="#4285F4" d="M46.1 24.55c0-1.64-.15-3.22-.42-4.73H24v9.17h12.42c-.54 2.9-2.17 5.36-4.63 7.01l7.18 5.58C43.19 37.17 46.1 31.3 46.1 24.55z" />
+                      <path fill="#FBBC05" d="M10.78 28.32A14.5 14.5 0 0 1 9.5 24c0-1.5.26-2.95.72-4.32l-7.09-5.51A23.02 23.02 0 0 0 1 24c0 3.7.88 7.2 2.44 10.28l7.34-5.96z" />
+                      <path fill="#34A853" d="M24 47c5.55 0 10.2-1.84 13.6-4.99l-7.18-5.58c-1.88 1.27-4.3 2.02-6.42 2.02-6.24 0-11.5-3.86-13.22-9.13l-7.34 5.96C7.07 41.52 14.82 47 24 47z" />
                     </svg>
-                    Continue with Google
-                  </button>
-                </form>
-              </motion.div>
-            ) : step === "password" ? (
-                <motion.div 
-                key="password"
-                initial={{ opacity: 0, x: 50 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -50 }}
-                className="space-y-6 text-center"
-              >
-                <div className="space-y-2">
-                   <h2 className="text-3xl font-bold text-white tracking-tight">Security</h2>
-                   <p className="text-steel-400 font-light">{email}</p>
+                    <span>Continue with Google</span>
+                  </Button>
                 </div>
-                
-                {error && (
-                   <div className="text-red-400 text-sm bg-red-500/10 py-2 rounded-full border border-red-500/20 backdrop-blur-sm mx-auto text-center">
-                     {error}
-                   </div>
-                )}
-                
-                <form onSubmit={handleFinalAuth} className="space-y-4">
-                    <input 
-                      type="password" 
-                      placeholder="Enter password"
-                      className="w-full bg-white/5 border border-white/10 rounded-full py-4 px-6 text-white outline-none focus:border-white/30 text-center placeholder:text-steel-500"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+              ) : (
+                <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="auth-password" className="text-[13px] font-medium text-[#525252] dark:text-[#a1a1a6]">
+                      Password
+                    </label>
+                    <input
+                      id="auth-password"
+                      type="password"
                       required
                       autoFocus
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter password"
+                      className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#2563eb] dark:focus:border-[#3b82f6] transition-colors"
                     />
-                    <div className="flex gap-3 pt-2">
-                        <button type="button" disabled={loading} onClick={() => {setStep("email"); setError('')}} className="flex-1 py-3.5 rounded-full border border-white/10 text-white/50 hover:bg-white/5 hover:text-white transition-colors">Back</button>
-                        <button type="submit" disabled={loading} className="flex-[2] py-3.5 rounded-full bg-white text-black font-semibold hover:bg-white/90 transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
-                           {loading && <span className="animate-spin w-4 h-4 border-2 border-black/40 border-t-black rounded-full"></span>}
-                           Sign In
-                        </button>
-                    </div>
+                  </div>
+
+                  <div className="flex gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={loading}
+                      onClick={() => {
+                        setStep('email')
+                        setError('')
+                      }}
+                      className="h-10 px-3"
+                    >
+                      <ArrowLeft size={16} strokeWidth={1.5} />
+                      <span>Back</span>
+                    </Button>
+                    <Button type="submit" variant="accent" disabled={loading} className="flex-1 h-10">
+                      {loading ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+                    </Button>
+                  </div>
                 </form>
-              </motion.div>
-            ) : (
-              <motion.div 
-                initial={{ scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="flex flex-col items-center gap-6 text-center"
-              >
-                <div className="w-24 h-24 bg-gradient-to-br from-white to-steel-300 rounded-full flex items-center justify-center shadow-[0_0_60px_rgba(255,255,255,0.2)]">
-                    <CheckCircle2 size={48} className="text-black" />
-                </div>
-                <h1 className="text-3xl font-bold text-white tracking-tight">Identity Verified</h1>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
+              )}
+            </div>
+
+            {/* DataConnectorShowcase */}
+            <DataConnectorShowcase
+              badge="Data sync"
+              title="Connect your data"
+              description="Query live tables across databases and data warehouses without ETL delays."
+              ctaLabel="Get started today"
+              defaultActiveId="postgres"
+              showStatusPill
+              animatePulse
+              onCtaClick={focusAuthInput}
+              onHubClick={focusAuthInput}
+            />
+          </div>
+        )}
+      </main>
     </div>
   )
 }
