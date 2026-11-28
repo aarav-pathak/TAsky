@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Cookie, FileText, Info, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Cookie, FileText, Film, Info, ShieldCheck } from 'lucide-react'
 import { NotchCard, TaskFlowLogo } from '../design'
 import DownloadAppCard from '../components/DownloadAppCard'
 import { cn } from '../lib/utils'
@@ -146,6 +146,35 @@ export default function AboutPage() {
 
         {/* Policy & About Sections */}
         <div className="flex flex-col gap-4 pb-8">
+          <NotchCard
+            corner="tr"
+            notchWidth={112}
+            notchHeight={42}
+            notch={
+              <span className="px-3 h-7 rounded-full bg-[linear-gradient(135deg,#235347_0%,#051F20_100%)] text-[#DAF1DE] text-[11px] font-mono-tabular font-medium inline-flex items-center gap-1.5">
+                <Film size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>0:20 FILM</span>
+              </span>
+            }
+            contentClassName="p-5 sm:p-6 flex flex-col gap-3.5"
+          >
+            <div className="pr-24">
+              <h2 className="text-[16px] font-semibold text-[#171717] dark:text-[#ededed]">
+                TaskFlow in 20 seconds
+              </h2>
+              <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-0.5">
+                Workspaces, checklists, daily standups, calendar, notes, and Android APK.
+              </p>
+            </div>
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              poster="/taskflow-launch.jpg"
+              src="/taskflow-launch.mp4"
+              className="w-full aspect-video rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-[#141415]"
+            />
+          </NotchCard>
           <DownloadAppCard />
           {visibleSections.map((section) => {
             const Icon = section.icon

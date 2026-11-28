@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #141415;
+        --surface: #19191b;
+        --surface-2: #232325;
+        --ink: #ededed;
+        --ink-muted: #a1a1a6;
+        --emerald: #235347;
+        --emerald-deep: #051f20;
+        --sage: #8eb69b;
+        --mint: #daf1de;
+        --hairline: rgba(237, 237, 237, 0.1);
+        --font-sans: Inter, sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        background: var(--ground);
+        overflow: hidden;
+      }
+
+      /* Subtle architectural grid — quiet chrome, zero slop */
+      .bg-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(237, 237, 237, 0.028) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(237, 237, 237, 0.028) 1px, transparent 1px);
+        background-size: 96px 96px;
+        pointer-events: none;
+      }
+
+      .scene {
+        position: absolute;
+        inset: 0;
+        padding: 96px 128px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .scene-inner {
+        width: 100%;
+        max-width: 1664px;
+        margin: 0 auto;
+      }
+
+      /* TaskFlow 2x2 Mark */
+      .tf-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 16px;
+        background: #ededed;
+        color: #141415;
+        flex-shrink: 0;
+      }
+
+      .tf-mark-dark {
+        background: #1f1f22;
+        color: #ededed;
+        border: 1px solid var(--hairline);
+      }
+
+      /* Card surfaces */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: 26px;
+        position: relative;
+      }
+
+      .notch-card {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--hairline);
+        border-radius: 26px;
+      }
+
+      .notch-pill {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        height: 36px;
+        padding: 0 16px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #235347 0%, #051f20 100%);
+        color: var(--mint);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .notch-icon {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        border: 1px solid var(--hairline);
+        color: var(--sage);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .kicker {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        letter-spacing: 0.02em;
+        color: var(--sage);
+        margin-bottom: 14px;
+      }
+
+      /* Scene 1: Hook */
+      .hook-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 28px;
+        max-width: 1120px;
+      }
+
+      .hook-brand {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+
+      .hook-brand-name {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+
+      .hook-title {
+        font-size: 88px;
+        font-weight: 600;
+        line-height: 1.04;
+        letter-spacing: -0.035em;
+        color: var(--ink);
+      }
+
+      .hook-sub {
+        font-size: 28px;
+        line-height: 1.4;
+        color: var(--ink-muted);
+        max-width: 820px;
+      }
+
+      /* Scene 2: Workspaces & Summary */
+      .ws-layout {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        gap: 32px;
+        align-items: stretch;
+      }
+
+      .ws-folders-card {
+        padding: 36px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+
+      .ws-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .ws-title {
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+
+      .ws-meta {
+        font-family: var(--font-mono);
+        font-size: 14px;
+        color: var(--ink-muted);
+      }
+
+      .folder-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+      }
+
+      .folder-card {
+        position: relative;
+        padding-top: 22px;
+      }
+
+      .folder-tab {
+        width: 44%;
+        height: 22px;
+        background: #232325;
+        border: 1px solid var(--hairline);
+        border-bottom: none;
+        border-radius: 12px 12px 0 0;
+        margin-left: 2px;
+      }
+
+      .folder-body {
+        background: #1f1f22;
+        border: 1px solid var(--hairline);
+        border-radius: 0 18px 18px 18px;
+        padding: 24px 22px;
+        min-height: 196px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .folder-name {
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .folder-count {
+        font-size: 14px;
+        color: var(--ink-muted);
+        margin-top: 6px;
+      }
+
+      .folder-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 14px;
+        border-top: 1px solid rgba(237, 237, 237, 0.06);
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        display: inline-block;
+        margin-right: 8px;
+      }
+
+      .dot-green {
+        background: #34d399;
+      }
+
+      .dot-amber {
+        background: #fbbf24;
+      }
+
+      .summary-col {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .stat-card {
+        padding: 30px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .stat-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid rgba(237, 237, 237, 0.06);
+        font-size: 18px;
+        color: var(--ink-muted);
+      }
+
+      .stat-row:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+
+      .stat-val {
+        font-family: var(--font-mono);
+        font-size: 22px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      /* Scene 3: Checklist & Standup */
+      .proj-grid {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        gap: 32px;
+        align-items: stretch;
+      }
+
+      .checklist-card {
+        padding: 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+
+      .input-bar {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .fake-input {
+        flex: 1;
+        height: 54px;
+        border-radius: 14px;
+        background: var(--surface-2);
+        border: 1px solid rgba(142, 182, 155, 0.35);
+        padding: 0 18px;
+        display: flex;
+        align-items: center;
+        font-size: 18px;
+        color: var(--ink);
+      }
+
+      .cursor-blink {
+        display: inline-block;
+        width: 2px;
+        height: 22px;
+        background: var(--sage);
+        margin-left: 3px;
+      }
+
+      .btn-add {
+        height: 54px;
+        padding: 0 24px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #235347 0%, #051f20 100%);
+        color: var(--mint);
+        font-size: 16px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .task-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .task-row {
+        height: 60px;
+        padding: 0 18px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.025);
+        border: 1px solid rgba(237, 237, 237, 0.07);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 18px;
+      }
+
+      .task-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .check-box {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        border: 1.5px solid rgba(237, 237, 237, 0.25);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .check-box.checked {
+        background: var(--emerald);
+        border-color: var(--sage);
+        color: var(--mint);
+      }
+
+      .standup-card {
+        padding: 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .standup-item {
+        padding: 16px 18px;
+        border-radius: 14px;
+        background: var(--surface-2);
+        border: 1px solid rgba(237, 237, 237, 0.06);
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+      }
+
+      .avatar-badge {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: rgba(35, 83, 71, 0.35);
+        color: var(--mint);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      /* Scene 4: Suite + Android APK */
+      .suite-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        margin-bottom: 24px;
+      }
+
+      .suite-card {
+        padding: 30px;
+        min-height: 230px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .suite-card h3 {
+        font-size: 22px;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+
+      .suite-card p {
+        font-size: 16px;
+        line-height: 1.45;
+        color: var(--ink-muted);
+      }
+
+      .apk-bar {
+        padding: 26px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .apk-cta {
+        height: 48px;
+        padding: 0 24px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #235347 0%, #051f20 100%);
+        color: var(--mint);
+        font-size: 16px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      /* Scene 5: Outro */
+      .outro-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 26px;
+      }
+
+      .outro-title {
+        font-size: 72px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+
+      .outro-sub {
+        font-size: 24px;
+        color: var(--ink-muted);
+        font-family: var(--font-mono);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="20"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div class="bg-grid" aria-hidden="true"></div>
+
+      <!-- Audio Bed + Motion-Matched SFX -->
+      <audio
+        id="music-bed"
+        src="assets/music/bed.mp3"
+        data-start="0"
+        data-media-start="10"
+        data-duration="20"
+        data-volume="0.22"
+        data-fade-in="0.5"
+        data-fade-out="1.8"
+      ></audio>
+      <audio id="sfx-hook" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="0.12" data-duration="0.18" data-volume="0.5"></audio>
+      <audio id="sfx-ws-1" src="assets/sfx/casino/card-slide-1.ogg" data-start="3.1" data-duration="0.3" data-volume="0.45"></audio>
+      <audio id="sfx-ws-2" src="assets/sfx/casino/card-slide-1.ogg" data-start="3.55" data-duration="0.3" data-volume="0.4"></audio>
+      <audio id="sfx-key-1" src="assets/sfx/keyboard/keypress-001.wav" data-start="8.1" data-duration="0.15" data-volume="0.35"></audio>
+      <audio id="sfx-key-2" src="assets/sfx/keyboard/keypress-002.wav" data-start="8.32" data-duration="0.15" data-volume="0.35"></audio>
+      <audio id="sfx-key-3" src="assets/sfx/keyboard/keypress-003.wav" data-start="8.54" data-duration="0.15" data-volume="0.35"></audio>
+      <audio id="sfx-add" src="assets/sfx/interface/click_003.ogg" data-start="9.15" data-duration="0.01" data-volume="0.5"></audio>
+      <audio id="sfx-check" src="assets/sfx/interface/switch_007.ogg" data-start="10.4" data-duration="0.25" data-volume="0.55"></audio>
+      <audio id="sfx-suite" src="assets/sfx/casino/card-slide-1.ogg" data-start="12.65" data-duration="0.3" data-volume="0.45"></audio>
+      <audio id="sfx-outro" src="assets/sfx/impact/impactBell_heavy_000.ogg" data-start="16.65" data-duration="1.5" data-volume="0.4"></audio>
+
+      <!-- Scene 1: Hook (0s - 3s) -->
+      <section class="scene clip" id="scene-1" data-start="0" data-duration="3" data-track-index="0">
+        <div class="scene-inner hook-wrap">
+          <div class="hook-brand" id="s1-brand">
+            <span class="tf-mark" style="width: 56px; height: 56px;">
+              <svg width="28" height="28" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
+                <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+                <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+                <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
+              </svg>
+            </span>
+            <span class="hook-brand-name">TaskFlow</span>
+          </div>
+          <h1 class="hook-title" id="s1-title">Work shouldn&rsquo;t live in six tabs.</h1>
+          <p class="hook-sub" id="s1-sub">Projects, tasks, notes, and meetings in one place.</p>
+        </div>
+      </section>
+
+      <!-- Scene 2: Workspaces & Summary (3s - 7.5s) -->
+      <section class="scene clip" id="scene-2" data-start="3" data-duration="4.5" data-track-index="0">
+        <div class="scene-inner">
+          <div class="kicker" id="s2-kicker">01 / WORKSPACES</div>
+          <div class="ws-layout">
+            <div class="card ws-folders-card" id="s2-left">
+              <div class="ws-header">
+                <span class="ws-title">Projects</span>
+                <span class="ws-meta">3 active workspaces</span>
+              </div>
+              <div class="folder-grid">
+                <div class="folder-card" id="s2-f1">
+                  <div class="folder-tab"></div>
+                  <div class="folder-body">
+                    <div>
+                      <div class="folder-name">Design System</div>
+                      <div class="folder-count mono">6 open · 9 done</div>
+                    </div>
+                    <div class="folder-foot">
+                      <span style="font-size: 14px; color: var(--ink-muted);"><span class="status-dot dot-green"></span>On track</span>
+                      <span class="mono" style="font-size: 13px; color: var(--sage);">60%</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="folder-card" id="s2-f2">
+                  <div class="folder-tab"></div>
+                  <div class="folder-body">
+                    <div>
+                      <div class="folder-name">Q4 Launch</div>
+                      <div class="folder-count mono">2 open · 5 done</div>
+                    </div>
+                    <div class="folder-foot">
+                      <span style="font-size: 14px; color: var(--ink-muted);"><span class="status-dot dot-green"></span>On track</span>
+                      <span class="mono" style="font-size: 13px; color: var(--sage);">71%</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="folder-card" id="s2-f3">
+                  <div class="folder-tab"></div>
+                  <div class="folder-body">
+                    <div>
+                      <div class="folder-name">Mobile APK</div>
+                      <div class="folder-count mono">1 open · 4 done</div>
+                    </div>
+                    <div class="folder-foot">
+                      <span style="font-size: 14px; color: var(--ink-muted);"><span class="status-dot dot-amber"></span>Review</span>
+                      <span class="mono" style="font-size: 13px; color: var(--sage);">80%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="summary-col">
+              <div class="notch-card stat-card" id="s2-stat1">
+                <span class="notch-pill">3 WORKSPACES</span>
+                <div style="font-size: 20px; font-weight: 600;">Summary</div>
+                <div>
+                  <div class="stat-row"><span>Active projects</span><span class="stat-val">3</span></div>
+                  <div class="stat-row"><span>Open tasks</span><span class="stat-val">9</span></div>
+                  <div class="stat-row"><span>Completed</span><span class="stat-val">18</span></div>
+                </div>
+              </div>
+
+              <div class="notch-card stat-card" id="s2-stat2">
+                <span class="notch-pill">LIVE</span>
+                <div style="font-size: 20px; font-weight: 600;">Project health</div>
+                <div>
+                  <div class="stat-row"><span><span class="status-dot dot-green"></span>On track</span><span class="stat-val">2</span></div>
+                  <div class="stat-row"><span><span class="status-dot dot-amber"></span>Review</span><span class="stat-val">1</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 3: Checklist & Standup (7.5s - 12.5s) -->
+      <section class="scene clip" id="scene-3" data-start="7.5" data-duration="5" data-track-index="0">
+        <div class="scene-inner">
+          <div class="kicker" id="s3-kicker">02 / CHECKLIST &amp; STANDUP</div>
+          <div class="proj-grid">
+            <div class="notch-card checklist-card" id="s3-left">
+              <span class="notch-pill">MOBILE APK</span>
+              <div style="font-size: 24px; font-weight: 600;">Checklist</div>
+              <div class="input-bar">
+                <div class="fake-input">
+                  <span id="s3-typed"></span><span class="cursor-blink" id="s3-cursor"></span>
+                </div>
+                <div class="btn-add" id="s3-add-btn">+ Add</div>
+              </div>
+              <div class="task-list">
+                <div class="task-row" id="s3-new-row" style="opacity: 0;">
+                  <div class="task-left">
+                    <div class="check-box checked" id="s3-new-check">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </div>
+                    <span id="s3-new-label">Ship Android APK</span>
+                  </div>
+                  <span class="mono" style="font-size: 13px; color: var(--sage);" id="s3-new-status">Done</span>
+                </div>
+                <div class="task-row">
+                  <div class="task-left">
+                    <div class="check-box checked">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </div>
+                    <span style="color: var(--ink-muted); text-decoration: line-through;">Verify offline Firestore cache</span>
+                  </div>
+                  <span class="mono" style="font-size: 13px; color: var(--ink-muted);">Done</span>
+                </div>
+                <div class="task-row">
+                  <div class="task-left">
+                    <div class="check-box"></div>
+                    <span>Invite design team</span>
+                  </div>
+                  <span class="mono" style="font-size: 13px; color: var(--ink-muted);">Today</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="notch-card standup-card" id="s3-right">
+              <span class="notch-pill">2 UPDATES</span>
+              <div style="font-size: 22px; font-weight: 600;">Daily standup</div>
+              <div class="standup-item" id="s3-st1">
+                <div class="avatar-badge">MY</div>
+                <div>
+                  <div style="font-size: 16px; font-weight: 600;">Maya</div>
+                  <div style="font-size: 15px; color: var(--ink-muted); margin-top: 4px;">Auth flow verified on Android WebView.</div>
+                </div>
+              </div>
+              <div class="standup-item" id="s3-st2">
+                <div class="avatar-badge">LM</div>
+                <div>
+                  <div style="font-size: 16px; font-weight: 600;">Liam</div>
+                  <div style="font-size: 15px; color: var(--ink-muted); margin-top: 4px;">Pushed launcher icon &amp; safe-area fixes.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 4: Calendar, Notes, Meetings & Android APK (12.5s - 16.5s) -->
+      <section class="scene clip" id="scene-4" data-start="12.5" data-duration="4" data-track-index="0">
+        <div class="scene-inner">
+          <div class="kicker" id="s4-kicker">03 / ONE WORKSPACE</div>
+          <div class="suite-grid">
+            <div class="notch-card suite-card" id="s4-c1">
+              <span class="notch-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </span>
+              <div>
+                <h3>Calendar</h3>
+                <p>Deadlines and scheduled meetings synced across every project.</p>
+              </div>
+              <div class="mono" style="font-size: 14px; color: var(--sage);">3 deadlines this week</div>
+            </div>
+
+            <div class="notch-card suite-card" id="s4-c2">
+              <span class="notch-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+              </span>
+              <div>
+                <h3>Notes &amp; Canvas</h3>
+                <p>Rich documents and freeform sketches built right beside your tasks.</p>
+              </div>
+              <div class="mono" style="font-size: 14px; color: var(--sage);">Synced in real time</div>
+            </div>
+
+            <div class="notch-card suite-card" id="s4-c3">
+              <span class="notch-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                  <rect x="1" y="5" width="15" height="14" rx="2"></rect>
+                </svg>
+              </span>
+              <div>
+                <h3>Meetings</h3>
+                <p>Schedule calls and jump straight into Google Meet in one tap.</p>
+              </div>
+              <div class="mono" style="font-size: 14px; color: var(--sage);">Create Meet ready</div>
+            </div>
+          </div>
+
+          <div class="card apk-bar" id="s4-apk">
+            <div style="display: flex; align-items: center; gap: 18px;">
+              <span class="tf-mark tf-mark-dark" style="width: 48px; height: 48px; border-radius: 14px;">
+                <svg width="24" height="24" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
+                  <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+                  <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+                  <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
+                </svg>
+              </span>
+              <div>
+                <div style="font-size: 20px; font-weight: 600;">Get TaskFlow for Android</div>
+                <div style="font-size: 15px; color: var(--ink-muted); margin-top: 2px;">Offline local cache, instant launch, and full workspace sync.</div>
+              </div>
+            </div>
+            <div class="apk-cta">
+              <span>Download APK</span>
+              <span class="mono" style="font-size: 13px; opacity: 0.8;">8.4 MB</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 5: Outro (16.5s - 20s) -->
+      <section class="scene clip" id="scene-5" data-start="16.5" data-duration="3.5" data-track-index="0">
+        <div class="scene-inner outro-wrap">
+          <div id="s5-mark" class="tf-mark" style="width: 76px; height: 76px; border-radius: 20px;">
+            <svg width="38" height="38" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
+              <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+              <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+              <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
+            </svg>
+          </div>
+          <h2 class="outro-title" id="s5-title">Calm, fast, synced.</h2>
+          <div class="outro-sub" id="s5-sub">TaskFlow · Web &amp; Android</div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Scene 1: 0.0 -> 3.0
+      tl.fromTo("#s1-brand", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.08);
+      tl.fromTo("#s1-title", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.25);
+      tl.fromTo("#s1-sub", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.55);
+
+      // Scene 2: 3.0 -> 7.5
+      tl.fromTo("#s2-kicker", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, 3.05);
+      tl.fromTo("#s2-left", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 3.12);
+      tl.fromTo(["#s2-f1", "#s2-f2", "#s2-f3"], { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.14, ease: "power3.out" }, 3.32);
+      tl.fromTo("#s2-stat1", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 3.55);
+      tl.fromTo("#s2-stat2", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 3.85);
+      tl.to("#s2-f1", { y: -4, duration: 0.35, yoyo: true, repeat: 1, ease: "power2.inOut" }, 5.5);
+
+      // Scene 3: 7.5 -> 12.5
+      tl.fromTo("#s3-kicker", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, 7.55);
+      tl.fromTo("#s3-left", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.38, ease: "power3.out" }, 7.62);
+      tl.fromTo("#s3-right", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.38, ease: "power3.out" }, 7.82);
+
+      // Deterministic typing simulation (timeline-driven, zero timers)
+      const typedEl = document.getElementById("s3-typed");
+      const targetText = "Ship Android APK";
+      const typeState = { count: 0 };
+      tl.to(typeState, {
+        count: targetText.length,
+        duration: 1.0,
+        ease: "none",
+        onUpdate: () => {
+          typedEl.textContent = targetText.slice(0, Math.round(typeState.count));
+        },
+      }, 8.05);
+
+      tl.to("#s3-add-btn", { scale: 0.94, duration: 0.08, yoyo: true, repeat: 1, ease: "power2.inOut" }, 9.15);
+      tl.fromTo("#s3-new-row", { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 9.3);
+      tl.fromTo("#s3-new-check", { scale: 0.7 }, { scale: 1.15, duration: 0.14, ease: "power2.out" }, 10.4);
+      tl.to("#s3-new-check", { scale: 1, duration: 0.14, ease: "power2.out" }, 10.54);
+      tl.fromTo("#s3-st1", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 8.2);
+      tl.fromTo("#s3-st2", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, 8.5);
+
+      // Scene 4: 12.5 -> 16.5
+      tl.fromTo("#s4-kicker", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, 12.55);
+      tl.fromTo(["#s4-c1", "#s4-c2", "#s4-c3"], { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.38, stagger: 0.12, ease: "power3.out" }, 12.68);
+      tl.fromTo("#s4-apk", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 13.25);
+
+      // Scene 5: 16.5 -> 20.0
+      tl.fromTo("#s5-mark", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 16.6);
+      tl.fromTo("#s5-title", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.42, ease: "power3.out" }, 16.8);
+      tl.fromTo("#s5-sub", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 17.08);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
