@@ -50,7 +50,7 @@ function formatAuthError(err) {
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
     return 'Sign-in popup was closed before completing.'
   }
-  if (code === 'auth/popup-blocked') return 'Popup was blocked. Redirecting to Google sign-in…'
+  if (code === 'auth/popup-blocked') return 'Google sign-in popup was blocked. Please allow popups for this site in your browser settings and try again.'
   if (code === 'auth/account-exists-with-different-credential') {
     return 'An account already exists with this email using a different sign-in method.'
   }
@@ -287,9 +287,14 @@ export default function AuthPage() {
                 {error && (
                   <div
                     role="alert"
-                    className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-[#dc2626] dark:text-[#e5484d] border border-[#dc2626]/20 dark:border-[#e5484d]/25"
+                    className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#9B3B4E]/10 dark:bg-[#2C141E] text-[#8F2D42] dark:text-[#E5A4B3] border border-[#9B3B4E]/25 dark:border-[#B47A9A]/28"
                   >
                     {error}
+                    {error.includes('popups') && (
+                      <p className="mt-1.5 text-[12px] opacity-80">
+                        Safari: Settings → Websites → Pop-up Windows → Allow for this site. Then try again.
+                      </p>
+                    )}
                   </div>
                 )}
 
