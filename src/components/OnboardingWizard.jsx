@@ -30,7 +30,8 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
   const [inviteEmail, setInviteEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [introTab, setIntroTab] = useState('tour') // 'tour' | 'film'
+  const [videoFinished, setVideoFinished] = useState(false)
+  const [introTab, setIntroTab] = useState('film') // 'film' | 'tour'
 
   const selectedAvatarObj = AVATARS.find((a) => a.id === avatarId) || AVATARS[0]
 
@@ -99,6 +100,13 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
     }
   }
 
+  const completeAndEnter = () => {
+    if (user?.uid) {
+      localStorage.removeItem(`taskflow_needs_onboarding_${user.uid}`)
+    }
+    onComplete?.()
+  }
+
   if (step === 'video') {
     return (
       <NotchCard
@@ -116,16 +124,16 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         <div className="flex flex-wrap items-center justify-between gap-3 pr-20">
           <div>
             <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2]">
-              How to use TaskFlow
+              Welcome to TaskFlow
             </h1>
             <p className="text-[13px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
-              Quick walkthrough and 20-second overview before you start.
+              Watch the 20-second launch film to unlock your workspace.
             </p>
           </div>
           <div className="flex gap-1 p-1 rounded-lg bg-[#E7EDE9] dark:bg-[#1E2824]">
             {[
-              { id: 'tour', label: 'App tour' },
               { id: 'film', label: 'Launch film' },
+              { id: 'tour', label: 'App tour' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -144,9 +152,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
           </div>
         </div>
 
-        {introTab === 'tour' ? (
-          <AppTour compact />
-        ) : (
+        {introTab === 'film' ? (
           <div className="w-full overflow-hidden rounded-xl border border-[#1B4335]/15 dark:border-[#95D5B2]/15 bg-black">
             <video
               src="/taskflow-launch.mp4"
@@ -154,21 +160,29 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
               autoPlay
               playsInline
               controls
-              onEnded={() => onComplete?.()}
+              onEnded={() => {
+                setVideoFinished(true)
+                completeAndEnter()
+              }}
+              onError={() => setVideoFinished(true)}
               className="w-full aspect-video object-cover block"
             />
           </div>
+        ) : (
+          <AppTour compact />
         )}
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          {introTab === 'tour' ? (
-            <Button type="button" variant="ghost" onClick={() => setIntroTab('film')} className="h-10 px-3 text-[13px]">
-              Watch 0:20 film
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button type="button" variant="accent" onClick={() => onComplete?.()} className="h-10 px-5">
+          <span className="text-[12px] text-[#5C6B64] dark:text-[#94A89E]">
+            {videoFinished ? 'Ready to enter your workspace.' : 'Plays automatically (20s)'}
+          </span>
+          <Button
+            type="button"
+            variant="accent"
+            disabled={!videoFinished}
+            onClick={completeAndEnter}
+            className="h-10 px-5"
+          >
             <span>Enter workspace</span>
             <ArrowRight size={15} strokeWidth={1.6} />
           </Button>

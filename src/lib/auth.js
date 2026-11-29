@@ -4,13 +4,10 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
+  sendPasswordResetEmail,
   signOut,
 } from 'firebase/auth'
 import { auth, googleProvider } from './firebase'
-
-let activeRecaptcha = null
 
 export const signUpWithEmail = (email, password) => {
   if (!auth) throw new Error('Firebase not configured.')
@@ -20,6 +17,11 @@ export const signUpWithEmail = (email, password) => {
 export const signInWithEmail = (email, password) => {
   if (!auth) throw new Error('Firebase not configured.')
   return signInWithEmailAndPassword(auth, email, password)
+}
+
+export const resetPassword = (email) => {
+  if (!auth) throw new Error('Firebase not configured.')
+  return sendPasswordResetEmail(auth, email)
 }
 
 export const signInWithGoogle = async () => {
@@ -39,42 +41,6 @@ export const signInWithGoogle = async () => {
 export const handleGoogleRedirectResult = () => {
   if (!auth) return Promise.resolve(null)
   return getRedirectResult(auth)
-}
-
-export const initRecaptcha = (containerId = 'recaptcha-container') => {
-  if (!auth) throw new Error('Firebase not configured.')
-  if (activeRecaptcha) return activeRecaptcha
-  activeRecaptcha = new RecaptchaVerifier(auth, containerId, {
-    size: 'invisible',
-  })
-  return activeRecaptcha
-}
-
-export const clearRecaptcha = () => {
-  if (activeRecaptcha) {
-    try {
-      activeRecaptcha.clear()
-    } catch {
-      // ignore if DOM node already removed
-    }
-    activeRecaptcha = null
-  }
-}
-
-export const sendPhoneOtp = async (e164Phone, containerId = 'recaptcha-container') => {
-  if (!auth) throw new Error('Firebase not configured.')
-  const verifier = initRecaptcha(containerId)
-  try {
-    return await signInWithPhoneNumber(auth, e164Phone, verifier)
-  } catch (err) {
-    clearRecaptcha()
-    throw err
-  }
-}
-
-export const verifyPhoneOtp = (confirmationResult, code) => {
-  if (!confirmationResult) throw new Error('No pending verification.')
-  return confirmationResult.confirm(code)
 }
 
 export const logOut = () => {

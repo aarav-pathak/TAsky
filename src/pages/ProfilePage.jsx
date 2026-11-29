@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { updateProfile, sendPasswordResetEmail, signOut } from 'firebase/auth'
-import { collection, query, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { updateProfile, sendPasswordResetEmail, signOut, deleteUser } from 'firebase/auth'
+import { collection, query, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from '../lib/firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { AVATARS, getAvatarById, UserAvatar, NotchCard } from '../design'
 import { Button } from '../components/ui/button'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { cn } from '../lib/utils'
-import { ArrowLeft, Sun, Moon, LogOut, KeyRound, Check, ChevronRight } from 'lucide-react'
+import { ArrowLeft, Sun, Moon, LogOut, KeyRound, Check, ChevronRight, Trash2 } from 'lucide-react'
 
 export default function ProfilePage() {
   const { user } = useAuth()
@@ -26,6 +27,8 @@ export default function ProfilePage() {
   const [projectCount, setProjectCount] = useState(0)
   const [taskCount, setTaskCount] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
   const [statusMessage, setStatusMessage] = useState(null)
 
   useEffect(() => {
@@ -129,6 +132,36 @@ export default function ProfilePage() {
   const handleSignOut = async () => {
     await signOut(auth)
     navigate('/auth')
+  }
+
+  const handleDeleteAccount = async () => {
+    const current = auth.currentUser || user
+    if (!current || deleting) return
+    setDeleting(true)
+    setStatusMessage(null)
+    try {
+      await deleteDoc(doc(db, 'users', current.uid)).catch(() => {})
+      localStorage.removeItem(`taskflow_avatar_${current.uid}`)
+      localStorage.removeItem(`taskflow_notif_seen_${current.uid}`)
+      localStorage.removeItem(`taskflow_notif_pinned_${current.uid}`)
+      localStorage.removeItem(`taskflow_needs_onboarding_${current.uid}`)
+      await deleteUser(current)
+      navigate('/auth', { replace: true })
+    } catch (err) {
+      if (err?.code === 'auth/requires-recent-login') {
+        setStatusMessage({
+          type: 'error',
+          text: 'For security, please sign out and sign back in before deleting your account.',
+        })
+      } else {
+        setStatusMessage({
+          type: 'error',
+          text: err?.message || 'Could not delete account.',
+        })
+      }
+    } finally {
+      setDeleting(false)
+    }
   }
 
   const currentAvatarObj = AVATARS.find((a) => a.id === selectedAvatar)
@@ -356,22 +389,52 @@ export default function ProfilePage() {
           <ChevronRight size={15} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b]" />
         </button>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between py-2 border-b border-black/[0.06] dark:border-white/[0.06]">
           <span className="text-[13px] text-[#525252] dark:text-[#a1a1a6]">
             Session
           </span>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={handleSignOut}
-            className="text-[#dc2626] dark:text-[#e5484d] hover:bg-[#dc2626]/10"
           >
             <LogOut size={14} strokeWidth={1.5} />
             <span>Sign out</span>
           </Button>
         </div>
+
+        <div className="flex items-center justify-between pt-1">
+          <div className="flex flex-col">
+            <span className="text-[13px] font-medium text-[#dc2626] dark:text-[#e5484d]">
+              Delete account
+            </span>
+            <span className="text-[12px] text-[#737373] dark:text-[#85858b]">
+              Permanently remove your profile and sign-in access
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={deleting}
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Trash2 size={14} strokeWidth={1.5} />
+            <span>{deleting ? 'Deleting…' : 'Delete'}</span>
+          </Button>
+        </div>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        title="Delete account"
+        message="This permanently deletes your TaskFlow account and profile. You cannot undo this."
+        confirmLabel="Delete account"
+        destructive
+        onConfirm={handleDeleteAccount}
+      />
     </div>
   )
 }
