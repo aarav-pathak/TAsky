@@ -1,23 +1,20 @@
 import { cn } from '../lib/utils'
 
 export function TaskFlowMark({ size = 28, className }) {
-  const iconSize = Math.round(size * 0.62)
+  const iconSize = Math.round(size * 0.5)
   return (
     <span
       style={{ width: size, height: size }}
       className={cn(
-        'rounded-lg bg-[#1B4335] dark:bg-[#171B19] text-[#F1F5F2] border border-[#2D6A4F]/40 dark:border-[#95D5B2]/25 flex items-center justify-center shrink-0',
+        'rounded-lg bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] flex items-center justify-center shrink-0',
         className
       )}
     >
-      <svg width={iconSize} height={iconSize} viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        {/* Precision architectural T + flow step mark */}
-        <path
-          d="M3.5 5.25C3.5 4.56 4.06 4 4.75 4H15.25C15.94 4 16.5 4.56 16.5 5.25C16.5 5.94 15.94 6.5 15.25 6.5H11.25V15.25C11.25 15.94 10.69 16.5 10 16.5C9.31 16.5 8.75 15.94 8.75 15.25V6.5H4.75C4.06 6.5 3.5 5.94 3.5 5.25Z"
-          fill="currentColor"
-        />
-        <rect x="3.5" y="9.5" width="3.25" height="3.25" rx="0.9" fill="#95D5B2" />
-        <rect x="13.25" y="13" width="3.25" height="3.25" rx="0.9" fill="#95D5B2" fillOpacity="0.65" />
+      <svg width={iconSize} height={iconSize} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
+        <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+        <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" opacity="0.45" />
+        <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
       </svg>
     </span>
   )
@@ -30,7 +27,7 @@ export function TaskFlowLogo({ size = 28, showWordmark = true, className, textCl
       {showWordmark && (
         <span
           className={cn(
-            'text-[16px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2]',
+            'text-[16px] font-semibold tracking-[-0.01em] text-[#171717] dark:text-[#ededed]',
             textClassName
           )}
         >
