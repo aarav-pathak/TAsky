@@ -18,7 +18,7 @@ import { cn } from '../lib/utils'
 import { Button } from '../components/ui/button'
 import { Select } from '../components/ui/select'
 import ConfirmModal from '../components/ui/ConfirmModal'
-import LinkedText, { extractLinks } from '../components/LinkedText'
+import LinkedText from '../components/LinkedText'
 import { NotchCard } from '../design'
 const LazyTldraw = lazy(() =>
   import('@tldraw/tldraw').then(async (m) => {
@@ -33,6 +33,7 @@ export default function NotesPage() {
   const { theme } = useTheme()
 
   const canvasWrapperRef = useRef(null)
+  const noteBackdropRef = useRef(null)
   const initializedRef = useRef(false)
   const [notes, setNotes] = useState([])
   const [activeNoteId, setActiveNoteId] = useState(null)
@@ -634,40 +635,45 @@ export default function NotesPage() {
 
             {viewMode === 'text' ? (
               isReadonly ? (
-                <div className="flex-1 w-full p-4 sm:p-6 overflow-y-auto whitespace-pre-wrap text-[14px] text-[#171717] dark:text-[#ededed] leading-relaxed">
+                <div className="flex-1 w-full p-4 sm:p-6 overflow-y-auto whitespace-pre-wrap break-words text-[14px] text-[#171717] dark:text-[#ededed] leading-relaxed">
                   <LinkedText text={content || 'Empty note'} />
                 </div>
               ) : (
-                <div className="flex-1 flex flex-col min-h-0">
+                <div className="relative flex-1 min-h-0 overflow-hidden">
+                  <div
+                    ref={noteBackdropRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 overflow-y-auto p-4 sm:p-6 whitespace-pre-wrap break-words text-[14px] text-[#171717] dark:text-[#ededed] leading-relaxed"
+                  >
+                    {content ? <LinkedText text={content} /> : null}
+                  </div>
                   <textarea
                     value={content}
                     onChange={(e) => triggerAutoSave(title, e.target.value)}
                     onBlur={() => forceSave()}
+                    onScroll={(e) => {
+                      if (noteBackdropRef.current) {
+                        noteBackdropRef.current.scrollTop = e.currentTarget.scrollTop
+                      }
+                    }}
+                    onClick={(e) => {
+                      const el = e.currentTarget
+                      if (el.selectionStart !== el.selectionEnd) return
+                      const pos = el.selectionStart
+                      const re = /(?:https?:\/\/|www\.)[^\s<>"']+/gi
+                      let m
+                      while ((m = re.exec(content)) !== null) {
+                        const raw = m[0].replace(/[.,);:!?]+$/, '')
+                        if (pos >= m.index && pos <= m.index + raw.length) {
+                          const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+                          window.open(href, '_blank', 'noopener,noreferrer')
+                          break
+                        }
+                      }
+                    }}
                     placeholder="Write your note"
-                    className="flex-1 w-full p-4 sm:p-6 bg-transparent outline-none resize-none text-[14px] text-[#171717] dark:text-[#ededed] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] leading-relaxed"
+                    className="relative z-10 w-full h-full p-4 sm:p-6 bg-transparent text-transparent caret-[#171717] dark:caret-[#ededed] outline-none resize-none whitespace-pre-wrap break-words text-[14px] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] leading-relaxed selection:bg-[#2D6A4F]/25"
                   />
-                  {(() => {
-                    const detectedLinks = extractLinks(`${title}\n${content}`)
-                    if (detectedLinks.length === 0) return null
-                    return (
-                      <div className="px-4 sm:px-6 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center gap-2 bg-[#F1F5F2]/60 dark:bg-[#102B24]/60">
-                        <span className="text-[11px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E]">
-                          Links:
-                        </span>
-                        {detectedLinks.map((lnk) => (
-                          <a
-                            key={lnk.href}
-                            href={lnk.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1 rounded-md bg-[#2D6A4F]/12 dark:bg-[#2D6A4F]/35 text-[#1B4335] dark:text-[#95D5B2] border border-[#2D6A4F]/20 text-[12px] font-medium hover:bg-[#2D6A4F]/20 transition-colors max-w-full truncate"
-                          >
-                            {lnk.label}
-                          </a>
-                        ))}
-                      </div>
-                    )
-                  })()}
                 </div>
               )
             ) : (
