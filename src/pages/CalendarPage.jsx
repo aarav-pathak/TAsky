@@ -82,6 +82,9 @@ export default function CalendarPage() {
   }, [user])
 
   const projectIds = new Set(projects.map((p) => p.id))
+  const leaderProjectIds = new Set(projects.filter((p) => p.leaderId === user?.uid).map((p) => p.id))
+  const canDeleteItem = (item) =>
+    Boolean(item) && (item.userId === user?.uid || (item.projectId && leaderProjectIds.has(item.projectId)))
   const visibleTasks = tasks.filter(
     (t) => t.userId === user?.uid || (t.projectId && projectIds.has(t.projectId))
   )
@@ -147,18 +150,19 @@ export default function CalendarPage() {
   }
 
   const handleDeleteItem = (id, type) => {
+    const targetItem =
+      type === 'task'
+        ? visibleTasks.find((t) => t.id === id)
+        : meetings.find((m) => m.id === id)
+    if (!canDeleteItem(targetItem)) return
     setConfirmAction({
       title: `Delete ${type}`,
       message: `Delete this ${type} permanently?`,
       destructive: true,
       onConfirm: async () => {
-        const item =
-          type === 'task'
-            ? visibleTasks.find((t) => t.id === id)
-            : meetings.find((m) => m.id === id)
         try {
           await deleteDoc(doc(db, type === 'task' ? 'tasks' : 'meetings', id))
-          await logActivity(`deleted ${type}`, item ? item.title : id, item?.projectId || null)
+          await logActivity(`deleted ${type}`, targetItem ? targetItem.title : id, targetItem?.projectId || null)
         } catch (err) {
           console.error(err)
         }
@@ -471,14 +475,16 @@ export default function CalendarPage() {
                           {m.dateTime.split('T')[1]}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteItem(m.id, 'meeting')}
-                        aria-label="Delete meeting"
-                        className="p-1.5 text-[#737373] hover:text-[#dc2626] cursor-pointer"
-                      >
-                        <Trash2 size={14} strokeWidth={1.5} />
-                      </button>
+                      {canDeleteItem(m) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem(m.id, 'meeting')}
+                          aria-label="Delete meeting"
+                          className="p-1.5 text-[#737373] hover:text-[#dc2626] cursor-pointer"
+                        >
+                          <Trash2 size={14} strokeWidth={1.5} />
+                        </button>
+                      )}
                     </div>
                   ))}
                   {activeTasks.map((t) => (
@@ -507,14 +513,16 @@ export default function CalendarPage() {
                           {t.title}
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteItem(t.id, 'task')}
-                        aria-label="Delete task"
-                        className="p-1.5 text-[#737373] hover:text-[#dc2626] cursor-pointer"
-                      >
-                        <Trash2 size={14} strokeWidth={1.5} />
-                      </button>
+                      {canDeleteItem(t) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem(t.id, 'task')}
+                          aria-label="Delete task"
+                          className="p-1.5 text-[#737373] hover:text-[#dc2626] cursor-pointer"
+                        >
+                          <Trash2 size={14} strokeWidth={1.5} />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -745,14 +753,16 @@ export default function CalendarPage() {
                               {m.dateTime.split('T')[1]}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem(m.id, 'meeting')}
-                            aria-label="Delete meeting"
-                            className="p-1.5 rounded-lg text-[#737373] hover:text-[#dc2626] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                          >
-                            <Trash2 size={14} strokeWidth={1.5} />
-                          </button>
+                          {canDeleteItem(m) && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem(m.id, 'meeting')}
+                              aria-label="Delete meeting"
+                              className="p-1.5 rounded-lg text-[#737373] hover:text-[#dc2626] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                            >
+                              <Trash2 size={14} strokeWidth={1.5} />
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -800,14 +810,16 @@ export default function CalendarPage() {
                               )}
                             </div>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem(t.id, 'task')}
-                            aria-label="Delete task"
-                            className="p-1.5 rounded-lg text-[#737373] hover:text-[#dc2626] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                          >
-                            <Trash2 size={14} strokeWidth={1.5} />
-                          </button>
+                          {canDeleteItem(t) && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem(t.id, 'task')}
+                              aria-label="Delete task"
+                              className="p-1.5 rounded-lg text-[#737373] hover:text-[#dc2626] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                            >
+                              <Trash2 size={14} strokeWidth={1.5} />
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>

@@ -363,17 +363,19 @@ export default function TeamPage() {
               {/* Front Frosted Folder */}
               <NotchCard
                 corner="br"
-                notchWidth={56}
-                notchHeight={50}
+                notchWidth={selectedProject.leaderId === user?.uid ? 56 : 0}
+                notchHeight={selectedProject.leaderId === user?.uid ? 50 : 0}
                 notch={
-                  <button
-                    type="button"
-                    onClick={() => openInviteCard()}
-                    aria-label="Share project invite card"
-                    className="w-10 h-10 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
-                  >
-                    <Share2 size={15} strokeWidth={1.6} />
-                  </button>
+                  selectedProject.leaderId === user?.uid ? (
+                    <button
+                      type="button"
+                      onClick={() => openInviteCard()}
+                      aria-label="Share project invite card"
+                      className="w-10 h-10 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
+                    >
+                      <Share2 size={15} strokeWidth={1.6} />
+                    </button>
+                  ) : null
                 }
                 contentClassName="grain-surface relative z-10 overflow-hidden"
               >

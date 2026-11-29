@@ -376,6 +376,8 @@ export default function DashboardPage() {
   }
 
   const handleDeleteProject = (projectId, projectTitle) => {
+    const target = projects.find((p) => p.id === projectId)
+    if (!target || target.leaderId !== user?.uid) return
     setConfirmAction({
       title: 'Delete project',
       message: `Delete "${projectTitle}" permanently? This cannot be undone.`,
@@ -495,6 +497,10 @@ export default function DashboardPage() {
   }
 
   const deleteTask = async (taskId) => {
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) return
+    const isProjectLeader = activeProject?.leaderId === user?.uid
+    if (!isProjectLeader && task.userId !== user?.uid) return
     try {
       await deleteDoc(doc(db, 'tasks', taskId))
     } catch (err) {
@@ -503,7 +509,7 @@ export default function DashboardPage() {
   }
 
   const handleRemoveMember = (memberIndex) => {
-    if (!activeProject) return
+    if (!activeProject || activeProject.leaderId !== user?.uid) return
     setConfirmAction({
       title: 'Remove member',
       message: 'Remove this member from the project?',
@@ -522,7 +528,7 @@ export default function DashboardPage() {
   }
 
   const handleRenameSubmit = async () => {
-    if (!activeProject) return
+    if (!activeProject || activeProject.leaderId !== user?.uid) return
     const trimmed = editTitle.trim()
     if (trimmed && trimmed !== activeProject.title) {
       if (projects.some((p) => p.id !== selectedProjectId && p.title.toLowerCase() === trimmed.toLowerCase())) {
@@ -671,19 +677,19 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => openInviteCard(activeProject)}
-                className="h-8 gap-1.5"
-              >
-                <Share2 size={13} strokeWidth={1.6} />
-                <span>Invite</span>
-              </Button>
-
               {isLeader ? (
                 <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openInviteCard(activeProject)}
+                    className="h-8 gap-1.5"
+                  >
+                    <Share2 size={13} strokeWidth={1.6} />
+                    <span>Invite</span>
+                  </Button>
+
                   <Select
                     value={activeProject.healthStatus || 'on_track'}
                     onChange={handleHealthChange}
@@ -843,14 +849,16 @@ export default function DashboardPage() {
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => deleteTask(task.id)}
-                        aria-label="Delete task"
-                        className="p-1.5 rounded-lg text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                      >
-                        <Trash2 size={14} strokeWidth={1.5} />
-                      </button>
+                      {(isLeader || task.userId === user.uid) && (
+                        <button
+                          type="button"
+                          onClick={() => deleteTask(task.id)}
+                          aria-label="Delete task"
+                          className="p-1.5 rounded-lg text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                        >
+                          <Trash2 size={14} strokeWidth={1.5} />
+                        </button>
+                      )}
                     </div>
                   ))
                 )}
