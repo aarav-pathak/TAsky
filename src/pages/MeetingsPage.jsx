@@ -423,6 +423,14 @@ export default function MeetingsPage() {
                 />
               </div>
               <div className="flex flex-wrap gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={handleGenerateMeet}
+                  disabled={generatingMeet}
+                  className="h-7 px-2.5 rounded-md text-[12px] font-medium bg-[#ECECE8] dark:bg-[#292926] text-[#525252] dark:text-[#a1a1a6] hover:text-[#20201F] dark:hover:text-[#F3F3EE] border border-black/[0.06] dark:border-white/[0.06] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <span>{generatingMeet ? 'Creating Meet…' : 'Auto-create Meet'}</span>
+                </button>
                 {[
                   { label: 'Google Meet', url: 'https://meet.google.com/new' },
                   { label: 'Zoom', url: 'https://zoom.us/start/videoconf' },
@@ -432,18 +440,14 @@ export default function MeetingsPage() {
                     key={preset.label}
                     type="button"
                     onClick={() => {
-                      if (preset.label === 'Google Meet') {
-                        handleGenerateMeet()
-                      } else {
-                        setLinkHint(`Create the room in ${preset.label}, then paste its meeting link above.`)
-                        window.open(preset.url, '_blank', 'noopener,noreferrer')
-                      }
+                      setLinkHint(`Create the room in ${preset.label}, then paste its meeting link above.`)
+                      window.open(preset.url, '_blank', 'noopener,noreferrer')
                     }}
                     disabled={generatingMeet}
                     className="h-7 px-2.5 rounded-md text-[12px] font-medium bg-[#ECECE8] dark:bg-[#292926] text-[#525252] dark:text-[#a1a1a6] hover:text-[#20201F] dark:hover:text-[#F3F3EE] border border-black/[0.06] dark:border-white/[0.06] inline-flex items-center gap-1 transition-colors cursor-pointer"
                   >
-                    <span>{preset.label === 'Google Meet' ? (generatingMeet ? 'Creating Meet…' : 'Generate Google Meet') : `Create on ${preset.label}`}</span>
-                    {preset.label !== 'Google Meet' && <ExternalLink size={11} strokeWidth={1.5} />}
+                    <span>Create on {preset.label}</span>
+                    <ExternalLink size={11} strokeWidth={1.5} />
                   </button>
                 ))}
               </div>
@@ -452,7 +456,7 @@ export default function MeetingsPage() {
           </div>
 
           {formError && (
-            <p className="text-[13px] text-[#dc2626] dark:text-[#e5484d]" role="alert">
+            <p className="text-[13px] text-[#8F2D42] dark:text-[#E5A4B3]" role="alert">
               {formError}
             </p>
           )}
