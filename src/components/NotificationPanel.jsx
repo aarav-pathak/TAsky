@@ -5,6 +5,7 @@ import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestor
 import { Bell, Calendar, CheckCheck, FileText, FolderKanban, Video, X } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { cn } from '../lib/utils'
+import LinkedText from './LinkedText'
 
 function formatRelativeTime(ms, nowMs) {
   if (!ms) return 'Just now'
@@ -310,7 +311,7 @@ function resolveNotificationKind(act) {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] text-[#141917] dark:text-[#F1F5F2] leading-snug break-words">
-                          {item.title}
+                          <LinkedText text={item.title} />
                         </p>
                         <span className="text-[11px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] mt-1 block">
                           {item.meta}

@@ -24,6 +24,7 @@ import { Select } from '../components/ui/select'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import GlassFolder from '../components/ui/glass-folder-cards'
 import InviteCardModal from '../components/InviteCardModal'
+import LinkedText from '../components/LinkedText'
 import { NotchCard, UserAvatar } from '../design'
 
 const FOLDER_ARTS = ['aurora', 'glacier', 'verdant', 'ember', 'dusk']
@@ -778,7 +779,7 @@ export default function DashboardPage() {
                             : 'text-[#171717] dark:text-[#ededed]'
                         )}
                       >
-                        {task.title}
+                        <LinkedText text={task.title} />
                       </span>
 
                       <button
@@ -852,7 +853,7 @@ export default function DashboardPage() {
                               </span>
                             </div>
                             <p className="text-[13px] text-[#171717] dark:text-[#ededed] break-words mt-0.5">
-                              {s.text}
+                              <LinkedText text={s.text} />
                             </p>
                           </div>
                         </div>
