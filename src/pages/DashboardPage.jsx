@@ -501,7 +501,11 @@ export default function DashboardPage() {
 
   const toggleTask = async (taskId, currentStatus) => {
     try {
-      await updateDoc(doc(db, 'tasks', taskId), { completed: !currentStatus })
+      await updateDoc(doc(db, 'tasks', taskId), {
+        completed: !currentStatus,
+        updatedBy: user?.uid || null,
+        updatedByName: userName,
+      })
     } catch (err) {
       console.error(err)
     }
@@ -862,6 +866,9 @@ export default function DashboardPage() {
                         )}
                         <span className="block text-[11px] text-[#737373] dark:text-[#85858b] mt-1">
                           Added by {resolveUser({ uid: task.createdBy || task.userId })?.displayName || task.createdByName || 'Unknown'}
+                          {(task.updatedBy || task.updatedByName) && (
+                            <> · {task.completed ? 'Checked' : 'Unchecked'} by {resolveUser({ uid: task.updatedBy })?.displayName || task.updatedByName || 'Unknown'}</>
+                          )}
                         </span>
                       </div>
 
@@ -870,7 +877,7 @@ export default function DashboardPage() {
                           type="button"
                           onClick={() => deleteTask(task.id)}
                           aria-label="Delete task"
-                          className="p-1.5 rounded-lg text-[#737373] dark:text-[#85858b] hover:text-[#dc2626] dark:hover:text-[#e5484d] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#737373] dark:text-[#85858b] hover:text-[#8F2D42] dark:hover:text-[#E5A4B3] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                         >
                           <Trash2 size={14} strokeWidth={1.5} />
                         </button>

@@ -156,7 +156,11 @@ export default function CalendarPage() {
 
   const handleToggleTask = async (task) => {
     try {
-      await updateDoc(doc(db, 'tasks', task.id), { completed: !task.completed })
+      await updateDoc(doc(db, 'tasks', task.id), {
+        completed: !task.completed,
+        updatedBy: user?.uid || null,
+        updatedByName: userName,
+      })
       await logActivity(
         task.completed ? 'reopened task' : 'completed task',
         task.title,
