@@ -406,7 +406,7 @@ export default function ProfilePage() {
 
         <div className="flex items-center justify-between pt-1">
           <div className="flex flex-col">
-            <span className="text-[13px] font-medium text-[#dc2626] dark:text-[#e5484d]">
+            <span className="text-[13px] font-medium text-[#8F2D42] dark:text-[#E5A4B3]">
               Delete account
             </span>
             <span className="text-[12px] text-[#737373] dark:text-[#85858b]">
@@ -431,7 +431,7 @@ export default function ProfilePage() {
         onClose={() => setConfirmDeleteOpen(false)}
         title="Delete account"
         message="This permanently deletes your TaskFlow account and profile. You cannot undo this."
-        confirmLabel="Delete account"
+        confirmText="Delete account"
         destructive
         onConfirm={handleDeleteAccount}
       />

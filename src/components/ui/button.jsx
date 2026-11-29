@@ -13,7 +13,7 @@ const buttonVariants = cva(
         accent:
           "bg-[#5E3A5C] text-[#F3E9EC] border border-[#B47A9A]/25 hover:bg-[#7A4D78]",
         destructive:
-          "bg-[#dc2626] dark:bg-[#e5484d] text-white hover:bg-[#b91c1c]",
+          "bg-[#9B3B4E]/10 text-[#8F2D42] border border-[#9B3B4E]/25 hover:bg-[#9B3B4E]/18 dark:bg-[#2C141E] dark:text-[#E5A4B3] dark:border-[#B47A9A]/28 dark:hover:bg-[#3D1B29] dark:hover:text-[#F3E9EC]",
         outline:
           "border border-[#2C1B2F]/15 dark:border-[#B47A9A]/18 bg-white dark:bg-[#0B0E1A] hover:bg-[#F7F4F6] dark:hover:bg-[#15192B] text-[#16131A] dark:text-[#F3E9EC]",
         secondary:

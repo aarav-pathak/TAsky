@@ -23,7 +23,7 @@ export const COLORS = {
     accentSoft: '#B47A9A',
     positive: '#5E3A5C',
     warning: '#d97706',
-    negative: '#dc2626',
+    negative: '#8F2D42',
   },
   dark: {
     background: '#00030E',
@@ -39,7 +39,7 @@ export const COLORS = {
     accentSoft: '#B47A9A',
     positive: '#B47A9A',
     warning: '#f59e0b',
-    negative: '#e5484d',
+    negative: '#E5A4B3',
   },
 }
 
