@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { db } from '../lib/firebase'
-import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore'
+import { arrayUnion, doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { TaskFlowLogo } from '../design'
 
@@ -17,39 +17,44 @@ export default function JoinPage() {
 
     const joinProject = async () => {
       try {
-        const q = query(collection(db, 'projects'), where('joinCode', '==', code))
-        const snapshot = await getDocs(q)
-
-        if (snapshot.empty) {
+        const invite = await getDoc(doc(db, 'project_invites', code.toUpperCase()))
+        if (!invite.exists()) {
           setStatus('Invalid or expired join link.')
           timerId = setTimeout(() => navigate('/dashboard', { replace: true }), 2500)
           return
         }
-
-        const projectDoc = snapshot.docs[0]
-        const projectData = projectDoc.data()
-        const members = projectData.members || []
-
-        const existingIndex = members.findIndex(
-          (m) => m.uid === user.uid || m.email?.toLowerCase() === user.email?.toLowerCase()
-        )
-
-        const updatedMembers = [...members]
-        let needsUpdate = false
-
-        if (existingIndex === -1) {
-          updatedMembers.push({ uid: user.uid, email: user.email, designation: 'Member' })
-          needsUpdate = true
-        } else if (!updatedMembers[existingIndex].uid || updatedMembers[existingIndex].uid.startsWith('pending_')) {
-          updatedMembers[existingIndex] = { ...updatedMembers[existingIndex], uid: user.uid }
-          needsUpdate = true
+        const { projectId, workspaceId } = invite.data()
+        const projectRef = doc(db, 'projects', projectId)
+        const joinRef = doc(db, 'project_joins', `${projectId}_${user.uid}`)
+        const batch = writeBatch(db)
+        batch.set(joinRef, {
+          projectId,
+          userId: user.uid,
+          joinCode: invite.id,
+          createdAt: serverTimestamp(),
+        })
+        batch.update(projectRef, {
+          memberIds: arrayUnion(user.uid),
+          members: arrayUnion({
+            uid: user.uid,
+            email: user.email || '',
+            designation: 'Member',
+          }),
+        })
+        if (workspaceId && workspaceId !== user.uid) {
+          batch.set(doc(db, 'workspace_members', `${workspaceId}_${user.uid}`), {
+            workspaceId,
+            projectId,
+            userId: user.uid,
+            email: user.email || '',
+            role: 'Member',
+            status: 'Accepted',
+            createdAt: serverTimestamp(),
+          })
         }
+        await batch.commit()
 
-        if (needsUpdate) {
-          await updateDoc(doc(db, 'projects', projectDoc.id), { members: updatedMembers })
-        }
-
-        setStatus(`Joined ${projectData.title || 'project'}. Redirecting…`)
+        setStatus('Joined project. Redirecting…')
         timerId = setTimeout(() => navigate('/dashboard', { replace: true }), 1200)
       } catch (error) {
         console.error('Error joining project:', error)
@@ -66,7 +71,7 @@ export default function JoinPage() {
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center">
-      <div className="bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-8 max-w-sm w-full text-center flex flex-col items-center gap-3">
+      <div className="bg-white dark:bg-[#20201F] border border-black/[0.08] dark:border-white/[0.08] rounded-xl p-8 max-w-sm w-full text-center flex flex-col items-center gap-3">
         <TaskFlowLogo size={32} textClassName="text-[18px]" />
         <p className="text-[14px] text-[#525252] dark:text-[#a1a1a6]">{status}</p>
       </div>

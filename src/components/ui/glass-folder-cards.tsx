@@ -380,7 +380,7 @@ function ArtCanvas({
   const pw = Math.round(w * density)
   const ph = Math.round(h * density)
 
-  React.useEffect(() => {
+  React.useInsertionEffect(() => {
     let live = true
     setReady(false)
     paint(JSON.parse(key) as ArtRecipe, seed, pw, ph, priority).then((src) => {
@@ -467,6 +467,14 @@ export default function GlassFolder({
   className,
   style,
 }: GlassFolderProps) {
+  React.useEffect(() => {
+    if (document.getElementById("glass-folder-styles")) return
+    const style = document.createElement("style")
+    style.id = "glass-folder-styles"
+    style.textContent = GF_CSS
+    document.head.append(style)
+  }, [])
+
   const uid = React.useId().replace(/:/g, "")
   const rootRef = React.useRef<HTMLDivElement>(null)
   const filesRef = React.useRef<HTMLDivElement>(null)
@@ -639,7 +647,6 @@ export default function GlassFolder({
       data-place={labelPlacement}
       style={{ width, height: (H + HEADROOM) * k, ...style }}
     >
-      <style>{GF_CSS}</style>
       <div className="gf-stage" style={{ transform: "translateY(" + HEADROOM * k + "px) scale(" + k + ")" }}>
         <div className="gf-tilt">
           <div className="gf-shadow" aria-hidden="true" />
@@ -872,7 +879,7 @@ const GF_CSS = `
   position: absolute;
   inset: 0;
   transform: perspective(1400px) rotateX(calc(var(--gf-py) * -3deg)) rotateY(calc(var(--gf-px) * 4deg));
-  transition: transform .9s var(--gf-ease);
+  transition: transform .24s var(--gf-ease);
 }
 
 .gf-shadow {
@@ -959,10 +966,10 @@ canvas.gf-art[data-ready] { opacity: 1; filter: none; }
     translate(calc(var(--gf-jx) + var(--gf-slot) * var(--gf-spread)), calc(var(--gf-lift) + var(--gf-depth) * var(--gf-stack) * -1))
     rotate(calc(var(--gf-jr) + var(--gf-slot) * var(--gf-fan)));
   transition:
-    transform .75s var(--gf-spring) calc(var(--gf-depth) * 40ms),
-    box-shadow .4s var(--gf-ease),
-    translate .9s var(--gf-ease),
-    opacity .9s var(--gf-ease);
+    transform .26s var(--gf-spring) calc(var(--gf-depth) * 20ms),
+    box-shadow .2s var(--gf-ease),
+    translate .26s var(--gf-ease),
+    opacity .26s var(--gf-ease);
 }
 .gf-root[data-tone="dark"] .gf-sheet { background: linear-gradient(180deg, #2c2c30 0%, #1c1c1f 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 .5px rgba(255, 255, 255, .08), 0 12px 28px -8px rgba(0, 0, 0, .7); }
 .gf-sheet--art { background: #1a1a1d; }
@@ -1023,7 +1030,7 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   letter-spacing: .02em;
   color: rgba(24, 24, 27, .5);
 }
-.gf-root[data-tone="dark"] .gf-sheet-name, .gf-sheet--art .gf-sheet-name { color: #fafafa; }
+.gf-root[data-tone="dark"] .gf-sheet-name, .gf-sheet--art .gf-sheet-name { color: #F7F7F4; }
 .gf-root[data-tone="dark"] .gf-sheet-meta, .gf-sheet--art .gf-sheet-meta { color: rgba(250, 250, 250, .66); }
 .gf-lines {
   position: absolute;
@@ -1063,7 +1070,7 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   backdrop-filter: blur(22px) saturate(1.5);
   transform-origin: 50% 100%;
   transform: perspective(760px) rotateX(var(--gf-hinge));
-  transition: transform .8s var(--gf-spring), translate 1s var(--gf-ease), opacity 1s var(--gf-ease);
+  transition: transform .24s var(--gf-spring), translate .26s var(--gf-ease), opacity .26s var(--gf-ease);
 }
 .gf-front--bump { animation: gf-bump .7s var(--gf-ease) .38s both; }
 @keyframes gf-bump {
@@ -1227,7 +1234,7 @@ canvas.gf-sheet-art[data-ready] { opacity: 1; filter: none; }
   color: #18181b;
   cursor: pointer;
 }
-.gf-root[data-tone="dark"] .gf-menu-item { color: #f4f4f5; }
+.gf-root[data-tone="dark"] .gf-menu-item { color: #ECECE8; }
 .gf-menu-item:hover, .gf-menu-item:focus-visible { background: rgba(24, 24, 27, .07); }
 .gf-root[data-tone="dark"] .gf-menu-item:hover, .gf-root[data-tone="dark"] .gf-menu-item:focus-visible { background: rgba(255, 255, 255, .09); }
 .gf-menu-item--danger { color: #d92d20; }

@@ -51,8 +51,8 @@ export type ChangelogTimelineProps = ContainerProps & {
 };
 
 const DEFAULT_CATEGORY = {
-  new: { label: "new", mark: "+", chip: "border-[#5E3A5C]/40 bg-[#2C1B2F]/60 text-[#5E3A5C] dark:text-[#F3E9EC]", color: "var(--color-chart-1, #5E3A5C)" },
-  improved: { label: "update", mark: "~", chip: "border-[#B47A9A]/35 bg-[#B47A9A]/15 text-[#5E3A5C] dark:text-[#B47A9A]", color: "var(--color-chart-2, #B47A9A)" },
+  new: { label: "new", mark: "+", chip: "border-[#5E3A5C]/40 bg-[#30242F]/60 text-[#5E3A5C] dark:text-[#F3F3EE]", color: "var(--color-chart-1, #5E3A5C)" },
+  improved: { label: "update", mark: "~", chip: "border-[#A1A19A]/35 bg-[#A1A19A]/15 text-[#5E3A5C] dark:text-[#A1A19A]", color: "var(--color-chart-2, #A1A19A)" },
   fixed: { label: "done", mark: "!", chip: "border-[#d97706]/30 bg-[#d97706]/10 text-[#b45309] dark:text-[#f59e0b]", color: "var(--color-chart-3, #d97706)" },
 } as const;
 
@@ -230,7 +230,7 @@ export function ChangelogTimeline({
 
       <div className="flex shrink-0 items-start justify-between gap-3 px-4 py-3 border-b border-border/60">
         <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-xl border border-border bg-background text-[#5E3A5C] dark:text-[#B47A9A]">
+          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-xl border border-border bg-background text-[#5E3A5C] dark:text-[#A1A19A]">
             {icon ?? <Bell className="size-4" />}
           </span>
           <div>
@@ -254,7 +254,7 @@ export function ChangelogTimeline({
       {status && (
         <div className="shrink-0 px-4 pt-2.5 pb-1.5">
           <div data-live-status className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-muted/40 px-3 py-1.5 font-mono text-[10px] text-muted-foreground">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-[#5E3A5C] dark:bg-[#B47A9A]" />
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-[#5E3A5C] dark:bg-[#A1A19A]" />
             <span className="font-medium text-foreground">live</span>
             {status.commit && <><span aria-hidden="true">/</span><span className="text-foreground/80">{status.ref ? `${status.ref} · ` : ""}{status.commit}</span></>}
             {deployed && <><span aria-hidden="true">·</span><span>{deployed}</span></>}
@@ -344,7 +344,7 @@ export function ChangelogTimeline({
                               <button
                                 type="button"
                                 onClick={() => onEntryAction(entry)}
-                                className="mt-1.5 inline-block rounded-sm text-[11px] font-medium text-[#5E3A5C] dark:text-[#B47A9A] underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                                className="mt-1.5 inline-block rounded-sm text-[11px] font-medium text-[#5E3A5C] dark:text-[#A1A19A] underline underline-offset-4 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                               >
                                 {entry.actionLabel || "Open in workspace"}
                               </button>
@@ -374,7 +374,7 @@ export function ChangelogTimeline({
             <button
               type="button"
               onClick={onHistoryClick}
-              className="flex items-center gap-1.5 rounded text-[11px] font-medium text-[#5E3A5C] dark:text-[#B47A9A] hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              className="flex items-center gap-1.5 rounded text-[11px] font-medium text-[#5E3A5C] dark:text-[#A1A19A] hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
             >
               {historyLabel}
             </button>

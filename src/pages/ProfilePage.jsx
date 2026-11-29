@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { updateProfile, sendPasswordResetEmail, signOut, deleteUser } from 'firebase/auth'
-import { collection, query, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore'
+import { collection, query, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, where } from 'firebase/firestore'
 import { auth, db } from '../lib/firebase'
+import { useAccessibleProjects } from '../lib/firestoreQueries'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { AVATARS, getAvatarById, UserAvatar, NotchCard } from '../design'
@@ -15,6 +16,7 @@ export default function ProfilePage() {
   const { user } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
+  const projects = useAccessibleProjects(db, user)
 
   const [displayName, setDisplayName] = useState(user?.displayName || '')
   const [selectedAvatar, setSelectedAvatar] = useState(() => {
@@ -24,7 +26,6 @@ export default function ProfilePage() {
     return getAvatarById(fromStorage)?.id || 'orbit'
   })
 
-  const [projectCount, setProjectCount] = useState(0)
   const [taskCount, setTaskCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -33,34 +34,14 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!user) return
-    const userEmail = user.email?.toLowerCase()
-
-    const unsubProjects = onSnapshot(query(collection(db, 'projects')), (snapshot) => {
-      let count = 0
-      snapshot.forEach((d) => {
-        const data = d.data()
-        const isLeader = data.leaderId === user.uid
-        const isMember = data.members?.some(
-          (m) => m.uid === user.uid || (userEmail && m.email?.toLowerCase() === userEmail)
-        )
-        if (isLeader || isMember) count++
-      })
-      setProjectCount(count)
+    const unsubTasks = onSnapshot(query(collection(db, 'tasks'), where('userId', '==', user.uid)), (snapshot) => {
+      setTaskCount(snapshot.size)
     })
 
-    const unsubTasks = onSnapshot(query(collection(db, 'tasks')), (snapshot) => {
-      let count = 0
-      snapshot.forEach((d) => {
-        if (d.data().userId === user.uid) count++
-      })
-      setTaskCount(count)
-    })
-
-    return () => {
-      unsubProjects()
-      unsubTasks()
-    }
+    return unsubTasks
   }, [user])
+
+  const projectCount = projects.length
 
   const handleSelectAvatar = async (avatarId) => {
     if (!user) return
@@ -173,12 +154,12 @@ export default function ProfilePage() {
         <button
           type="button"
           onClick={() => navigate('/dashboard')}
-          className="w-9 h-9 rounded-full cut-box flex items-center justify-center text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed] cursor-pointer"
+          className="w-9 h-9 rounded-full cut-box flex items-center justify-center text-[#525252] dark:text-[#a1a1a6] hover:text-[#20201F] dark:hover:text-[#F3F3EE] cursor-pointer"
           aria-label="Back to projects"
         >
           <ArrowLeft size={16} strokeWidth={1.5} />
         </button>
-        <h1 className="text-[16px] font-medium text-[#171717] dark:text-[#ededed]">
+        <h1 className="text-[16px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
           Profile & settings
         </h1>
         <div className="w-9" />
@@ -188,7 +169,7 @@ export default function ProfilePage() {
       <div className="cut-box rounded-[24px] p-6 flex flex-col items-center text-center gap-4">
         <div className="w-full flex items-center justify-around gap-4">
           <div className="flex flex-col items-center min-w-[72px]">
-            <span className="text-[20px] font-medium font-mono-tabular text-[#171717] dark:text-[#ededed]">
+            <span className="text-[20px] font-medium font-mono-tabular text-[#20201F] dark:text-[#F3F3EE]">
               {projectCount}
             </span>
             <span className="text-[12px] text-[#737373] dark:text-[#85858b]">Projects</span>
@@ -210,7 +191,7 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex flex-col items-center min-w-[72px]">
-            <span className="text-[20px] font-medium font-mono-tabular text-[#171717] dark:text-[#ededed]">
+            <span className="text-[20px] font-medium font-mono-tabular text-[#20201F] dark:text-[#F3F3EE]">
               {taskCount}
             </span>
             <span className="text-[12px] text-[#737373] dark:text-[#85858b]">Tasks</span>
@@ -218,7 +199,7 @@ export default function ProfilePage() {
         </div>
 
         <div>
-          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-[#171717] dark:text-[#ededed]">
+          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-[#20201F] dark:text-[#F3F3EE]">
             {displayName || user?.email?.split('@')[0] || 'Account'}
           </h2>
           <p className="text-[13px] text-[#737373] dark:text-[#85858b] mt-0.5">
@@ -259,7 +240,7 @@ export default function ProfilePage() {
         contentClassName="p-5 flex flex-col gap-4"
       >
         <div className="flex items-center gap-2 pr-14">
-          <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed]">
+          <span className="text-[14px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
             Avatar
           </span>
           <span className="text-[12px] text-[#737373] dark:text-[#85858b]">
@@ -281,7 +262,7 @@ export default function ProfilePage() {
                   'aspect-square rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer relative',
                   av.bg,
                   isSelected
-                    ? 'ring-2 ring-[#171717] dark:ring-[#ededed] scale-[1.03]'
+                    ? 'ring-2 ring-[#20201F] dark:ring-[#F3F3EE] scale-[1.03]'
                     : 'opacity-75 hover:opacity-100'
                 )}
               >
@@ -307,7 +288,7 @@ export default function ProfilePage() {
         contentClassName="p-5"
       >
         <form onSubmit={handleSaveProfile} className="flex flex-col gap-4">
-          <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] pr-14">
+          <span className="text-[14px] font-medium text-[#20201F] dark:text-[#F3F3EE] pr-14">
             Account
           </span>
 
@@ -321,7 +302,7 @@ export default function ProfilePage() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your name"
-              className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#141415]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
+              className="h-10 px-3 rounded-lg text-[14px] bg-[#F7F7F4] dark:bg-[#151514]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 
@@ -334,7 +315,7 @@ export default function ProfilePage() {
               type="email"
               disabled
               value={user?.email || ''}
-              className="h-10 px-3 rounded-lg text-[14px] bg-[#f4f4f5] dark:bg-[#141415]/40 border border-black/[0.06] dark:border-white/[0.06] text-[#737373] dark:text-[#85858b] cursor-not-allowed"
+              className="h-10 px-3 rounded-lg text-[14px] bg-[#ECECE8] dark:bg-[#151514]/40 border border-black/[0.06] dark:border-white/[0.06] text-[#737373] dark:text-[#85858b] cursor-not-allowed"
             />
           </div>
 
@@ -354,13 +335,13 @@ export default function ProfilePage() {
 
       {/* Preferences & Session */}
       <div className="cut-box rounded-[22px] p-5 flex flex-col gap-3">
-        <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed]">
+        <span className="text-[14px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
           Preferences
         </span>
 
         <div className="flex items-center justify-between py-2 border-b border-black/[0.06] dark:border-white/[0.06]">
           <div className="flex flex-col">
-            <span className="text-[13px] font-medium text-[#171717] dark:text-[#ededed]">
+            <span className="text-[13px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
               Appearance
             </span>
             <span className="text-[12px] text-[#737373] dark:text-[#85858b]">
@@ -379,7 +360,7 @@ export default function ProfilePage() {
           className="flex items-center justify-between py-2 border-b border-black/[0.06] dark:border-white/[0.06] text-left hover:opacity-80 transition-opacity cursor-pointer"
         >
           <div className="flex flex-col">
-            <span className="text-[13px] font-medium text-[#171717] dark:text-[#ededed]">
+            <span className="text-[13px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
               About, credits &amp; policies
             </span>
             <span className="text-[12px] text-[#737373] dark:text-[#85858b]">

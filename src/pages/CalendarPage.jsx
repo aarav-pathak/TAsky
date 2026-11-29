@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react'
 import { db } from '../lib/firebase'
+import { scopedQueries, subscribeToQueries, useAccessibleProjects, useUserScopedList } from '../lib/firestoreQueries'
 import {
   collection,
-  query,
-  onSnapshot,
   doc,
   updateDoc,
   addDoc,
@@ -25,13 +24,15 @@ const MONTH_NAMES = [
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export default function CalendarPage() {
-  const { user } = useAuth()
-  const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
+  const { user, profile } = useAuth()
+  const userId = user?.uid
+  const userName = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Unknown'
 
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [tasks, setTasks] = useState([])
-  const [meetings, setMeetings] = useState([])
-  const [projects, setProjects] = useState([])
+  const [tasks, setTasks] = useUserScopedList(user?.uid)
+  const [meetings, setMeetings] = useUserScopedList(user?.uid)
+  const projects = useAccessibleProjects(db, user)
+  const projectIdsKey = projects.map((project) => project.id).sort().join(',')
 
   const [selectedDate, setSelectedDate] = useState(null)
   const [viewMode, setViewMode] = useState('month')
@@ -40,46 +41,21 @@ export default function CalendarPage() {
   const [confirmAction, setConfirmAction] = useState(null)
 
   useEffect(() => {
-    if (!user) return
-
-    const unsubProjects = onSnapshot(query(collection(db, 'projects')), (snapshot) => {
-      const projData = []
-      const userEmail = user.email?.toLowerCase()
-      snapshot.forEach((d) => {
-        const data = d.data()
-        const isLeader = data.leaderId === user.uid
-        const isMember = data.members?.some(
-          (m) => m.uid === user.uid || (userEmail && m.email?.toLowerCase() === userEmail)
-        )
-        if (isLeader || isMember) {
-          projData.push({ id: d.id, ...data })
-        }
-      })
-      setProjects(projData)
+    if (!userId) return
+    const projectIds = projectIdsKey ? projectIdsKey.split(',') : []
+    const unsubTasks = subscribeToQueries(scopedQueries(db, 'tasks', userId, projectIds), (documents) => {
+      setTasks(documents.map((d) => ({ id: d.id, ...d.data() })))
     })
-
-    const unsubTasks = onSnapshot(query(collection(db, 'tasks')), (snapshot) => {
-      const tasksData = []
-      snapshot.forEach((d) => {
-        tasksData.push({ id: d.id, ...d.data() })
-      })
-      setTasks(tasksData)
-    })
-
-    const unsubMeetings = onSnapshot(query(collection(db, 'meetings')), (snapshot) => {
-      const meetingsData = []
-      snapshot.forEach((d) => {
-        meetingsData.push({ id: d.id, ...d.data() })
-      })
-      setMeetings(meetingsData)
-    })
+    const unsubMeetings = subscribeToQueries(
+      scopedQueries(db, 'meetings', userId, projectIds, { kind: 'meetings' }),
+      (documents) => setMeetings(documents.map((d) => ({ id: d.id, ...d.data() })))
+    )
 
     return () => {
-      unsubProjects()
       unsubTasks()
       unsubMeetings()
     }
-  }, [user])
+  }, [userId, projectIdsKey, setTasks, setMeetings])
 
   const projectIds = new Set(projects.map((p) => p.id))
   const leaderProjectIds = new Set(projects.filter((p) => p.leaderId === user?.uid).map((p) => p.id))
@@ -90,7 +66,6 @@ export default function CalendarPage() {
   )
   const visibleMeetings = meetings.filter((m) => {
     if (m.userId === user?.uid) return true
-    if (m.visibility === 'public') return true
     if (m.visibility === 'project' && m.projectId && projectIds.has(m.projectId)) return true
     if (!m.visibility && m.projectId && projectIds.has(m.projectId)) return true
     return false
@@ -105,6 +80,7 @@ export default function CalendarPage() {
         action,
         target,
         projectId,
+        visibility: projectId ? 'project' : 'private',
         timestamp: serverTimestamp(),
       })
     } catch (err) {
@@ -139,7 +115,11 @@ export default function CalendarPage() {
       if (item.type === 'meeting') {
         const oldTime = item.data.dateTime ? item.data.dateTime.split('T')[1] : '09:00'
         await updateDoc(doc(db, 'meetings', item.id), { dateTime: `${dateStr}T${oldTime}` })
-        await logActivity('rescheduled meeting', item.data.title, item.data.projectId || null)
+        await logActivity(
+          'rescheduled meeting',
+          item.data.title,
+          item.data.visibility === 'project' ? item.data.projectId || null : null
+        )
       } else if (item.type === 'task') {
         await updateDoc(doc(db, 'tasks', item.id), { date: dateStr })
         await logActivity('moved task to', dateStr, item.data.projectId || null)
@@ -162,7 +142,11 @@ export default function CalendarPage() {
       onConfirm: async () => {
         try {
           await deleteDoc(doc(db, type === 'task' ? 'tasks' : 'meetings', id))
-          await logActivity(`deleted ${type}`, targetItem ? targetItem.title : id, targetItem?.projectId || null)
+          await logActivity(
+            `deleted ${type}`,
+            targetItem ? targetItem.title : id,
+            type === 'task' || targetItem?.visibility === 'project' ? targetItem?.projectId || null : null
+          )
         } catch (err) {
           console.error(err)
         }
@@ -196,6 +180,8 @@ export default function CalendarPage() {
         title: newItemTitle.trim(),
         completed: false,
         userId: user.uid,
+        createdBy: user.uid,
+        createdByName: userName,
         date: targetDate,
         projectId: newItemProject || null,
         projectName: pName,
@@ -249,12 +235,12 @@ export default function CalendarPage() {
   return (
     <div className="flex flex-col gap-4 md:h-[calc(100vh-4.5rem)] relative">
       {/* Mobile Top Pill Header */}
-      <div className="md:hidden cut-box grain-surface rounded-full px-4 py-2.5 flex items-center justify-between gap-2">
+      <div className="md:hidden cut-box rounded-full px-4 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+          <span className="text-[14px] font-medium text-[#20201F] dark:text-[#F3F3EE] truncate">
             {MONTH_NAMES[month]} {year}
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#B47A9A] text-[11px] font-mono-tabular shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#30242F] dark:text-[#A1A19A] text-[11px] font-mono-tabular shrink-0">
             {monthEventCount}
           </span>
         </div>
@@ -268,7 +254,7 @@ export default function CalendarPage() {
               className={cn(
                 'px-2.5 py-1 text-[12px] font-medium rounded-full transition-colors cursor-pointer',
                 viewMode === mode
-                  ? 'bg-[#171717] text-white dark:bg-[#ededed] dark:text-[#141415]'
+                  ? 'bg-[#20201F] text-white dark:bg-[#F3F3EE] dark:text-[#151514]'
                   : 'text-[#525252] dark:text-[#a1a1a6]'
               )}
             >
@@ -283,13 +269,13 @@ export default function CalendarPage() {
         <>
           {/* Mobile Clean Calendar Card */}
           <div className="md:hidden flex flex-col gap-4">
-            <div className="rounded-2xl bg-white dark:bg-[#0B0E1A] border border-[#2C1B2F]/12 dark:border-[#B47A9A]/15 p-4 flex flex-col gap-3.5">
+            <div className="rounded-2xl bg-white dark:bg-[#20201F] border border-[#30242F]/12 dark:border-[#A1A19A]/15 p-4 flex flex-col gap-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-[#16131A] dark:text-[#F3E9EC]">
+                  <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
                     {MONTH_NAMES[month]}
                   </h1>
-                  <p className="text-[12px] font-mono-tabular text-[#6A5F72] dark:text-[#8E8A98]">
+                  <p className="text-[12px] font-mono-tabular text-[#686861] dark:text-[#9A9A93]">
                     {year}
                   </p>
                 </div>
@@ -299,7 +285,7 @@ export default function CalendarPage() {
                     type="button"
                     onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
                     aria-label="Previous month"
-                    className="w-8 h-8 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B] flex items-center justify-center text-[#4A4150] dark:text-[#8E8A98] cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-[#ECECE8] dark:bg-[#292926] flex items-center justify-center text-[#585853] dark:text-[#9A9A93] cursor-pointer"
                   >
                     <ChevronLeft size={15} strokeWidth={1.5} />
                   </button>
@@ -309,7 +295,7 @@ export default function CalendarPage() {
                       setCurrentDate(new Date())
                       setSelectedDate(todayStr)
                     }}
-                    className="h-8 px-2.5 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B] text-[12px] font-medium text-[#16131A] dark:text-[#F3E9EC] cursor-pointer"
+                    className="h-8 px-2.5 rounded-lg bg-[#ECECE8] dark:bg-[#292926] text-[12px] font-medium text-[#20201F] dark:text-[#F3F3EE] cursor-pointer"
                   >
                     Today
                   </button>
@@ -317,7 +303,7 @@ export default function CalendarPage() {
                     type="button"
                     onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
                     aria-label="Next month"
-                    className="w-8 h-8 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B] flex items-center justify-center text-[#4A4150] dark:text-[#8E8A98] cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-[#ECECE8] dark:bg-[#292926] flex items-center justify-center text-[#585853] dark:text-[#9A9A93] cursor-pointer"
                   >
                     <ChevronRight size={15} strokeWidth={1.5} />
                   </button>
@@ -328,7 +314,7 @@ export default function CalendarPage() {
                 {DAY_NAMES.map((d) => (
                   <div
                     key={d}
-                    className="py-1 text-[11px] font-medium text-[#6A5F72] dark:text-[#8E8A98]"
+                    className="py-1 text-[11px] font-medium text-[#686861] dark:text-[#9A9A93]"
                   >
                     {d.slice(0, 2)}
                   </div>
@@ -353,16 +339,16 @@ export default function CalendarPage() {
                         className={cn(
                           'w-9 h-9 rounded-xl text-[13px] font-mono-tabular flex flex-col items-center justify-center relative transition-colors cursor-pointer',
                           isSelected
-                            ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
+                            ? 'bg-[#5E3A5C] text-[#F3F3EE] font-medium'
                             : hasItems
-                              ? 'bg-[#EFEAEF] dark:bg-[#15192B] text-[#16131A] dark:text-[#F3E9EC]'
-                              : 'text-[#4A4150] dark:text-[#8E8A98]',
-                          !isSelected && isToday && 'ring-1 ring-[#B47A9A]/70'
+                              ? 'bg-[#ECECE8] dark:bg-[#292926] text-[#20201F] dark:text-[#F3F3EE]'
+                              : 'text-[#585853] dark:text-[#9A9A93]',
+                          !isSelected && isToday && 'ring-1 ring-[#A1A19A]/70'
                         )}
                       >
                         <span>{day}</span>
                         {hasItems && !isSelected && (
-                          <span className="w-1 h-1 rounded-full bg-[#5E3A5C] dark:bg-[#B47A9A] absolute bottom-1" />
+                          <span className="w-1 h-1 rounded-full bg-[#5E3A5C] dark:bg-[#A1A19A] absolute bottom-1" />
                         )}
                       </button>
                     </div>
@@ -370,17 +356,17 @@ export default function CalendarPage() {
                 })}
               </div>
 
-              <div className="pt-3 border-t border-[#2C1B2F]/10 dark:border-[#B47A9A]/14 flex items-center justify-between gap-3">
+              <div className="pt-3 border-t border-[#30242F]/10 dark:border-[#A1A19A]/14 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-4 min-w-0">
                   <div>
-                    <div className="text-[11px] text-[#6A5F72] dark:text-[#8E8A98]">Selected</div>
-                    <div className="text-[13px] font-mono-tabular font-medium text-[#16131A] dark:text-[#F3E9EC]">
+                    <div className="text-[11px] text-[#686861] dark:text-[#9A9A93]">Selected</div>
+                    <div className="text-[13px] font-mono-tabular font-medium text-[#20201F] dark:text-[#F3F3EE]">
                       {activeDate}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-[#6A5F72] dark:text-[#8E8A98]">Schedule</div>
-                    <div className="text-[13px] font-mono-tabular font-medium text-[#16131A] dark:text-[#F3E9EC]">
+                    <div className="text-[11px] text-[#686861] dark:text-[#9A9A93]">Schedule</div>
+                    <div className="text-[13px] font-mono-tabular font-medium text-[#20201F] dark:text-[#F3F3EE]">
                       {activeTasks.length}t · {activeMeetings.length}m
                     </div>
                   </div>
@@ -402,10 +388,10 @@ export default function CalendarPage() {
             {mobileAddOpen && (
               <form
                 onSubmit={handleAddTask}
-                className="cut-box grain-surface rounded-[22px] p-4 flex flex-col gap-3"
+                className="cut-box rounded-[22px] p-4 flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-medium text-[#171717] dark:text-[#ededed]">
+                  <span className="text-[13px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
                     New task · {formatSelectedDate(activeDate)}
                   </span>
                   <button
@@ -422,7 +408,7 @@ export default function CalendarPage() {
                   value={newItemTitle}
                   onChange={(e) => setNewItemTitle(e.target.value)}
                   placeholder="Task title"
-                  className="h-9 px-3 rounded-lg text-[13px] bg-white/80 dark:bg-[#141415]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
+                  className="h-9 px-3 rounded-lg text-[13px] bg-white/80 dark:bg-[#151514]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
                 <div className="flex gap-2">
                   <Select
@@ -443,9 +429,9 @@ export default function CalendarPage() {
             )}
 
             {/* Mobile Selected Day Schedule */}
-            <div className="cut-box grain-surface rounded-[22px] p-4 flex flex-col gap-3">
+            <div className="cut-box rounded-[22px] p-4 flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-[#171717] dark:text-[#ededed]">
+                <span className="text-[13px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
                   {formatSelectedDate(activeDate)}
                 </span>
                 <span className="text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
@@ -465,7 +451,7 @@ export default function CalendarPage() {
                       className="px-3 py-2.5 rounded-xl bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-[#2C1B2F] dark:text-[#B47A9A] truncate">
+                        <div className="text-[13px] font-medium text-[#30242F] dark:text-[#A1A19A] truncate">
                           {m.title}
                         </div>
                         <div className="text-[11px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
@@ -487,7 +473,7 @@ export default function CalendarPage() {
                   {activeTasks.map((t) => (
                     <div
                       key={t.id}
-                      className="px-3 py-2.5 rounded-xl bg-white/60 dark:bg-[#141415]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2"
+                      className="px-3 py-2.5 rounded-xl bg-white/60 dark:bg-[#151514]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2"
                     >
                       <button
                         type="button"
@@ -504,7 +490,7 @@ export default function CalendarPage() {
                             'text-[13px] truncate',
                             t.completed
                               ? 'line-through text-[#737373] dark:text-[#85858b]'
-                              : 'text-[#171717] dark:text-[#ededed]'
+                              : 'text-[#20201F] dark:text-[#F3F3EE]'
                           )}
                         >
                           {t.title}
@@ -529,10 +515,10 @@ export default function CalendarPage() {
 
           {/* Desktop 2-Column Bento Calendar */}
           <div className="hidden md:flex flex-1 min-h-0 gap-4">
-            <div className="flex-1 min-w-0 cut-box grain-surface rounded-[24px] p-5 flex flex-col gap-4 overflow-hidden">
+            <div className="flex-1 min-w-0 cut-box rounded-[24px] p-5 flex flex-col gap-4 overflow-hidden">
               <div className="flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3">
-                  <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+                  <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
                     {MONTH_NAMES[month]} {year}
                   </h1>
                   <div className="flex items-center gap-1">
@@ -550,7 +536,7 @@ export default function CalendarPage() {
                         setCurrentDate(new Date())
                         setSelectedDate(todayStr)
                       }}
-                      className="h-8 px-3 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-[12px] font-medium text-[#171717] dark:text-[#ededed] transition-colors cursor-pointer"
+                      className="h-8 px-3 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.1] text-[12px] font-medium text-[#20201F] dark:text-[#F3F3EE] transition-colors cursor-pointer"
                     >
                       Today
                     </button>
@@ -574,8 +560,8 @@ export default function CalendarPage() {
                       className={cn(
                         'px-3.5 py-1 text-[12px] font-medium rounded-full transition-colors cursor-pointer',
                         viewMode === mode
-                          ? 'bg-white dark:bg-[#19191b] text-[#171717] dark:text-[#ededed] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                          : 'text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed]'
+                          ? 'bg-white dark:bg-[#20201F] text-[#20201F] dark:text-[#F3F3EE] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                          : 'text-[#525252] dark:text-[#a1a1a6] hover:text-[#20201F] dark:hover:text-[#F3F3EE]'
                       )}
                     >
                       {mode === 'month' ? 'Month' : 'Agenda'}
@@ -615,8 +601,8 @@ export default function CalendarPage() {
                       className={cn(
                         'rounded-[14px] p-2 cursor-pointer transition-all flex flex-col min-h-[86px] border',
                         isSelected
-                          ? 'bg-white/85 dark:bg-[#232325]/90 border-[#5E3A5C]/60 shadow-[0_4px_16px_-6px_rgba(35,83,71,0.32)]'
-                          : 'bg-white/55 dark:bg-[#19191b]/55 border-black/[0.05] dark:border-white/[0.06] hover:bg-white/80 dark:hover:bg-[#232325]/70'
+                          ? 'bg-white/85 dark:bg-[#292926]/90 border-[#5E3A5C]/60 shadow-[0_4px_16px_-6px_rgba(35,83,71,0.32)]'
+                          : 'bg-white/55 dark:bg-[#20201F]/55 border-black/[0.05] dark:border-white/[0.06] hover:bg-white/80 dark:hover:bg-[#292926]/70'
                       )}
                     >
                       <div className="flex items-center justify-between mb-1.5">
@@ -624,9 +610,9 @@ export default function CalendarPage() {
                           className={cn(
                             'text-[12px] font-mono-tabular w-6 h-6 flex items-center justify-center rounded-full',
                             isToday
-                              ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
+                              ? 'bg-[#5E3A5C] text-[#F3F3EE] font-medium'
                               : isSelected
-                                ? 'text-[#2C1B2F] dark:text-[#B47A9A] font-semibold'
+                                ? 'text-[#30242F] dark:text-[#A1A19A] font-semibold'
                                 : 'text-[#525252] dark:text-[#a1a1a6]'
                           )}
                         >
@@ -644,7 +630,7 @@ export default function CalendarPage() {
                             }
                             onClick={(e) => e.stopPropagation()}
                             title={meeting.title}
-                            className="text-[11px] px-1.5 py-0.5 rounded-md bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#B47A9A] font-medium truncate cursor-grab active:cursor-grabbing"
+                            className="text-[11px] px-1.5 py-0.5 rounded-md bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#30242F] dark:text-[#A1A19A] font-medium truncate cursor-grab active:cursor-grabbing"
                           >
                             {meeting.title}
                           </div>
@@ -663,7 +649,7 @@ export default function CalendarPage() {
                               'text-[11px] px-1.5 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/[0.07] truncate cursor-grab active:cursor-grabbing',
                               task.completed
                                 ? 'line-through text-[#737373] dark:text-[#85858b]'
-                                : 'text-[#171717] dark:text-[#ededed]'
+                                : 'text-[#20201F] dark:text-[#F3F3EE]'
                             )}
                           >
                             {task.title}
@@ -682,24 +668,24 @@ export default function CalendarPage() {
               notchWidth={56}
               notchHeight={48}
               notch={
-                <span className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[12px] font-mono-tabular font-medium flex items-center justify-center">
+                <span className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3F3EE] text-[12px] font-mono-tabular font-medium flex items-center justify-center">
                   {activeDayNumber}
                 </span>
               }
-              contentClassName="p-5 h-full flex flex-col gap-4 grain-surface overflow-y-auto no-scrollbar"
+              contentClassName="p-5 h-full flex flex-col gap-4 overflow-y-auto no-scrollbar"
             >
               <div className="pr-14">
                 <span className="text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
                   Selected day
                 </span>
-                <h2 className="text-[16px] font-semibold text-[#171717] dark:text-[#ededed]">
+                <h2 className="text-[16px] font-semibold text-[#20201F] dark:text-[#F3F3EE]">
                   {formatSelectedDate(activeDate)}
                 </h2>
               </div>
 
               <form
                 onSubmit={handleAddTask}
-                className="flex flex-col gap-2.5 bg-white/60 dark:bg-[#141415]/60 p-3.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.07]"
+                className="flex flex-col gap-2.5 bg-white/60 dark:bg-[#151514]/60 p-3.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.07]"
               >
                 <span className="text-[12px] font-medium text-[#525252] dark:text-[#a1a1a6]">
                   Add deadline
@@ -710,7 +696,7 @@ export default function CalendarPage() {
                   value={newItemTitle}
                   onChange={(e) => setNewItemTitle(e.target.value)}
                   placeholder="Task title"
-                  className="h-9 px-3 rounded-lg text-[13px] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
+                  className="h-9 px-3 rounded-lg text-[13px] bg-white dark:bg-[#20201F] border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
                 <Select
                   value={newItemProject}
@@ -743,7 +729,7 @@ export default function CalendarPage() {
                           className="p-3 rounded-xl bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 flex items-center justify-between gap-2 group"
                         >
                           <div className="min-w-0">
-                            <div className="text-[13px] font-medium text-[#2C1B2F] dark:text-[#B47A9A] truncate">
+                            <div className="text-[13px] font-medium text-[#30242F] dark:text-[#A1A19A] truncate">
                               {m.title}
                             </div>
                             <div className="text-[12px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
@@ -777,7 +763,7 @@ export default function CalendarPage() {
                       {activeTasks.map((t) => (
                         <div
                           key={t.id}
-                          className="p-3 rounded-xl bg-white/60 dark:bg-[#141415]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 group"
+                          className="p-3 rounded-xl bg-white/60 dark:bg-[#151514]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 group"
                         >
                           <button
                             type="button"
@@ -795,7 +781,7 @@ export default function CalendarPage() {
                                   'text-[13px] font-medium truncate',
                                   t.completed
                                     ? 'line-through text-[#737373] dark:text-[#85858b]'
-                                    : 'text-[#171717] dark:text-[#ededed]'
+                                    : 'text-[#20201F] dark:text-[#F3F3EE]'
                                 )}
                               >
                                 {t.title}
@@ -827,9 +813,9 @@ export default function CalendarPage() {
           </div>
         </>
       ) : (
-        <div className="cut-box grain-surface rounded-[24px] flex-1 overflow-y-auto p-5 md:p-6">
+        <div className="cut-box rounded-[24px] flex-1 overflow-y-auto p-5 md:p-6">
           <div className="hidden md:flex items-center justify-between mb-5">
-            <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+            <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
               Agenda
             </h1>
             <div className="flex bg-black/[0.04] dark:bg-white/[0.06] rounded-full p-0.5 border border-black/[0.06] dark:border-white/[0.06]">
@@ -841,8 +827,8 @@ export default function CalendarPage() {
                   className={cn(
                     'px-3.5 py-1 text-[12px] font-medium rounded-full transition-colors cursor-pointer',
                     viewMode === mode
-                      ? 'bg-white dark:bg-[#19191b] text-[#171717] dark:text-[#ededed] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                      : 'text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed]'
+                      ? 'bg-white dark:bg-[#20201F] text-[#20201F] dark:text-[#F3F3EE] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                      : 'text-[#525252] dark:text-[#a1a1a6] hover:text-[#20201F] dark:hover:text-[#F3F3EE]'
                   )}
                 >
                   {mode === 'month' ? 'Month' : 'Agenda'}
@@ -868,7 +854,7 @@ export default function CalendarPage() {
                     {dayMeetings.map((meeting) => (
                       <div
                         key={meeting.id}
-                        className="px-3 py-2 rounded-lg bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#B47A9A] text-[13px] font-medium flex items-center justify-between gap-2"
+                        className="px-3 py-2 rounded-lg bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#30242F] dark:text-[#A1A19A] text-[13px] font-medium flex items-center justify-between gap-2"
                       >
                         <span className="truncate">{meeting.title}</span>
                         <span className="text-[12px] font-mono-tabular shrink-0">
@@ -897,7 +883,7 @@ export default function CalendarPage() {
                               'text-[13px] truncate',
                               task.completed
                                 ? 'line-through text-[#737373] dark:text-[#85858b]'
-                                : 'text-[#171717] dark:text-[#ededed]'
+                                : 'text-[#20201F] dark:text-[#F3F3EE]'
                             )}
                           >
                             {task.title}

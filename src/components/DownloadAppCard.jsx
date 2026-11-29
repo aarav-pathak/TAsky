@@ -4,6 +4,7 @@ import { NotchCard, TaskFlowMark } from '../design'
 import { cn } from '../lib/utils'
 
 const HIDE_KEY = 'taskflow_hide_apk_card'
+const APK_URL = import.meta.env.VITE_ANDROID_APK_URL
 
 export default function DownloadAppCard({ dismissible = false, className }) {
   const isNative =
@@ -18,7 +19,7 @@ export default function DownloadAppCard({ dismissible = false, className }) {
     }
   })
 
-  if (isNative || dismissed) return null
+  if (isNative || dismissed || !APK_URL) return null
 
   const handleDismiss = () => {
     setDismissed(true)
@@ -35,18 +36,18 @@ export default function DownloadAppCard({ dismissible = false, className }) {
       notchWidth={96}
       notchHeight={42}
       notch={
-        <span className="px-3 h-7 rounded-full bg-[#171717] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.1] text-[#ededed] text-[11px] font-mono-tabular font-medium inline-flex items-center gap-1.5">
+        <span className="px-3 h-7 rounded-full bg-[#20201F] dark:bg-[#292926] border border-black/[0.08] dark:border-white/[0.1] text-[#F3F3EE] text-[11px] font-mono-tabular font-medium inline-flex items-center gap-1.5">
           <Smartphone size={12} strokeWidth={1.6} aria-hidden="true" />
           <span>ANDROID</span>
         </span>
       }
       className={cn('w-full', className)}
-      contentClassName="grain-surface p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      contentClassName="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
     >
       <div className="flex items-start sm:items-center gap-3.5 pr-20 sm:pr-4">
         <TaskFlowMark size={38} className="rounded-xl" />
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#171717] dark:text-[#ededed]">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#20201F] dark:text-[#F3F3EE]">
             Get TaskFlow for Android
           </h2>
           <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-0.5 leading-snug">
@@ -57,13 +58,13 @@ export default function DownloadAppCard({ dismissible = false, className }) {
 
       <div className="flex items-center gap-2 shrink-0 sm:pr-24">
         <a
-          href="/TaskFlow.apk"
+          href={APK_URL}
           download="TaskFlow.apk"
-          className="h-9 px-4 rounded-lg bg-[#5E3A5C] text-[#F3E9EC] text-[13px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#7A4D78] transition-colors"
+          className="h-9 px-4 rounded-lg bg-[#5E3A5C] text-[#F3F3EE] text-[13px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#7A4D78] transition-colors"
         >
           <Download size={15} strokeWidth={1.6} aria-hidden="true" />
           <span>Download APK</span>
-          <span className="text-[11px] font-mono-tabular opacity-75">8.4 MB</span>
+          <span className="text-[11px] font-mono-tabular opacity-75">15 MB</span>
         </a>
 
         {dismissible && (
@@ -71,7 +72,7 @@ export default function DownloadAppCard({ dismissible = false, className }) {
             type="button"
             onClick={handleDismiss}
             aria-label="Dismiss Android app download card"
-            className="w-9 h-9 rounded-xl border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-center text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-xl border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-center text-[#737373] dark:text-[#85858b] hover:text-[#20201F] dark:hover:text-[#F3F3EE] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
           >
             <X size={15} strokeWidth={1.6} />
           </button>

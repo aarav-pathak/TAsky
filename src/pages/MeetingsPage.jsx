@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react'
+import { GoogleAuthProvider, linkWithPopup, reauthenticateWithPopup } from 'firebase/auth'
 import { db } from '../lib/firebase'
+import { scopedQueries, subscribeToQueries, useAccessibleProjects, useUserScopedList } from '../lib/firestoreQueries'
 import {
   collection,
-  query,
-  onSnapshot,
   addDoc,
   serverTimestamp,
-  orderBy,
   deleteDoc,
   doc,
 } from 'firebase/firestore'
@@ -38,11 +37,13 @@ function normalizeUrl(url) {
 }
 
 export default function MeetingsPage() {
-  const { user } = useAuth()
-  const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
+  const { user, profile } = useAuth()
+  const userId = user?.uid
+  const userName = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Unknown'
 
-  const [meetings, setMeetings] = useState([])
-  const [projects, setProjects] = useState([])
+  const [meetings, setMeetings] = useUserScopedList(user?.uid)
+  const projects = useAccessibleProjects(db, user)
+  const projectIdsKey = projects.map((project) => project.id).sort().join(',')
   const [title, setTitle] = useState('')
   const [dateTime, setDateTime] = useState('')
   const [link, setLink] = useState('')
@@ -50,41 +51,25 @@ export default function MeetingsPage() {
   const [visibility, setVisibility] = useState('private')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const [linkHint, setLinkHint] = useState('')
+  const [generatingMeet, setGeneratingMeet] = useState(false)
+  const [googleEventId, setGoogleEventId] = useState('')
+  const [googleEventMeta, setGoogleEventMeta] = useState('')
+  const [googleMeetUrl, setGoogleMeetUrl] = useState('')
   const [confirmAction, setConfirmAction] = useState(null)
 
   useEffect(() => {
-    if (!user) return
-
-    const unsubMeetings = onSnapshot(
-      query(collection(db, 'meetings'), orderBy('dateTime', 'asc')),
-      (snapshot) => {
-        const meetingsData = []
-        snapshot.forEach((d) => {
-          meetingsData.push({ id: d.id, ...d.data() })
-        })
+    if (!userId) return
+    const unsubMeetings = subscribeToQueries(
+      scopedQueries(db, 'meetings', userId, projectIdsKey ? projectIdsKey.split(',') : [], { kind: 'meetings' }),
+      (documents) => {
+        const meetingsData = documents.map((d) => ({ id: d.id, ...d.data() }))
+        meetingsData.sort((a, b) => new Date(a.dateTime || 0) - new Date(b.dateTime || 0))
         setMeetings(meetingsData)
       }
     )
-
-    const unsubProjects = onSnapshot(query(collection(db, 'projects')), (snapshot) => {
-      const projData = []
-      const userEmail = user.email?.toLowerCase()
-      snapshot.forEach((d) => {
-        const data = d.data()
-        const isLeader = data.leaderId === user.uid
-        const isMember = data.members?.some(
-          (m) => m.uid === user.uid || (userEmail && m.email?.toLowerCase() === userEmail)
-        )
-        if (isLeader || isMember) projData.push({ id: d.id, ...data })
-      })
-      setProjects(projData)
-    })
-
-    return () => {
-      unsubMeetings()
-      unsubProjects()
-    }
-  }, [user])
+    return unsubMeetings
+  }, [userId, projectIdsKey, setMeetings])
 
   const logActivity = async (action, target, projectId = null, entityId = null) => {
     try {
@@ -96,6 +81,7 @@ export default function MeetingsPage() {
         action,
         target,
         projectId,
+        visibility: projectId ? 'project' : 'private',
         timestamp: serverTimestamp(),
       })
     } catch (err) {
@@ -112,7 +98,11 @@ export default function MeetingsPage() {
         const meeting = meetings.find((m) => m.id === id)
         try {
           await deleteDoc(doc(db, 'meetings', id))
-          await logActivity('deleted a meeting', meeting ? meeting.title : 'Meeting', meeting?.projectId || null)
+          await logActivity(
+            'deleted a meeting',
+            meeting ? meeting.title : 'Meeting',
+            meeting?.visibility === 'project' ? meeting.projectId || null : null
+          )
         } catch (err) {
           console.error(err)
         }
@@ -126,6 +116,100 @@ export default function MeetingsPage() {
     if (m.projectId && projectIds.has(m.projectId)) return true
     return false
   })
+
+  const handleGenerateMeet = async () => {
+    if (generatingMeet) return
+    if (!title.trim() || !dateTime || Number.isNaN(new Date(dateTime).getTime())) {
+      setFormError('Enter a meeting title and date/time before creating a Google Meet.')
+      return
+    }
+
+    setGeneratingMeet(true)
+    setFormError('')
+    try {
+      const provider = new GoogleAuthProvider()
+      provider.addScope('https://www.googleapis.com/auth/calendar.events')
+      provider.setCustomParameters({ prompt: 'consent' })
+      const hasGoogleProvider = user.providerData.some((entry) => entry.providerId === 'google.com')
+      const authResult = hasGoogleProvider
+        ? await reauthenticateWithPopup(user, provider)
+        : await linkWithPopup(user, provider)
+      const token = GoogleAuthProvider.credentialFromResult(authResult)?.accessToken
+      if (!token) throw new Error('Google did not return Calendar access. Try signing in to Google again.')
+
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+      const start = new Date(dateTime)
+      const end = new Date(start.getTime() + 30 * 60_000)
+      const request = async (url, options = {}) => {
+        const response = await fetch(url, {
+          ...options,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...options.headers,
+          },
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) {
+          throw new Error(data.error?.message || 'Google Calendar could not create the meeting.')
+        }
+        return data
+      }
+
+      let eventId = googleEventId
+      const eventData = {
+        summary: title.trim(),
+        start: { dateTime: start.toISOString(), timeZone },
+        end: { dateTime: end.toISOString(), timeZone },
+        ...(!eventId
+          ? {
+              conferenceData: {
+                createRequest: {
+                  requestId: crypto.randomUUID(),
+                  conferenceSolutionKey: { type: 'hangoutsMeet' },
+                },
+              },
+            }
+          : {}),
+      }
+      const event = await request(
+        eventId
+          ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}?conferenceDataVersion=1`
+          : 'https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1',
+        { method: eventId ? 'PATCH' : 'POST', body: JSON.stringify(eventData) }
+      )
+      if (!eventId) {
+        eventId = event.id
+        setGoogleEventId(eventId)
+      }
+
+      let meetUrl = ''
+      for (let attempt = 0; attempt < 10 && !meetUrl; attempt += 1) {
+        const event = await request(
+          `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`
+        )
+        meetUrl = event.hangoutLink || event.conferenceData?.entryPoints?.find((entry) => entry.entryPointType === 'video')?.uri || ''
+        if (!meetUrl && attempt < 9) await new Promise((resolve) => setTimeout(resolve, 1000))
+      }
+      if (!meetUrl) throw new Error('The calendar event was created, but Google has not returned its Meet link yet. Try Generate again.')
+
+      setLink(meetUrl)
+      setGoogleMeetUrl(meetUrl)
+      setGoogleEventMeta(`${title.trim()}|${dateTime}`)
+      setLinkHint('Google Meet room created and its link added here.')
+      try {
+        await navigator.clipboard.writeText(meetUrl)
+        setLinkHint('Google Meet room created. Its link is in the form and copied to your clipboard.')
+      } catch {
+        setLinkHint('Google Meet room created and its link added here. Copy it from the field if needed.')
+      }
+    } catch (error) {
+      console.error('Google Meet generation failed:', error)
+      setFormError(error?.message || 'Could not create the Google Meet room.')
+    } finally {
+      setGeneratingMeet(false)
+    }
+  }
 
   const handleSchedule = async (e) => {
     e.preventDefault()
@@ -151,10 +235,33 @@ export default function MeetingsPage() {
       setFormError('Please provide a meeting link.')
       return
     }
+    let parsedLink
+    try {
+      parsedLink = new URL(normalizeUrl(cleanLink))
+    } catch {
+      setFormError('Please enter a valid meeting URL.')
+      return
+    }
+    if (!['https:', 'http:'].includes(parsedLink.protocol)) {
+      setFormError('Meeting links must use HTTP or HTTPS.')
+      return
+    }
+    if (
+      (parsedLink.hostname === 'meet.google.com' && parsedLink.pathname === '/new') ||
+      (parsedLink.hostname === 'zoom.us' && parsedLink.pathname.startsWith('/start')) ||
+      (parsedLink.hostname === 'teams.microsoft.com' && parsedLink.pathname.endsWith('/new'))
+    ) {
+      setFormError('Open the meeting service, create the room, then paste its room link here.')
+      return
+    }
+    if (googleEventId && cleanLink === googleMeetUrl && googleEventMeta !== `${cleanTitle}|${dateTime}`) {
+      setFormError('Generate the Google Meet again to update its calendar event for this title and time.')
+      return
+    }
 
     const selectedProjectInfo = projects.find((p) => p.id === selectedProjectId)
     const pName = selectedProjectInfo ? selectedProjectInfo.title : 'General'
-    const effectiveVisibility = selectedProjectId && visibility === 'private' ? 'project' : visibility
+    const effectiveVisibility = visibility
 
     setSubmitting(true)
     try {
@@ -165,17 +272,27 @@ export default function MeetingsPage() {
         userId: user.uid,
         userName,
         workspaceId: user.uid,
+        googleCalendarEventId: cleanLink === googleMeetUrl ? googleEventId || null : null,
         projectId: selectedProjectId || null,
         projectName: pName,
         visibility: effectiveVisibility,
         createdAt: serverTimestamp(),
       })
 
-      await logActivity('scheduled a meeting for', `${cleanTitle} (${pName})`, selectedProjectId || null, meetingRef.id)
+      await logActivity(
+        'scheduled a meeting for',
+        `${cleanTitle} (${pName})`,
+        effectiveVisibility === 'project' ? selectedProjectId || null : null,
+        meetingRef.id
+      )
 
       setTitle('')
       setDateTime('')
       setLink('')
+      setLinkHint('')
+      setGoogleEventId('')
+      setGoogleEventMeta('')
+      setGoogleMeetUrl('')
       setSelectedProjectId('')
       setVisibility('private')
     } catch (error) {
@@ -197,7 +314,7 @@ export default function MeetingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#171717] dark:text-[#ededed]">
+      <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#20201F] dark:text-[#F3F3EE]">
         Meetings
       </h1>
 
@@ -211,9 +328,9 @@ export default function MeetingsPage() {
             <Video size={15} strokeWidth={1.5} />
           </span>
         }
-        contentClassName="grain-surface p-6"
+        contentClassName="p-6"
       >
-        <h2 className="text-[16px] font-medium text-[#171717] dark:text-[#ededed] mb-4 pr-14">
+        <h2 className="text-[16px] font-medium text-[#20201F] dark:text-[#F3F3EE] mb-4 pr-14">
           Schedule meeting
         </h2>
 
@@ -231,7 +348,7 @@ export default function MeetingsPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Weekly sync"
                 autoComplete="off"
-                className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
+                className="h-10 px-3 rounded-lg text-[14px] bg-[#F7F7F4] dark:bg-[#292926] border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
               />
             </div>
 
@@ -270,7 +387,6 @@ export default function MeetingsPage() {
                   options={[
                     { value: 'private', label: 'Private' },
                     ...(selectedProjectId ? [{ value: 'project', label: 'Project team' }] : []),
-                    { value: 'public', label: 'Public' },
                   ]}
                 />
               </div>
@@ -303,7 +419,7 @@ export default function MeetingsPage() {
                   onChange={(e) => setLink(e.target.value)}
                   placeholder="https://meet.google.com/..."
                   autoComplete="off"
-                  className="h-10 w-full pl-9 pr-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
+                  className="h-10 w-full pl-9 pr-3 rounded-lg text-[14px] bg-[#F7F7F4] dark:bg-[#292926] border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
               </div>
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -316,16 +432,22 @@ export default function MeetingsPage() {
                     key={preset.label}
                     type="button"
                     onClick={() => {
-                      setLink(preset.url)
-                      window.open(preset.url, '_blank', 'noopener,noreferrer')
+                      if (preset.label === 'Google Meet') {
+                        handleGenerateMeet()
+                      } else {
+                        setLinkHint(`Create the room in ${preset.label}, then paste its meeting link above.`)
+                        window.open(preset.url, '_blank', 'noopener,noreferrer')
+                      }
                     }}
-                    className="h-7 px-2.5 rounded-md text-[12px] font-medium bg-[#f4f4f5] dark:bg-[#232325] text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed] border border-black/[0.06] dark:border-white/[0.06] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    disabled={generatingMeet}
+                    className="h-7 px-2.5 rounded-md text-[12px] font-medium bg-[#ECECE8] dark:bg-[#292926] text-[#525252] dark:text-[#a1a1a6] hover:text-[#20201F] dark:hover:text-[#F3F3EE] border border-black/[0.06] dark:border-white/[0.06] inline-flex items-center gap-1 transition-colors cursor-pointer"
                   >
-                    <span>Create on {preset.label}</span>
-                    <ExternalLink size={11} strokeWidth={1.5} />
+                    <span>{preset.label === 'Google Meet' ? (generatingMeet ? 'Creating Meet…' : 'Generate Google Meet') : `Create on ${preset.label}`}</span>
+                    {preset.label !== 'Google Meet' && <ExternalLink size={11} strokeWidth={1.5} />}
                   </button>
                 ))}
               </div>
+              {linkHint && <p className="text-[12px] text-[#737373] dark:text-[#85858b]">{linkHint}</p>}
             </div>
           </div>
 
@@ -339,7 +461,7 @@ export default function MeetingsPage() {
             <Button
               type="submit"
               variant="accent"
-              disabled={!title.trim() || !dateTime || !link.trim() || submitting}
+              disabled={!title.trim() || !dateTime || !link.trim() || submitting || generatingMeet}
               className="h-10 px-5 w-full sm:w-auto"
             >
               {submitting ? 'Scheduling…' : 'Schedule meeting'}
@@ -351,7 +473,7 @@ export default function MeetingsPage() {
       {/* Meetings Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {visibleMeetings.length === 0 ? (
-          <div className="col-span-full bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] rounded-xl py-12 text-center text-[14px] text-[#737373] dark:text-[#85858b]">
+          <div className="col-span-full bg-white dark:bg-[#20201F] border border-black/[0.08] dark:border-white/[0.08] rounded-xl py-12 text-center text-[14px] text-[#737373] dark:text-[#85858b]">
             No upcoming meetings scheduled.
           </div>
         ) : (
@@ -370,17 +492,17 @@ export default function MeetingsPage() {
                       window.open(normalizeUrl(meeting.link), '_blank', 'noopener,noreferrer')
                     }
                     aria-label={`Join ${platform || 'meeting'}`}
-                    className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3E9EC] flex items-center justify-center hover:bg-[#2C1B2F] transition-colors cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3F3EE] flex items-center justify-center hover:bg-[#30242F] transition-colors cursor-pointer"
                   >
                     <ExternalLink size={14} strokeWidth={1.6} />
                   </button>
                 }
-                contentClassName="grain-surface p-5 flex flex-col gap-4 group"
+                contentClassName="p-5 flex flex-col gap-4 group"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3
-                      className="text-[16px] font-medium text-[#171717] dark:text-[#ededed] truncate"
+                      className="text-[16px] font-medium text-[#20201F] dark:text-[#F3F3EE] truncate"
                       title={meeting.title}
                     >
                       {meeting.title}
@@ -405,10 +527,10 @@ export default function MeetingsPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-3 p-3 rounded-lg bg-[#fafafa] dark:bg-[#141415] border border-black/[0.06] dark:border-white/[0.06]">
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-[#F7F7F4] dark:bg-[#151514] border border-black/[0.06] dark:border-white/[0.06]">
                   <Calendar size={16} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[13px] font-medium font-mono-tabular text-[#171717] dark:text-[#ededed]">
+                    <div className="text-[13px] font-medium font-mono-tabular text-[#20201F] dark:text-[#F3F3EE]">
                       {formatMeetingDate(meeting.dateTime)}
                     </div>
                     <div className="text-[12px] text-[#737373] dark:text-[#85858b] truncate">
@@ -423,11 +545,7 @@ export default function MeetingsPage() {
                     <span>{platform || 'Meeting link'}</span>
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[11px] font-mono-tabular">
-                    {meeting.visibility === 'public'
-                      ? 'Public'
-                      : meeting.visibility === 'project'
-                        ? 'Project'
-                        : 'Private'}
+                    {meeting.visibility === 'project' ? 'Project' : 'Private'}
                   </span>
                 </div>
               </NotchCard>

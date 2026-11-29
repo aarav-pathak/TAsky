@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { updateProfile } from 'firebase/auth'
-import { addDoc, arrayUnion, collection, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, arrayUnion, collection, doc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { db } from '../lib/firebase'
+import { createJoinCode } from '../lib/firestoreQueries'
 import { AVATARS, NotchCard, getAvatarById } from '../design'
 import { Button } from './ui/button'
 import { Select } from './ui/select'
@@ -60,15 +61,24 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
 
       let createdProjectId = null
       if (projectName.trim()) {
-        const joinCode = crypto.randomUUID().slice(0, 6).toUpperCase()
-        const projRef = await addDoc(collection(db, 'projects'), {
+        const joinCode = createJoinCode()
+        const projRef = doc(collection(db, 'projects'))
+        const batch = writeBatch(db)
+        batch.set(projRef, {
           title: projectName.trim(),
           leaderId: user.uid,
+          memberIds: [user.uid],
           joinCode,
           members: [{ uid: user.uid, email: user.email, designation: role || 'Project Lead' }],
           healthStatus: 'on_track',
           createdAt: serverTimestamp(),
         })
+        batch.set(doc(db, 'project_invites', joinCode), {
+          projectId: projRef.id,
+          workspaceId: user.uid,
+          createdAt: serverTimestamp(),
+        })
+        await batch.commit()
         createdProjectId = projRef.id
       }
 
@@ -114,7 +124,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         notchWidth={92}
         notchHeight={42}
         notch={
-          <span className="px-2.5 h-7 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-mono-tabular flex items-center justify-center">
+          <span className="px-2.5 h-7 rounded-full bg-[#5E3A5C] text-[#F3F3EE] text-[11px] font-mono-tabular flex items-center justify-center">
             Tour
           </span>
         }
@@ -123,14 +133,14 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pr-20">
           <div>
-            <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#16131A] dark:text-[#F3E9EC]">
+            <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
               Welcome to TaskFlow
             </h1>
-            <p className="text-[13px] text-[#6A5F72] dark:text-[#8E8A98] mt-0.5">
+            <p className="text-[13px] text-[#686861] dark:text-[#9A9A93] mt-0.5">
               Watch the 20-second launch film to unlock your workspace.
             </p>
           </div>
-          <div className="flex gap-1 p-1 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B]">
+          <div className="flex gap-1 p-1 rounded-lg bg-[#ECECE8] dark:bg-[#292926]">
             {[
               { id: 'film', label: 'Launch film' },
               { id: 'tour', label: 'App tour' },
@@ -142,8 +152,8 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
                 className={cn(
                   'h-7 px-3 rounded-md text-[12px] font-medium transition-colors cursor-pointer',
                   introTab === t.id
-                    ? 'bg-white dark:bg-[#0B0E1A] text-[#16131A] dark:text-[#F3E9EC]'
-                    : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC]'
+                    ? 'bg-white dark:bg-[#20201F] text-[#20201F] dark:text-[#F3F3EE]'
+                    : 'text-[#686861] dark:text-[#9A9A93] hover:text-[#20201F] dark:hover:text-[#F3F3EE]'
                 )}
               >
                 {t.label}
@@ -153,7 +163,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         </div>
 
         {introTab === 'film' ? (
-          <div className="w-full overflow-hidden rounded-xl border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 bg-black">
+          <div className="w-full overflow-hidden rounded-xl border border-[#30242F]/15 dark:border-[#A1A19A]/15 bg-black">
             <video
               src="/taskflow-launch.mp4"
               poster="/taskflow-launch.jpg"
@@ -173,7 +183,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         )}
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          <span className="text-[12px] text-[#6A5F72] dark:text-[#8E8A98]">
+          <span className="text-[12px] text-[#686861] dark:text-[#9A9A93]">
             {videoFinished ? 'Ready to enter your workspace.' : 'Plays automatically (20s)'}
           </span>
           <Button
@@ -197,12 +207,12 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
       notchWidth={82}
       notchHeight={42}
       notch={
-        <span className="px-2.5 h-7 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-mono-tabular flex items-center justify-center">
+        <span className="px-2.5 h-7 rounded-full bg-[#5E3A5C] text-[#F3F3EE] text-[11px] font-mono-tabular flex items-center justify-center">
           {step}/3
         </span>
       }
       className="w-full max-w-[440px]"
-      contentClassName="grain-surface p-6 sm:p-7 flex flex-col gap-5"
+      contentClassName="p-6 sm:p-7 flex flex-col gap-5"
     >
       {/* Progress Dots */}
       <div className="flex items-center gap-1.5 pr-16">
@@ -241,7 +251,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
           className="flex flex-col gap-4"
         >
           <div>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
               Set up your profile
             </h1>
             <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-1">
@@ -261,7 +271,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Aarav Pathak"
-              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#F7F7F4]/85 dark:bg-[#292926]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 
@@ -302,7 +312,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
                       'h-11 rounded-full flex items-center justify-center transition-all cursor-pointer',
                       av.bg,
                       active
-                        ? 'ring-2 ring-[#5E3A5C] dark:ring-[#F3E9EC] scale-[1.04]'
+                        ? 'ring-2 ring-[#5E3A5C] dark:ring-[#F3F3EE] scale-[1.04]'
                         : 'opacity-75 hover:opacity-100'
                     )}
                   >
@@ -329,7 +339,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
           className="flex flex-col gap-4"
         >
           <div>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
               Name your first project
             </h1>
             <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-1">
@@ -348,7 +358,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="Product Launch"
-              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#F7F7F4]/85 dark:bg-[#292926]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 
@@ -384,7 +394,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
           className="flex flex-col gap-4"
         >
           <div>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
               Invite a teammate
             </h1>
             <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-1">
@@ -402,17 +412,17 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="teammate@company.com"
-              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#F7F7F4]/85 dark:bg-[#292926]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 
           {/* Summary Recap */}
-          <div className="rounded-xl p-3.5 bg-white/60 dark:bg-[#141415]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center gap-3">
+          <div className="rounded-xl p-3.5 bg-white/60 dark:bg-[#151514]/60 border border-black/[0.06] dark:border-white/[0.07] flex items-center gap-3">
             <span className={cn('w-9 h-9 rounded-full flex items-center justify-center shrink-0', selectedAvatarObj.bg)}>
               {selectedAvatarObj.render(20)}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+              <div className="text-[13px] font-medium text-[#20201F] dark:text-[#F3F3EE] truncate">
                 {displayName.trim() || 'Member'} · {role}
               </div>
               <div className="text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b] truncate">

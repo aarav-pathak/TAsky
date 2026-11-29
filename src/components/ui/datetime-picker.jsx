@@ -155,12 +155,12 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
       aria-label="Choose date and time"
       style={isMobile ? undefined : { top: coords.top, left: coords.left, width: coords.width }}
       className={cn(
-        'bg-white dark:bg-[#0B0E1A] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/20 rounded-2xl shadow-[0_18px_44px_-10px_rgba(0,0,0,0.45)] overflow-hidden',
+        'bg-white dark:bg-[#20201F] border border-[#30242F]/15 dark:border-[#A1A19A]/20 rounded-2xl shadow-[0_18px_44px_-10px_rgba(0,0,0,0.45)] overflow-hidden',
         isMobile ? 'w-full max-w-[340px]' : 'fixed z-[9999]'
       )}
     >
-      <div className="flex items-center justify-between p-2.5 border-b border-[#2C1B2F]/10 dark:border-[#B47A9A]/14 bg-[#F7F4F6] dark:bg-[#00030E]">
-        <div className="flex gap-1 p-0.5 bg-white/80 dark:bg-[#0B0E1A] rounded-lg border border-[#2C1B2F]/10 dark:border-[#B47A9A]/12">
+      <div className="flex items-center justify-between p-2.5 border-b border-[#30242F]/10 dark:border-[#A1A19A]/14 bg-[#F7F7F4] dark:bg-[#151514]">
+        <div className="flex gap-1 p-0.5 bg-white/80 dark:bg-[#20201F] rounded-lg border border-[#30242F]/10 dark:border-[#A1A19A]/12">
           {['date', 'time'].map((tab) => (
             <button
               key={tab}
@@ -169,15 +169,15 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
               className={cn(
                 'px-3 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer',
                 mode === tab
-                  ? 'bg-[#5E3A5C] text-[#F3E9EC]'
-                  : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC]'
+                  ? 'bg-[#5E3A5C] text-[#F3F3EE]'
+                  : 'text-[#686861] dark:text-[#9A9A93] hover:text-[#20201F] dark:hover:text-[#F3F3EE]'
               )}
             >
               {tab === 'date' ? 'Date' : 'Time'}
             </button>
           ))}
         </div>
-        <span className="text-[12px] font-mono-tabular text-[#5E3A5C] dark:text-[#B47A9A] pr-1">
+        <span className="text-[12px] font-mono-tabular text-[#5E3A5C] dark:text-[#A1A19A] pr-1">
           {String(draftDate.getHours()).padStart(2, '0')}:{String(draftDate.getMinutes()).padStart(2, '0')}
         </span>
       </div>
@@ -190,18 +190,18 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
                 type="button"
                 onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
                 aria-label="Previous month"
-                className="p-1.5 rounded-md hover:bg-[#2C1B2F]/[0.08] dark:hover:bg-[#B47A9A]/[0.1] text-[#4A4150] dark:text-[#8E8A98] cursor-pointer"
+                className="p-1.5 rounded-md hover:bg-[#30242F]/[0.08] dark:hover:bg-[#A1A19A]/[0.1] text-[#585853] dark:text-[#9A9A93] cursor-pointer"
               >
                 <ChevronLeft size={16} strokeWidth={1.5} />
               </button>
-              <span className="text-[13px] font-medium text-[#16131A] dark:text-[#F3E9EC]">
+              <span className="text-[13px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
                 {MONTHS[viewDate.getMonth()]} {viewDate.getFullYear()}
               </span>
               <button
                 type="button"
                 onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))}
                 aria-label="Next month"
-                className="p-1.5 rounded-md hover:bg-[#2C1B2F]/[0.08] dark:hover:bg-[#B47A9A]/[0.1] text-[#4A4150] dark:text-[#8E8A98] cursor-pointer"
+                className="p-1.5 rounded-md hover:bg-[#30242F]/[0.08] dark:hover:bg-[#A1A19A]/[0.1] text-[#585853] dark:text-[#9A9A93] cursor-pointer"
               >
                 <ChevronRight size={16} strokeWidth={1.5} />
               </button>
@@ -209,7 +209,7 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
 
             <div className="grid grid-cols-7 gap-1">
               {DAYS_OF_WEEK.map((d) => (
-                <div key={d} className="text-[11px] font-medium text-[#6A5F72] dark:text-[#8E8A98] text-center py-1">
+                <div key={d} className="text-[11px] font-medium text-[#686861] dark:text-[#9A9A93] text-center py-1">
                   {d}
                 </div>
               ))}
@@ -225,13 +225,13 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
                         className={cn(
                           'w-8 h-8 rounded-lg text-[12px] font-mono-tabular transition-colors',
                           disabled
-                            ? 'text-[#6A5F72]/35 dark:text-[#8E8A98]/30 cursor-not-allowed'
+                            ? 'text-[#686861]/35 dark:text-[#9A9A93]/30 cursor-not-allowed'
                             : 'cursor-pointer',
                           !disabled && isSelected(day)
-                            ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
+                            ? 'bg-[#5E3A5C] text-[#F3F3EE] font-medium'
                             : !disabled && isToday(day)
-                              ? 'bg-[#EFEAEF] dark:bg-[#15192B] text-[#16131A] dark:text-[#F3E9EC] font-medium'
-                              : !disabled && 'text-[#4A4150] dark:text-[#B8B2BF] hover:bg-[#2C1B2F]/[0.1] dark:hover:bg-[#B47A9A]/[0.12]'
+                              ? 'bg-[#ECECE8] dark:bg-[#292926] text-[#20201F] dark:text-[#F3F3EE] font-medium'
+                              : !disabled && 'text-[#585853] dark:text-[#B6B6AF] hover:bg-[#30242F]/[0.1] dark:hover:bg-[#A1A19A]/[0.12]'
                         )}
                       >
                         {day}
@@ -245,8 +245,8 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
         ) : (
           <div className="flex items-center justify-center gap-3 py-2">
             <div className="flex flex-col items-center gap-1">
-              <span className="text-[12px] text-[#6A5F72] dark:text-[#8E8A98]">Hour</span>
-              <div className="h-40 w-16 overflow-y-auto no-scrollbar rounded-lg border border-[#2C1B2F]/12 dark:border-[#B47A9A]/15 bg-[#F7F4F6] dark:bg-[#00030E]">
+              <span className="text-[12px] text-[#686861] dark:text-[#9A9A93]">Hour</span>
+              <div className="h-40 w-16 overflow-y-auto no-scrollbar rounded-lg border border-[#30242F]/12 dark:border-[#A1A19A]/15 bg-[#F7F7F4] dark:bg-[#151514]">
                 {Array.from({ length: 24 }, (_, i) => (
                   <button
                     key={i}
@@ -255,8 +255,8 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
                     className={cn(
                       'w-full h-9 flex items-center justify-center text-[13px] font-mono-tabular transition-colors cursor-pointer',
                       draftDate.getHours() === i
-                        ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
-                        : 'text-[#4A4150] dark:text-[#B8B2BF] hover:bg-[#2C1B2F]/[0.08] dark:hover:bg-[#B47A9A]/[0.1]'
+                        ? 'bg-[#5E3A5C] text-[#F3F3EE] font-medium'
+                        : 'text-[#585853] dark:text-[#B6B6AF] hover:bg-[#30242F]/[0.08] dark:hover:bg-[#A1A19A]/[0.1]'
                     )}
                   >
                     {String(i).padStart(2, '0')}
@@ -264,10 +264,10 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
                 ))}
               </div>
             </div>
-            <span className="text-[14px] font-mono-tabular text-[#6A5F72] dark:text-[#8E8A98] mt-5">:</span>
+            <span className="text-[14px] font-mono-tabular text-[#686861] dark:text-[#9A9A93] mt-5">:</span>
             <div className="flex flex-col items-center gap-1">
-              <span className="text-[12px] text-[#6A5F72] dark:text-[#8E8A98]">Min</span>
-              <div className="h-40 w-16 overflow-y-auto no-scrollbar rounded-lg border border-[#2C1B2F]/12 dark:border-[#B47A9A]/15 bg-[#F7F4F6] dark:bg-[#00030E]">
+              <span className="text-[12px] text-[#686861] dark:text-[#9A9A93]">Min</span>
+              <div className="h-40 w-16 overflow-y-auto no-scrollbar rounded-lg border border-[#30242F]/12 dark:border-[#A1A19A]/15 bg-[#F7F7F4] dark:bg-[#151514]">
                 {Array.from({ length: 12 }, (_, i) => i * 5).map((m) => (
                   <button
                     key={m}
@@ -276,8 +276,8 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
                     className={cn(
                       'w-full h-9 flex items-center justify-center text-[13px] font-mono-tabular transition-colors cursor-pointer',
                       draftDate.getMinutes() === m
-                        ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
-                        : 'text-[#4A4150] dark:text-[#B8B2BF] hover:bg-[#2C1B2F]/[0.08] dark:hover:bg-[#B47A9A]/[0.1]'
+                        ? 'bg-[#5E3A5C] text-[#F3F3EE] font-medium'
+                        : 'text-[#585853] dark:text-[#B6B6AF] hover:bg-[#30242F]/[0.08] dark:hover:bg-[#A1A19A]/[0.1]'
                     )}
                   >
                     {String(m).padStart(2, '0')}
@@ -289,18 +289,18 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
         )}
       </div>
 
-      <div className="p-2.5 bg-[#F7F4F6] dark:bg-[#00030E] border-t border-[#2C1B2F]/10 dark:border-[#B47A9A]/14 flex gap-2">
+      <div className="p-2.5 bg-[#F7F7F4] dark:bg-[#151514] border-t border-[#30242F]/10 dark:border-[#A1A19A]/14 flex gap-2">
         <button
           type="button"
           onClick={() => setIsOpen(false)}
-          className="flex-1 h-9 rounded-lg text-[13px] font-medium text-[#4A4150] dark:text-[#8E8A98] hover:bg-[#2C1B2F]/[0.06] dark:hover:bg-[#B47A9A]/[0.08] transition-colors cursor-pointer"
+          className="flex-1 h-9 rounded-lg text-[13px] font-medium text-[#585853] dark:text-[#9A9A93] hover:bg-[#30242F]/[0.06] dark:hover:bg-[#A1A19A]/[0.08] transition-colors cursor-pointer"
         >
           Cancel
         </button>
         <button
           type="button"
           onClick={handleApply}
-          className="flex-1 h-9 rounded-lg text-[13px] font-medium bg-[#5E3A5C] text-[#F3E9EC] hover:bg-[#7A4D78] transition-colors cursor-pointer"
+          className="flex-1 h-9 rounded-lg text-[13px] font-medium bg-[#5E3A5C] text-[#F3F3EE] hover:bg-[#7A4D78] transition-colors cursor-pointer"
         >
           Apply
         </button>
@@ -316,13 +316,13 @@ export default function DateTimePicker({ value, onChange, disablePast = true, cl
         onClick={openPicker}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className="h-10 w-full flex items-center gap-2.5 bg-[#fafafa] dark:bg-[#15192B] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/18 rounded-lg px-3 text-[14px] text-[#16131A] dark:text-[#F3E9EC] cursor-pointer hover:border-[#5E3A5C]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B47A9A] transition-colors text-left"
+        className="h-10 w-full flex items-center gap-2.5 bg-[#F7F7F4] dark:bg-[#292926] border border-[#30242F]/15 dark:border-[#A1A19A]/18 rounded-lg px-3 text-[14px] text-[#20201F] dark:text-[#F3F3EE] cursor-pointer hover:border-[#5E3A5C]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A1A19A] transition-colors text-left"
       >
-        <CalendarIcon size={16} strokeWidth={1.5} className="text-[#6A5F72] dark:text-[#8E8A98] shrink-0" />
-        <span className={cn('flex-1 truncate font-mono-tabular text-[13px]', !value && 'text-[#6A5F72] dark:text-[#8E8A98] font-sans')}>
+        <CalendarIcon size={16} strokeWidth={1.5} className="text-[#686861] dark:text-[#9A9A93] shrink-0" />
+        <span className={cn('flex-1 truncate font-mono-tabular text-[13px]', !value && 'text-[#686861] dark:text-[#9A9A93] font-sans')}>
           {displayLabel}
         </span>
-        <Clock size={16} strokeWidth={1.5} className="text-[#6A5F72] dark:text-[#8E8A98] shrink-0" />
+        <Clock size={16} strokeWidth={1.5} className="text-[#686861] dark:text-[#9A9A93] shrink-0" />
       </button>
 
       {isOpen &&

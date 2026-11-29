@@ -8,7 +8,7 @@ export function ErrorFallback({ onGoProjects } = {}) {
   const handleProjects = onGoProjects || (() => window.location.assign('/dashboard'))
 
   return (
-    <div className="dark min-h-[100dvh] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] relative overflow-hidden bg-[#0e0e0f] text-[#ededed] flex flex-col justify-between p-5 md:p-10 font-sans">
+    <div className="dark min-h-[100dvh] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] relative overflow-hidden bg-[#0e0e0f] text-[#F3F3EE] flex flex-col justify-between p-5 md:p-10 font-sans">
       <Herbarium404Background imageSrc={errorImg} />
 
       {/* Top Bar */}
@@ -16,12 +16,12 @@ export function ErrorFallback({ onGoProjects } = {}) {
         <button
           type="button"
           onClick={handleProjects}
-          className="px-3.5 py-2 rounded-full bg-[#141415]/60 border border-white/[0.1] flex items-center cursor-pointer hover:border-white/[0.2] transition-colors"
+          className="px-3.5 py-2 rounded-full bg-[#151514]/60 border border-white/[0.1] flex items-center cursor-pointer hover:border-white/[0.2] transition-colors"
         >
-          <TaskFlowLogo size={24} textClassName="text-[14px] text-[#ededed]" />
+          <TaskFlowLogo size={24} textClassName="text-[14px] text-[#F3F3EE]" />
         </button>
 
-        <span className="px-3 py-1.5 rounded-full bg-[#141415]/60 border border-white/[0.1] text-[12px] font-mono-tabular text-[#d8b46a]">
+        <span className="px-3 py-1.5 rounded-full bg-[#151514]/60 border border-white/[0.1] text-[12px] font-mono-tabular text-[#d8b46a]">
           Interrupted
         </span>
       </header>
@@ -39,7 +39,7 @@ export function ErrorFallback({ onGoProjects } = {}) {
               Oops
             </div>
 
-            <h1 className="text-[22px] sm:text-[26px] font-medium tracking-[-0.02em] text-[#ededed] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+            <h1 className="text-[22px] sm:text-[26px] font-medium tracking-[-0.02em] text-[#F3F3EE] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
               Something went wrong
             </h1>
 
@@ -51,7 +51,7 @@ export function ErrorFallback({ onGoProjects } = {}) {
               <button
                 type="button"
                 onClick={handleProjects}
-                className="h-10 px-5 rounded-full bg-[#f4efe4] text-[#141415] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors shadow-[0_6px_24px_rgba(0,0,0,0.35)] cursor-pointer"
+                className="h-10 px-5 rounded-full bg-[#f4efe4] text-[#151514] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors shadow-[0_6px_24px_rgba(0,0,0,0.35)] cursor-pointer"
               >
                 <span>Back to projects</span>
                 <ArrowUpRight size={15} strokeWidth={1.5} />
@@ -60,7 +60,7 @@ export function ErrorFallback({ onGoProjects } = {}) {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="h-10 px-5 rounded-full bg-[#141415]/65 border border-white/[0.14] text-[#ededed] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white/[0.1] transition-colors cursor-pointer"
+                className="h-10 px-5 rounded-full bg-[#151514]/65 border border-white/[0.14] text-[#F3F3EE] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white/[0.1] transition-colors cursor-pointer"
               >
                 <RotateCw size={14} strokeWidth={1.5} />
                 <span>Refresh</span>

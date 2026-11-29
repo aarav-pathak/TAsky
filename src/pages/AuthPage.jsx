@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import DiamondBackground from '../components/DiamondBackground'
 import { useTheme } from '../contexts/ThemeContext'
 import {
   signInWithEmail,
@@ -23,7 +24,6 @@ import {
 } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { DataConnectorShowcase } from '../components/ui/data-connector-showcase'
-import DiamondBackground from '../components/DiamondBackground'
 import OnboardingWizard from '../components/OnboardingWizard'
 import DownloadAppCard from '../components/DownloadAppCard'
 import { TaskFlowLogo } from '../design'
@@ -218,18 +218,18 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] relative overflow-x-hidden bg-[#F3E9EC] dark:bg-[#00030E] text-[#16131A] dark:text-[#F3E9EC] flex flex-col">
+    <div className="min-h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] relative overflow-x-hidden bg-[#F3F3EE] dark:bg-[#151514] text-[#20201F] dark:text-[#F3F3EE] flex flex-col">
       <DiamondBackground />
 
       {/* Top Bar */}
-      <header className="relative z-10 h-14 px-6 border-b border-[#2C1B2F]/12 dark:border-[#B47A9A]/12 flex items-center justify-between max-w-6xl w-full mx-auto">
+      <header className="relative z-10 h-14 px-6 border-b border-[#30242F]/12 dark:border-[#A1A19A]/12 flex items-center justify-between max-w-6xl w-full mx-auto">
         <TaskFlowLogo size={28} />
 
         <button
           type="button"
           onClick={toggleTheme}
           aria-label="Toggle theme"
-          className="h-8 w-8 rounded-lg flex items-center justify-center text-[#4A4150] dark:text-[#8E8A98] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 bg-white dark:bg-[#0B0E1A] hover:bg-[#EFEAEF] dark:hover:bg-[#15192B] transition-colors cursor-pointer"
+          className="h-8 w-8 rounded-lg flex items-center justify-center text-[#585853] dark:text-[#9A9A93] border border-[#30242F]/15 dark:border-[#A1A19A]/15 bg-white dark:bg-[#20201F] hover:bg-[#ECECE8] dark:hover:bg-[#292926] transition-colors cursor-pointer"
         >
           {theme === 'dark' ? <Sun size={15} strokeWidth={1.5} /> : <Moon size={15} strokeWidth={1.5} />}
         </button>
@@ -251,7 +251,7 @@ export default function AuthPage() {
             <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-center">
               {/* Auth Card */}
               <div className="w-full cut-box rounded-[24px] p-7">
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#EFEAEF] dark:bg-[#15192B] rounded-lg mb-6">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#ECECE8] dark:bg-[#292926] rounded-lg mb-6">
                   {[
                     { id: 'signin', label: 'Sign in' },
                     { id: 'signup', label: 'Create account' },
@@ -266,8 +266,8 @@ export default function AuthPage() {
                       }}
                       className={
                         mode === tab.id
-                          ? 'h-8 rounded-md text-[13px] font-medium bg-white dark:bg-[#0B0E1A] text-[#16131A] dark:text-[#F3E9EC] shadow-[0_1px_2px_rgba(0,0,0,0.06)] cursor-pointer'
-                          : 'h-8 rounded-md text-[13px] font-medium text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC] cursor-pointer'
+                          ? 'h-8 rounded-md text-[13px] font-medium bg-white dark:bg-[#20201F] text-[#20201F] dark:text-[#F3F3EE] shadow-[0_1px_2px_rgba(0,0,0,0.06)] cursor-pointer'
+                          : 'h-8 rounded-md text-[13px] font-medium text-[#686861] dark:text-[#9A9A93] hover:text-[#20201F] dark:hover:text-[#F3F3EE] cursor-pointer'
                       }
                     >
                       {tab.label}
@@ -278,7 +278,7 @@ export default function AuthPage() {
                 <h1 className="text-[22px] font-semibold tracking-[-0.02em] leading-[1.2] mb-1.5">
                   {mode === 'signin' ? 'Welcome back' : 'Create your workspace'}
                 </h1>
-                <p className="text-[14px] text-[#6A5F72] dark:text-[#8E8A98] mb-5">
+                <p className="text-[14px] text-[#686861] dark:text-[#9A9A93] mb-5">
                   {mode === 'signin'
                     ? 'Sign in with your existing TaskFlow account.'
                     : 'Set up your profile, first project, and quick tour.'}
@@ -287,7 +287,7 @@ export default function AuthPage() {
                 {error && (
                   <div
                     role="alert"
-                    className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#9B3B4E]/10 dark:bg-[#2C141E] text-[#8F2D42] dark:text-[#E5A4B3] border border-[#9B3B4E]/25 dark:border-[#B47A9A]/28"
+                    className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#9B3B4E]/10 dark:bg-[#2C141E] text-[#8F2D42] dark:text-[#E5A4B3] border border-[#9B3B4E]/25 dark:border-[#A1A19A]/28"
                   >
                     {error}
                     {error.includes('popups') && (
@@ -301,7 +301,7 @@ export default function AuthPage() {
                 {notice && (
                   <div
                     role="status"
-                    className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#B47A9A] border border-[#5E3A5C]/25"
+                    className="mb-4 px-3 py-2.5 rounded-lg text-[13px] bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#30242F] dark:text-[#A1A19A] border border-[#5E3A5C]/25"
                   >
                     {notice}
                   </div>
@@ -310,7 +310,7 @@ export default function AuthPage() {
                 <div className="flex flex-col gap-4">
                   <form noValidate onSubmit={handleEmailSubmit} className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="auth-email" className="text-[13px] font-medium text-[#4A4150] dark:text-[#8E8A98]">
+                      <label htmlFor="auth-email" className="text-[13px] font-medium text-[#585853] dark:text-[#9A9A93]">
                         Email
                       </label>
                       <input
@@ -325,13 +325,13 @@ export default function AuthPage() {
                           if (error) setError('')
                         }}
                         placeholder="name@company.com"
-                        className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#15192B] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 text-[#16131A] dark:text-[#F3E9EC] placeholder:text-[#6A5F72] dark:placeholder:text-[#8E8A98] focus:outline-none focus:border-[#5E3A5C] transition-colors"
+                        className="h-10 px-3 rounded-lg text-[14px] bg-[#F7F7F4] dark:bg-[#292926] border border-[#30242F]/15 dark:border-[#A1A19A]/15 text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#686861] dark:placeholder:text-[#9A9A93] focus:outline-none focus:border-[#5E3A5C] transition-colors"
                       />
                     </div>
 
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="auth-password" className="text-[13px] font-medium text-[#4A4150] dark:text-[#8E8A98]">
+                        <label htmlFor="auth-password" className="text-[13px] font-medium text-[#585853] dark:text-[#9A9A93]">
                           Password
                         </label>
                         {mode === 'signin' && (
@@ -339,7 +339,7 @@ export default function AuthPage() {
                             type="button"
                             onClick={handleForgotPassword}
                             disabled={loading}
-                            className="text-[12px] font-medium text-[#5E3A5C] dark:text-[#B47A9A] hover:underline cursor-pointer"
+                            className="text-[12px] font-medium text-[#5E3A5C] dark:text-[#A1A19A] hover:underline cursor-pointer"
                           >
                             Forgot password?
                           </button>
@@ -355,7 +355,7 @@ export default function AuthPage() {
                           if (error) setError('')
                         }}
                         placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
-                        className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#15192B] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 text-[#16131A] dark:text-[#F3E9EC] placeholder:text-[#6A5F72] dark:placeholder:text-[#8E8A98] focus:outline-none focus:border-[#5E3A5C] transition-colors"
+                        className="h-10 px-3 rounded-lg text-[14px] bg-[#F7F7F4] dark:bg-[#292926] border border-[#30242F]/15 dark:border-[#A1A19A]/15 text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#686861] dark:placeholder:text-[#9A9A93] focus:outline-none focus:border-[#5E3A5C] transition-colors"
                       />
                     </div>
 
@@ -374,9 +374,9 @@ export default function AuthPage() {
                   </form>
 
                   <div className="flex items-center gap-3 my-1">
-                    <div className="h-px flex-1 bg-[#2C1B2F]/12 dark:bg-[#B47A9A]/12" />
-                    <span className="text-[12px] text-[#6A5F72] dark:text-[#8E8A98]">or</span>
-                    <div className="h-px flex-1 bg-[#2C1B2F]/12 dark:bg-[#B47A9A]/12" />
+                    <div className="h-px flex-1 bg-[#30242F]/12 dark:bg-[#A1A19A]/12" />
+                    <span className="text-[12px] text-[#686861] dark:text-[#9A9A93]">or</span>
+                    <div className="h-px flex-1 bg-[#30242F]/12 dark:bg-[#A1A19A]/12" />
                   </div>
 
                   <Button
@@ -418,11 +418,11 @@ export default function AuthPage() {
         )}
       </main>
 
-      <footer className="relative z-10 py-4 px-6 flex items-center justify-center gap-4 text-[12px] text-[#6A5F72] dark:text-[#8E8A98]">
+      <footer className="relative z-10 py-4 px-6 flex items-center justify-center gap-4 text-[12px] text-[#686861] dark:text-[#9A9A93]">
         <button
           type="button"
           onClick={() => navigate('/about')}
-          className="hover:text-[#16131A] dark:hover:text-[#F3E9EC] transition-colors cursor-pointer"
+          className="hover:text-[#20201F] dark:hover:text-[#F3F3EE] transition-colors cursor-pointer"
         >
           About &amp; Credits · Terms · Privacy · Cookies
         </button>

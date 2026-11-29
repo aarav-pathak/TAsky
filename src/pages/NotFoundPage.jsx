@@ -7,7 +7,7 @@ export default function NotFoundPage() {
   const navigate = useNavigate()
 
   return (
-    <div className="dark min-h-[100dvh] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] relative overflow-hidden bg-[#0e0e0f] text-[#ededed] flex flex-col justify-between p-5 md:p-10 font-sans">
+    <div className="dark min-h-[100dvh] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] relative overflow-hidden bg-[#0e0e0f] text-[#F3F3EE] flex flex-col justify-between p-5 md:p-10 font-sans">
       <Herbarium404Background />
 
       {/* Top Bar */}
@@ -15,12 +15,12 @@ export default function NotFoundPage() {
         <button
           type="button"
           onClick={() => navigate('/dashboard')}
-          className="px-3.5 py-2 rounded-full bg-[#141415]/55 backdrop-blur-xl border border-white/[0.09] flex items-center cursor-pointer hover:border-white/[0.18] transition-colors"
+          className="px-3.5 py-2 rounded-full bg-[#151514]/55 backdrop-blur-xl border border-white/[0.09] flex items-center cursor-pointer hover:border-white/[0.18] transition-colors"
         >
-          <TaskFlowLogo size={24} textClassName="text-[14px] text-[#ededed]" />
+          <TaskFlowLogo size={24} textClassName="text-[14px] text-[#F3F3EE]" />
         </button>
 
-        <span className="px-3 py-1.5 rounded-full bg-[#141415]/55 backdrop-blur-xl border border-white/[0.09] text-[12px] font-mono-tabular text-[#d8b46a]">
+        <span className="px-3 py-1.5 rounded-full bg-[#151514]/55 backdrop-blur-xl border border-white/[0.09] text-[12px] font-mono-tabular text-[#d8b46a]">
           Error 404
         </span>
       </header>
@@ -39,7 +39,7 @@ export default function NotFoundPage() {
               404
             </div>
 
-            <h1 className="text-[22px] sm:text-[26px] font-medium tracking-[-0.02em] text-[#ededed] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+            <h1 className="text-[22px] sm:text-[26px] font-medium tracking-[-0.02em] text-[#F3F3EE] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
               404 Not Found
             </h1>
 
@@ -51,7 +51,7 @@ export default function NotFoundPage() {
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="h-10 px-5 rounded-full bg-[#f4efe4] text-[#141415] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors shadow-[0_6px_24px_rgba(0,0,0,0.35)] cursor-pointer"
+                className="h-10 px-5 rounded-full bg-[#f4efe4] text-[#151514] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors shadow-[0_6px_24px_rgba(0,0,0,0.35)] cursor-pointer"
               >
                 <span>Back to projects</span>
                 <ArrowUpRight size={15} strokeWidth={1.5} />
@@ -60,7 +60,7 @@ export default function NotFoundPage() {
               <button
                 type="button"
                 onClick={() => navigate(-1)}
-                className="h-10 px-5 rounded-full bg-[#141415]/60 backdrop-blur-xl border border-white/[0.14] text-[#ededed] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white/[0.1] transition-colors cursor-pointer"
+                className="h-10 px-5 rounded-full bg-[#151514]/60 backdrop-blur-xl border border-white/[0.14] text-[#F3F3EE] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-white/[0.1] transition-colors cursor-pointer"
               >
                 <ArrowLeft size={15} strokeWidth={1.5} />
                 <span>Go back</span>

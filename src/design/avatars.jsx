@@ -27,7 +27,7 @@ export function UserAvatar({ user, size = 28, className }) {
         src={saved}
         alt={user?.displayName || user?.email || 'User avatar'}
         style={{ width: size, height: size }}
-        className={cn('rounded-full object-cover shrink-0 bg-[#2C1B2F]/20', className)}
+        className={cn('rounded-full object-cover shrink-0 bg-[#30242F]/20', className)}
         referrerPolicy="no-referrer"
       />
     )
@@ -37,7 +37,7 @@ export function UserAvatar({ user, size = 28, className }) {
     <span
       style={{ width: size, height: size }}
       className={cn(
-        'rounded-full bg-[#2C1B2F] dark:bg-[#15192B] text-[#F3E9EC] text-[12px] font-medium flex items-center justify-center shrink-0 border border-[#B47A9A]/20',
+        'rounded-full bg-[#30242F] dark:bg-[#292926] text-[#F3F3EE] text-[12px] font-medium flex items-center justify-center shrink-0 border border-[#A1A19A]/20',
         className
       )}
     >

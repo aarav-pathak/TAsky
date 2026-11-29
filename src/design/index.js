@@ -1,4 +1,4 @@
-export { BRAND, FONTS, COLORS, GLASS } from './tokens'
+export { BRAND, FONTS, COLORS } from './tokens'
 export { TaskFlowLogo, TaskFlowMark } from './TaskFlowLogo'
 export { AVATARS, getAvatarById } from './avatarData'
 export { UserAvatar } from './avatars'

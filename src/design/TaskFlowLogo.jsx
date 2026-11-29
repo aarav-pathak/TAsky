@@ -6,7 +6,7 @@ export function TaskFlowMark({ size = 28, className }) {
     <span
       style={{ width: size, height: size }}
       className={cn(
-        'rounded-lg bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] flex items-center justify-center shrink-0',
+        'rounded-lg bg-[#20201F] dark:bg-[#F3F3EE] text-white dark:text-[#151514] flex items-center justify-center shrink-0',
         className
       )}
     >
@@ -27,7 +27,7 @@ export function TaskFlowLogo({ size = 28, showWordmark = true, className, textCl
       {showWordmark && (
         <span
           className={cn(
-            'text-[16px] font-semibold tracking-[-0.01em] text-[#171717] dark:text-[#ededed]',
+            'text-[16px] font-semibold tracking-[-0.01em] text-[#20201F] dark:text-[#F3F3EE]',
             textClassName
           )}
         >

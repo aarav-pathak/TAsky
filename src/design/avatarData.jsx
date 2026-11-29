@@ -13,7 +13,7 @@ export const AVATARS = [
   {
     id: 'monolith',
     label: 'Monolith',
-    bg: 'bg-[#27272a] text-[#fafafa]',
+    bg: 'bg-[#27272a] text-[#F7F7F4]',
     render: (s) => (
       <svg width={s} height={s} viewBox="0 0 32 32" fill="none" aria-hidden="true">
         <rect x="11" y="7" width="10" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
@@ -24,7 +24,7 @@ export const AVATARS = [
   {
     id: 'arch',
     label: 'Arch',
-    bg: 'bg-[#3f3f46] text-[#fafafa]',
+    bg: 'bg-[#3f3f46] text-[#F7F7F4]',
     render: (s) => (
       <svg width={s} height={s} viewBox="0 0 32 32" fill="none" aria-hidden="true">
         <path d="M10 24V15a6 6 0 0 1 12 0v9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -70,7 +70,7 @@ export const AVATARS = [
   {
     id: 'ring',
     label: 'Ring',
-    bg: 'bg-[#262626] text-[#ededed]',
+    bg: 'bg-[#262626] text-[#F3F3EE]',
     render: (s) => (
       <svg width={s} height={s} viewBox="0 0 32 32" fill="none" aria-hidden="true">
         <circle cx="16" cy="16" r="8" stroke="currentColor" strokeWidth="1.5" />

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { db } from '../lib/firebase'
+import { createJoinCode, saveProjectJoinCode, useAccessibleProjects, useUserScopedList } from '../lib/firestoreQueries'
 import {
   collection,
   query,
@@ -10,6 +11,8 @@ import {
   doc,
   updateDoc,
   arrayUnion,
+  or,
+  where,
 } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { useUserProfiles } from '../hooks/useUserProfiles'
@@ -20,16 +23,18 @@ import InviteCardModal from '../components/InviteCardModal'
 import { NotchCard, UserAvatar } from '../design'
 import { cn } from '../lib/utils'
 
-const generateJoinCode = () => crypto.randomUUID().slice(0, 6).toUpperCase()
-
 export default function TeamPage() {
   const { user, profile } = useAuth()
-  const { resolveUser } = useUserProfiles(Boolean(user))
-  const [members, setMembers] = useState([])
+  const projects = useAccessibleProjects(db, user)
+  const profileIds = projects.flatMap((project) => [
+    ...(project.memberIds || []),
+    ...(project.members || []).map((member) => member.uid).filter((uid) => uid && !uid.startsWith('pending_')),
+  ])
+  const { resolveUser } = useUserProfiles(profileIds, Boolean(user))
+  const [members, setMembers] = useUserScopedList(user?.uid)
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState('Collaborator')
   const [inviting, setInviting] = useState(false)
-  const [projects, setProjects] = useState([])
   const [selectedProjectId, setSelectedProjectId] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [inviteModalData, setInviteModalData] = useState(null)
@@ -38,55 +43,33 @@ export default function TeamPage() {
   useEffect(() => {
     if (!user) return
 
-    const unsubMem = onSnapshot(query(collection(db, 'workspace_members')), (snapshot) => {
-      const membersData = []
-      snapshot.forEach((d) => {
-        if (d.data().workspaceId === user.uid || d.data().userId === user.uid) {
-          membersData.push({ id: d.id, ...d.data() })
-        }
-      })
-      membersData.sort((a, b) => {
-        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0
-        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0
-        return timeA - timeB
-      })
-      setMembers(membersData)
-    })
+    const unsubMem = onSnapshot(
+      query(collection(db, 'workspace_members'), or(where('workspaceId', '==', user.uid), where('userId', '==', user.uid))),
+      (snapshot) => {
+        const membersData = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))
+        membersData.sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0))
+        setMembers(membersData)
+      }
+    )
 
-    const unsubProj = onSnapshot(query(collection(db, 'projects')), (snapshot) => {
-      const projData = []
-      const userEmail = user.email?.toLowerCase()
-      snapshot.forEach((d) => {
-        const data = d.data()
-        const isLeader = data.leaderId === user.uid
-        const isMember = data.members?.some(
-          (m) => m.uid === user.uid || (userEmail && m.email?.toLowerCase() === userEmail)
-        )
-        if (isLeader || isMember) {
-          projData.push({ id: d.id, ...data })
-        }
-      })
-      setProjects(projData)
-    })
-
-    return () => {
-      unsubMem()
-      unsubProj()
-    }
-  }, [user])
+    return unsubMem
+  }, [user, setMembers])
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || null
   const projectMembers = selectedProject?.members || []
 
   const openInviteCard = async (email = '', role = '') => {
-    const targetProj = selectedProject || projects[0]
+    const targetProj = selectedProject?.leaderId === user?.uid
+      ? selectedProject
+      : projects.find((project) => project.leaderId === user?.uid)
     let joinCode = targetProj?.joinCode || ''
-    if (targetProj && !joinCode) {
-      joinCode = generateJoinCode()
+    if (targetProj) {
+      if (!joinCode || joinCode.length < 20) joinCode = createJoinCode()
       try {
-        await updateDoc(doc(db, 'projects', targetProj.id), { joinCode })
+        await saveProjectJoinCode(db, targetProj.id, joinCode, targetProj.joinCode)
       } catch (err) {
         console.error(err)
+        return
       }
     }
     const isHost = targetProj ? targetProj.leaderId === user?.uid : true
@@ -166,7 +149,7 @@ export default function TeamPage() {
     <div className="max-w-5xl flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#171717] dark:text-[#ededed]">
+          <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#20201F] dark:text-[#F3F3EE]">
             Team
           </h1>
           <p className="text-[13px] text-[#737373] dark:text-[#85858b] mt-1">
@@ -201,9 +184,9 @@ export default function TeamPage() {
                 <Users size={15} strokeWidth={1.5} />
               </span>
             }
-            contentClassName="grain-surface p-6"
+            contentClassName="p-6"
           >
-            <h2 className="text-[16px] font-medium text-[#171717] dark:text-[#ededed] mb-4 pr-14">
+            <h2 className="text-[16px] font-medium text-[#20201F] dark:text-[#F3F3EE] mb-4 pr-14">
               Invite member
             </h2>
             <form onSubmit={handleInvite} className="flex flex-col gap-3.5">
@@ -219,12 +202,12 @@ export default function TeamPage() {
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="colleague@company.com"
                   autoComplete="off"
-                  className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
+                  className="h-10 px-3 rounded-lg text-[14px] bg-[#F7F7F4]/80 dark:bg-[#292926]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="invite-role" className="text-[13px] font-medium text-[#525252] dark:text-[#8E8A98]">
+                <label htmlFor="invite-role" className="text-[13px] font-medium text-[#525252] dark:text-[#9A9A93]">
                   Role
                 </label>
                 <Select
@@ -244,7 +227,7 @@ export default function TeamPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="invite-project" className="text-[13px] font-medium text-[#525252] dark:text-[#8E8A98]">
+                <label htmlFor="invite-project" className="text-[13px] font-medium text-[#525252] dark:text-[#9A9A93]">
                   Project (optional)
                 </label>
                 <Select
@@ -258,7 +241,7 @@ export default function TeamPage() {
                   className="h-10 w-full"
                   options={[
                     { value: '', label: 'Workspace general' },
-                    ...projects.map((p) => ({ value: p.id, label: p.title })),
+                    ...projects.filter((project) => project.leaderId === user?.uid).map((p) => ({ value: p.id, label: p.title })),
                   ]}
                 />
               </div>
@@ -295,20 +278,20 @@ export default function TeamPage() {
                     'px-2.5 h-7 rounded-full text-[11px] font-mono-tabular flex items-center justify-center border',
                     hoveredMember.status === 'Pending'
                       ? 'bg-[#d97706]/12 border-[#d97706]/25 text-[#d97706] dark:text-[#f59e0b]'
-                      : 'bg-[#5E3A5C]/15 border-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#F3E9EC]'
+                      : 'bg-[#5E3A5C]/15 border-[#5E3A5C]/30 text-[#30242F] dark:text-[#F3F3EE]'
                   )}
                 >
                   {hoveredMember.status}
                 </span>
               }
-              contentClassName="grain-surface p-4 flex items-center gap-3.5"
+              contentClassName="p-4 flex items-center gap-3.5"
             >
               <UserAvatar
                 user={hoveredMember.resolvedUser || (hoveredMember.isSelf ? { ...user, photoURL: profile?.photoURL || user?.photoURL } : { email: hoveredMember.email, displayName: hoveredMember.name })}
                 size={42}
               />
               <div className="min-w-0 flex-1 pr-20">
-                <div className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+                <div className="text-[14px] font-medium text-[#20201F] dark:text-[#F3F3EE] truncate">
                   {hoveredMember.name}
                 </div>
                 <div className="text-[12px] text-[#737373] dark:text-[#85858b] truncate">
@@ -317,7 +300,7 @@ export default function TeamPage() {
                 <div className="flex items-center gap-2 mt-1.5 text-[11px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
                   <span className="truncate">{hoveredMember.project}</span>
                   <span>·</span>
-                  <span className="text-[#2C1B2F] dark:text-[#B47A9A] truncate">
+                  <span className="text-[#30242F] dark:text-[#A1A19A] truncate">
                     {hoveredMember.role}
                   </span>
                 </div>
@@ -340,19 +323,19 @@ export default function TeamPage() {
                     <div
                       key={m.email || idx}
                       className={cn(
-                        'w-24 sm:w-28 h-20 rounded-t-2xl cut-box grain-surface p-2.5 flex flex-col justify-between shadow-sm transition-transform',
+                        'w-24 sm:w-28 h-20 rounded-t-2xl cut-box p-2.5 flex flex-col justify-between shadow-sm transition-transform',
                         rot
                       )}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="w-5 h-5 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[10px] font-medium flex items-center justify-center">
+                        <span className="w-5 h-5 rounded-full bg-[#5E3A5C] text-[#F3F3EE] text-[10px] font-medium flex items-center justify-center">
                           {label.charAt(0).toUpperCase()}
                         </span>
                         <span className="text-[9px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
                           {isPending ? 'Pending' : 'Joined'}
                         </span>
                       </div>
-                      <span className="text-[11px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+                      <span className="text-[11px] font-medium text-[#20201F] dark:text-[#F3F3EE] truncate">
                         {label}
                       </span>
                     </div>
@@ -371,20 +354,20 @@ export default function TeamPage() {
                       type="button"
                       onClick={() => openInviteCard()}
                       aria-label="Share project invite card"
-                      className="w-10 h-10 rounded-full bg-[#5E3A5C] text-[#F3E9EC] flex items-center justify-center hover:bg-[#2C1B2F] transition-colors cursor-pointer"
+                      className="w-10 h-10 rounded-full bg-[#5E3A5C] text-[#F3F3EE] flex items-center justify-center hover:bg-[#30242F] transition-colors cursor-pointer"
                     >
                       <Share2 size={15} strokeWidth={1.6} />
                     </button>
                   ) : null
                 }
-                contentClassName="grain-surface relative z-10 overflow-hidden"
+                contentClassName="relative z-10 overflow-hidden"
               >
                 <div className="px-5 py-4 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] font-mono-tabular text-[#5E3A5C] dark:text-[#B47A9A]">
+                    <div className="text-[11px] font-mono-tabular text-[#5E3A5C] dark:text-[#A1A19A]">
                       Project folder
                     </div>
-                    <h3 className="text-[16px] font-semibold text-[#171717] dark:text-[#ededed]">
+                    <h3 className="text-[16px] font-semibold text-[#20201F] dark:text-[#F3F3EE]">
                       {selectedProject.title}
                     </h3>
                   </div>
@@ -420,7 +403,7 @@ export default function TeamPage() {
                           onMouseEnter={() => setHoveredMember(detail)}
                           onFocus={() => setHoveredMember(detail)}
                           onClick={() => setHoveredMember(detail)}
-                          className="px-3 py-2 rounded-xl bg-white/55 dark:bg-[#141415]/55 border border-black/[0.05] dark:border-white/[0.06] hover:border-[#5E3A5C]/45 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-white/55 dark:bg-[#151514]/55 border border-black/[0.05] dark:border-white/[0.06] hover:border-[#5E3A5C]/45 flex items-center justify-between gap-3 transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <UserAvatar
@@ -428,7 +411,7 @@ export default function TeamPage() {
                               size={26}
                             />
                             <div className="min-w-0">
-                              <div className="text-[13px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+                              <div className="text-[13px] font-medium text-[#20201F] dark:text-[#F3F3EE] truncate">
                                 {m.email}
                               </div>
                               <div className="text-[11px] text-[#737373] dark:text-[#85858b] truncate">
@@ -458,10 +441,10 @@ export default function TeamPage() {
                 {members.length}
               </span>
             }
-            contentClassName="grain-surface overflow-hidden"
+            contentClassName="overflow-hidden"
           >
             <div className="px-6 py-4 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between">
-              <h2 className="text-[15px] font-medium text-[#171717] dark:text-[#ededed]">
+              <h2 className="text-[15px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
                 Workspace members
               </h2>
             </div>
@@ -495,7 +478,7 @@ export default function TeamPage() {
                       <div className="flex items-center gap-3 min-w-0">
                         <UserAvatar user={resolved} size={36} />
                         <div className="flex flex-col min-w-0">
-                          <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] truncate">
+                          <span className="text-[14px] font-medium text-[#20201F] dark:text-[#F3F3EE] truncate">
                             {name}
                           </span>
                           <span className="text-[12px] text-[#737373] dark:text-[#85858b] truncate">
@@ -515,7 +498,7 @@ export default function TeamPage() {
                             openInviteCard(member.email || '', member.role || 'Collaborator')
                           }}
                           aria-label="Share invite card"
-                          className="p-1.5 rounded-md text-[#737373] hover:text-[#5E3A5C] dark:hover:text-[#B47A9A] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          className="p-1.5 rounded-md text-[#737373] hover:text-[#5E3A5C] dark:hover:text-[#A1A19A] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                         >
                           <Share2 size={14} strokeWidth={1.5} />
                         </button>

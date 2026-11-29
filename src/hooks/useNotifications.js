@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { db } from '../lib/firebase'
+import { scopedQueries, subscribeToQueries, useAccessibleProjects, useUserScopedList } from '../lib/firestoreQueries'
 
 function formatRelativeTime(ms, nowMs) {
   if (!ms) return 'Just now'
@@ -47,13 +47,22 @@ function resolveCategory(act) {
 
 export function useNotifications(user) {
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [myProjectIds, setMyProjectIds] = useState(() => new Set())
-  const [activities, setActivities] = useState([])
-  const [meetings, setMeetings] = useState([])
-  const [lastSeenMs, setLastSeenMs] = useState(() => {
-    if (typeof window === 'undefined' || !user?.uid) return 0
-    return Number(localStorage.getItem(`taskflow_notif_seen_${user.uid}`) || 0)
-  })
+  const projects = useAccessibleProjects(db, user)
+  const projectIdsKey = projects.map((project) => project.id).sort().join(',')
+  const myProjectIds = useMemo(() => new Set(projectIdsKey ? projectIdsKey.split(',') : []), [projectIdsKey])
+  const [activities, setActivities] = useUserScopedList(user?.uid)
+  const [meetings, setMeetings] = useUserScopedList(user?.uid)
+  const [lastSeenState, setLastSeenState] = useState({ userId: null, value: 0 })
+  let storedLastSeen = 0
+  try {
+    if (typeof window !== 'undefined' && user?.uid) {
+      storedLastSeen = Number(localStorage.getItem(`taskflow_notif_seen_${user.uid}`) || 0)
+    }
+  } catch {
+    // Keep notifications usable if browser storage is unavailable.
+  }
+  const lastSeenMs = lastSeenState.userId === user?.uid ? lastSeenState.value : storedLastSeen
+  const setLastSeenMs = (value) => setLastSeenState({ userId: user?.uid, value })
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
@@ -62,45 +71,29 @@ export function useNotifications(user) {
 
   useEffect(() => {
     if (!user?.uid || !db) return
-    const userEmail = user.email?.toLowerCase()
-
-    const unsubProjects = onSnapshot(query(collection(db, 'projects')), (snap) => {
-      const ids = new Set()
-      snap.forEach((d) => {
-        const data = d.data()
-        const isLeader = data.leaderId === user.uid
-        const isMember = data.members?.some(
-          (m) => m.uid === user.uid || (userEmail && m.email?.toLowerCase() === userEmail)
-        )
-        if (isLeader || isMember) ids.add(d.id)
-      })
-      setMyProjectIds(ids)
-    })
-
-    const unsubAct = onSnapshot(
-      query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(35)),
-      (snap) => {
-        const list = []
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() }))
-        setActivities(list)
+    const projectIds = projectIdsKey ? projectIdsKey.split(',') : []
+    const unsubAct = subscribeToQueries(
+      scopedQueries(db, 'activity_logs', user.uid, projectIds, { kind: 'activity' }),
+      (documents) => {
+        const list = documents.map((d) => ({ id: d.id, ...d.data() }))
+        list.sort((a, b) => (b.timestamp?.toMillis?.() || 0) - (a.timestamp?.toMillis?.() || 0))
+        setActivities(list.slice(0, 35))
       }
     )
-
-    const unsubMeet = onSnapshot(
-      query(collection(db, 'meetings'), orderBy('dateTime', 'asc')),
-      (snap) => {
-        const list = []
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() }))
+    const unsubMeet = subscribeToQueries(
+      scopedQueries(db, 'meetings', user.uid, projectIds, { kind: 'meetings' }),
+      (documents) => {
+        const list = documents.map((d) => ({ id: d.id, ...d.data() }))
+        list.sort((a, b) => new Date(a.dateTime || 0) - new Date(b.dateTime || 0))
         setMeetings(list)
       }
     )
 
     return () => {
-      unsubProjects()
       unsubAct()
       unsubMeet()
     }
-  }, [user?.uid, user?.email])
+  }, [user?.uid, projectIdsKey, setActivities, setMeetings])
 
   const entries = useMemo(() => {
     if (!user) return []
