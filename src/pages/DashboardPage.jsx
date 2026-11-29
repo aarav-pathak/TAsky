@@ -578,129 +578,169 @@ export default function DashboardPage() {
             <span>Back to projects</span>
           </button>
 
-          {/* Project Header Card */}
-          <div className="relative z-20 cut-box grain-surface rounded-[22px] p-6 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              {isRenaming ? (
-                <input
-                  autoFocus
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  onBlur={handleRenameSubmit}
-                  onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit()}
-                  className="text-[24px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed] bg-transparent border-b border-[#235347] outline-none w-full max-w-md"
-                />
-              ) : (
-                <h1
-                  onClick={() => {
-                    if (isLeader) {
-                      setEditTitle(activeProject.title)
-                      setIsRenaming(true)
-                    }
-                  }}
-                  title={isLeader ? 'Click to rename' : undefined}
-                  className={cn(
-                    'text-[24px] md:text-[28px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]',
-                    isLeader && 'cursor-pointer hover:text-[#235347] dark:hover:text-[#8EB69B] transition-colors'
-                  )}
-                >
-                  {activeProject.title}
-                </h1>
-              )}
-
-              <div className="flex items-center gap-2.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openInviteCard(activeProject)}
-                  className="h-8 gap-1.5"
-                >
-                  <Share2 size={13} strokeWidth={1.6} />
-                  <span>Invite</span>
-                </Button>
-
-                {isLeader ? (
-                  <>
-                    <Select
-                      value={activeProject.healthStatus || 'on_track'}
-                      onChange={handleHealthChange}
-                      ariaLabel="Project status"
-                      className="h-8 min-w-[116px]"
-                      options={[
-                        { value: 'on_track', label: 'On track', dot: 'bg-[#16a34a] dark:bg-[#4cc38a]' },
-                        { value: 'review', label: 'Review', dot: 'bg-[#d97706] dark:bg-[#f59e0b]' },
-                        { value: 'blocked', label: 'Blocked', dot: 'bg-[#dc2626] dark:bg-[#e5484d]' },
-                      ]}
-                    />
-
-                    <div className="relative" ref={menuRef}>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => setIsMenuOpen((prev) => !prev)}
-                        aria-label="Project actions"
-                        className="h-8 w-8 rounded-xl"
-                      >
-                        <MoreHorizontal size={16} strokeWidth={1.5} />
-                      </Button>
-
-                      {isMenuOpen && (
-                        <div className="absolute right-0 mt-1.5 w-48 bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] grain-surface rounded-[18px] p-1.5 flex flex-col gap-1 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.65)] z-50">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsMenuOpen(false)
-                              openInviteCard(activeProject)
-                            }}
-                            className="w-full h-9 px-3 rounded-[12px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-black/[0.03] dark:bg-white/[0.05] text-[#171717] dark:text-[#ededed] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
-                          >
-                            <span>Share invite card</span>
-                            <Share2 size={14} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b]" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleCopyJoinLink(activeProject.id)
-                              setIsMenuOpen(false)
-                            }}
-                            className="w-full h-9 px-3 rounded-[12px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-black/[0.03] dark:bg-white/[0.05] text-[#171717] dark:text-[#ededed] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
-                          >
-                            <span>Copy join link</span>
-                            <Link2 size={14} strokeWidth={1.5} className="text-[#737373] dark:text-[#85858b]" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsMenuOpen(false)
-                              handleDeleteProject(activeProject.id, activeProject.title)
-                            }}
-                            className="w-full h-9 px-3 rounded-[12px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#dc2626]/8 dark:bg-[#e5484d]/12 text-[#dc2626] dark:text-[#e5484d] hover:bg-[#dc2626]/15 transition-colors cursor-pointer"
-                          >
-                            <span>Delete project</span>
-                            <Trash2 size={14} strokeWidth={1.5} />
-                          </button>
-                        </div>
+          {/* Project Header */}
+          <div className="relative z-20 pb-5 border-b border-[#1B4335]/12 dark:border-[#95D5B2]/12 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              {(() => {
+                const r = 30
+                const circ = 2 * Math.PI * r
+                const offset = circ * (1 - progress / 100)
+                return (
+                  <div
+                    className="relative w-[68px] h-[68px] shrink-0 flex items-center justify-center"
+                    aria-label={`${progress}% tasks completed (${completed} of ${total})`}
+                  >
+                    <svg viewBox="0 0 76 76" className="w-full h-full">
+                      <circle
+                        cx="38"
+                        cy="38"
+                        r={r}
+                        fill="none"
+                        strokeWidth="5.5"
+                        strokeLinecap="round"
+                        strokeDasharray="3.5 5.5"
+                        className="stroke-[#1B4335]/15 dark:stroke-white/[0.14]"
+                      />
+                      {progress > 0 && (
+                        <circle
+                          cx="38"
+                          cy="38"
+                          r={r}
+                          fill="none"
+                          strokeWidth="5.5"
+                          strokeLinecap="round"
+                          strokeDasharray={circ}
+                          strokeDashoffset={offset}
+                          transform="rotate(-90 38 38)"
+                          className="stroke-[#2D6A4F] dark:stroke-[#95D5B2] transition-[stroke-dashoffset] duration-300"
+                        />
                       )}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+                      <span className="text-[15px] font-semibold font-mono-tabular text-[#141917] dark:text-[#F1F5F2]">
+                        {progress}%
+                      </span>
+                      <span className="text-[9px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+                        {completed}/{total}
+                      </span>
                     </div>
-                  </>
+                  </div>
+                )
+              })()}
+
+              <div className="min-w-0">
+                {isRenaming ? (
+                  <input
+                    autoFocus
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    onBlur={handleRenameSubmit}
+                    onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit()}
+                    className="text-[24px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2] bg-transparent border-b border-[#2D6A4F] outline-none w-full max-w-md"
+                  />
                 ) : (
-                  <StatusBadge status={activeProject.healthStatus || 'on_track'} />
+                  <h1
+                    onClick={() => {
+                      if (isLeader) {
+                        setEditTitle(activeProject.title)
+                        setIsRenaming(true)
+                      }
+                    }}
+                    title={isLeader ? 'Click to rename' : undefined}
+                    className={cn(
+                      'text-[24px] md:text-[28px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2] truncate',
+                      isLeader && 'cursor-pointer hover:text-[#2D6A4F] dark:hover:text-[#95D5B2] transition-colors'
+                    )}
+                  >
+                    {activeProject.title}
+                  </h1>
                 )}
+                <p className="text-[12px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+                  {completed} of {total} {total === 1 ? 'task' : 'tasks'} completed
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="flex-1 h-1.5 bg-[#f4f4f5] dark:bg-[#232325] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#2D6A4F] transition-[width] duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-              <span className="text-[12px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6] shrink-0">
-                {completed}/{total} · {progress}%
-              </span>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openInviteCard(activeProject)}
+                className="h-8 gap-1.5"
+              >
+                <Share2 size={13} strokeWidth={1.6} />
+                <span>Invite</span>
+              </Button>
+
+              {isLeader ? (
+                <>
+                  <Select
+                    value={activeProject.healthStatus || 'on_track'}
+                    onChange={handleHealthChange}
+                    ariaLabel="Project status"
+                    className="h-8 min-w-[116px]"
+                    options={[
+                      { value: 'on_track', label: 'On track', dot: 'bg-[#2D6A4F] dark:bg-[#95D5B2]' },
+                      { value: 'review', label: 'Review', dot: 'bg-[#d97706] dark:bg-[#f59e0b]' },
+                      { value: 'blocked', label: 'Blocked', dot: 'bg-[#dc2626] dark:bg-[#e5484d]' },
+                    ]}
+                  />
+
+                  <div className="relative" ref={menuRef}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setIsMenuOpen((prev) => !prev)}
+                      aria-label="Project settings"
+                      className="h-8 w-8 rounded-xl"
+                    >
+                      <MoreHorizontal size={16} strokeWidth={1.5} />
+                    </Button>
+
+                    {isMenuOpen && (
+                      <div className="absolute right-0 mt-1.5 w-48 bg-white dark:bg-[#171B19] border border-[#1B4335]/15 dark:border-[#95D5B2]/18 rounded-[16px] p-1.5 flex flex-col gap-1 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.65)] z-50">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMenuOpen(false)
+                            setEditTitle(activeProject.title)
+                            setIsRenaming(true)
+                          }}
+                          className="w-full h-9 px-3 rounded-[10px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#1B4335]/[0.04] dark:bg-[#95D5B2]/[0.06] text-[#141917] dark:text-[#F1F5F2] hover:bg-[#1B4335]/[0.08] dark:hover:bg-[#95D5B2]/[0.12] transition-colors cursor-pointer"
+                        >
+                          <span>Rename project</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleCopyJoinLink(activeProject.id)
+                            setIsMenuOpen(false)
+                          }}
+                          className="w-full h-9 px-3 rounded-[10px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#1B4335]/[0.04] dark:bg-[#95D5B2]/[0.06] text-[#141917] dark:text-[#F1F5F2] hover:bg-[#1B4335]/[0.08] dark:hover:bg-[#95D5B2]/[0.12] transition-colors cursor-pointer"
+                        >
+                          <span>Copy join link</span>
+                          <Link2 size={14} strokeWidth={1.5} className="text-[#5C6B64] dark:text-[#94A89E]" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMenuOpen(false)
+                            handleDeleteProject(activeProject.id, activeProject.title)
+                          }}
+                          className="w-full h-9 px-3 rounded-[10px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#dc2626]/8 dark:bg-[#e5484d]/12 text-[#dc2626] dark:text-[#e5484d] hover:bg-[#dc2626]/15 transition-colors cursor-pointer"
+                        >
+                          <span>Delete project</span>
+                          <Trash2 size={14} strokeWidth={1.5} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <StatusBadge status={activeProject.healthStatus || 'on_track'} />
+              )}
             </div>
           </div>
 
