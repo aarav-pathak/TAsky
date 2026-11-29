@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /error
+Disallow: /__/auth/
+
+Sitemap: https://evolvm.tech/sitemap.xml
