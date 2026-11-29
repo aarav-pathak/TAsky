@@ -24,18 +24,16 @@ export const resetPassword = (email) => {
   return sendPasswordResetEmail(auth, email)
 }
 
-export const signInWithGoogle = async () => {
+export const signInWithGoogle = () => {
   if (!auth) throw new Error('Firebase not configured.')
   googleProvider.setCustomParameters({ prompt: 'select_account' })
-  try {
-    return await signInWithPopup(auth, googleProvider)
-  } catch (err) {
-    if (err?.code === 'auth/popup-blocked') {
-      await signInWithRedirect(auth, googleProvider)
-      return null
+  // Invoke signInWithPopup synchronously inside the user click gesture so Brave/Safari do not block it
+  return signInWithPopup(auth, googleProvider).catch((err) => {
+    if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+      return signInWithRedirect(auth, googleProvider).then(() => null)
     }
     throw err
-  }
+  })
 }
 
 export const handleGoogleRedirectResult = () => {

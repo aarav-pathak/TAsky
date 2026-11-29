@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // User profiles: any signed-in user can read teammate avatars/names; only owner can write
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Projects: authenticated collaborators can read/join/update; leader can delete
+    match /projects/{projectId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.leaderId == request.auth.uid;
+      allow update: if signedIn();
+      allow delete: if signedIn() && resource.data.leaderId == request.auth.uid;
+    }
+
+    // Tasks, Meetings, Notes, Standups, Workspace Members, Activity Logs
+    match /tasks/{taskId} {
+      allow read, create, update, delete: if signedIn();
+    }
+
+    match /meetings/{meetingId} {
+      allow read, create, update, delete: if signedIn();
+    }
+
+    match /notes/{noteId} {
+      allow read, create, update, delete: if signedIn();
+    }
+
+    match /standups/{standupId} {
+      allow read, create, update, delete: if signedIn();
+    }
+
+    match /workspace_members/{memberId} {
+      allow read, create, update, delete: if signedIn();
+    }
+
+    match /activity_logs/{logId} {
+      allow read, create: if signedIn();
+    }
+  }
+}

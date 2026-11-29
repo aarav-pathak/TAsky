@@ -53,7 +53,7 @@ export default function Layout() {
             onClick={() => navigate('/dashboard')}
             title="TaskFlow"
             aria-label="TaskFlow home"
-            className="flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer"
+            className="flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B47A9A] cursor-pointer"
           >
             <TaskFlowMark size={28} />
           </button>
@@ -119,10 +119,10 @@ export default function Layout() {
             title="About & Policies"
             aria-label="About and policies"
             className={cn(
-              'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer',
+              'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B47A9A] cursor-pointer',
               location.pathname.startsWith('/about')
-                ? 'bg-[#171717] text-white dark:bg-[#ededed] dark:text-[#080809]'
-                : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                ? 'bg-[#2C1B2F] text-[#F3E9EC] border border-[#B47A9A]/30'
+                : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC] hover:bg-black/[0.06] dark:hover:bg-[#15192B]'
             )}
           >
             <Info size={16} strokeWidth={1.6} />
@@ -137,7 +137,7 @@ export default function Layout() {
             title={user?.displayName || user?.email?.split('@')[0] || 'Profile'}
             aria-label="Profile and settings"
             className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer',
+              'w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B47A9A] cursor-pointer',
               isProfile
                 ? 'ring-2 ring-[#171717] dark:ring-[#ededed]'
                 : 'ring-1 ring-black/[0.08] dark:ring-white/[0.12] hover:ring-black/[0.2] dark:hover:ring-white/[0.28]'

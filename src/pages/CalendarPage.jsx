@@ -281,31 +281,15 @@ export default function CalendarPage() {
       {/* Desktop + Mobile Content */}
       {viewMode === 'month' ? (
         <>
-          {/* Mobile Tactile Grain Calendar Card */}
+          {/* Mobile Clean Calendar Card */}
           <div className="md:hidden flex flex-col gap-4">
-            <NotchCard
-              corner="br"
-              notchWidth={60}
-              notchHeight={56}
-              radius={24}
-              notch={
-                <button
-                  type="button"
-                  onClick={() => setMobileAddOpen((prev) => !prev)}
-                  aria-label="Add task for selected day"
-                  className="w-11 h-11 rounded-full bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#141415] flex items-center justify-center shadow-sm cursor-pointer"
-                >
-                  <Plus size={18} strokeWidth={1.75} />
-                </button>
-              }
-              contentClassName="grain-surface p-5 flex flex-col gap-4"
-            >
-              <div className="flex items-center justify-between">
+            <div className="rounded-2xl bg-white dark:bg-[#0B0E1A] border border-[#2C1B2F]/12 dark:border-[#B47A9A]/15 p-4 flex flex-col gap-3.5">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed]">
+                  <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-[#16131A] dark:text-[#F3E9EC]">
                     {MONTH_NAMES[month]}
                   </h1>
-                  <p className="text-[12px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
+                  <p className="text-[12px] font-mono-tabular text-[#6A5F72] dark:text-[#8E8A98]">
                     {year}
                   </p>
                 </div>
@@ -315,7 +299,7 @@ export default function CalendarPage() {
                     type="button"
                     onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
                     aria-label="Previous month"
-                    className="w-8 h-8 rounded-full bg-black/[0.05] dark:bg-white/[0.07] flex items-center justify-center text-[#525252] dark:text-[#a1a1a6] cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B] flex items-center justify-center text-[#4A4150] dark:text-[#8E8A98] cursor-pointer"
                   >
                     <ChevronLeft size={15} strokeWidth={1.5} />
                   </button>
@@ -325,7 +309,7 @@ export default function CalendarPage() {
                       setCurrentDate(new Date())
                       setSelectedDate(todayStr)
                     }}
-                    className="h-8 px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.07] text-[12px] font-medium text-[#171717] dark:text-[#ededed] cursor-pointer"
+                    className="h-8 px-2.5 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B] text-[12px] font-medium text-[#16131A] dark:text-[#F3E9EC] cursor-pointer"
                   >
                     Today
                   </button>
@@ -333,20 +317,20 @@ export default function CalendarPage() {
                     type="button"
                     onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
                     aria-label="Next month"
-                    className="w-8 h-8 rounded-full bg-black/[0.05] dark:bg-white/[0.07] flex items-center justify-center text-[#525252] dark:text-[#a1a1a6] cursor-pointer"
+                    className="w-8 h-8 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B] flex items-center justify-center text-[#4A4150] dark:text-[#8E8A98] cursor-pointer"
                   >
                     <ChevronRight size={15} strokeWidth={1.5} />
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-y-1 text-center">
+              <div className="grid grid-cols-7 gap-1 text-center">
                 {DAY_NAMES.map((d) => (
                   <div
                     key={d}
-                    className="py-1 text-[11px] font-medium text-[#737373] dark:text-[#85858b]"
+                    className="py-1 text-[11px] font-medium text-[#6A5F72] dark:text-[#8E8A98]"
                   >
-                    {d[0]}
+                    {d.slice(0, 2)}
                   </div>
                 ))}
 
@@ -367,13 +351,13 @@ export default function CalendarPage() {
                         type="button"
                         onClick={() => setSelectedDate(dateStr)}
                         className={cn(
-                          'w-9 h-9 rounded-full text-[13px] font-mono-tabular flex flex-col items-center justify-center relative transition-all cursor-pointer',
+                          'w-9 h-9 rounded-xl text-[13px] font-mono-tabular flex flex-col items-center justify-center relative transition-colors cursor-pointer',
                           isSelected
                             ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
                             : hasItems
-                              ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#171717] dark:text-[#ededed]'
-                              : 'text-[#525252] dark:text-[#a1a1a6]',
-                          !isSelected && isToday && 'ring-1 ring-[#5E3A5C]/70'
+                              ? 'bg-[#EFEAEF] dark:bg-[#15192B] text-[#16131A] dark:text-[#F3E9EC]'
+                              : 'text-[#4A4150] dark:text-[#8E8A98]',
+                          !isSelected && isToday && 'ring-1 ring-[#B47A9A]/70'
                         )}
                       >
                         <span>{day}</span>
@@ -386,21 +370,34 @@ export default function CalendarPage() {
                 })}
               </div>
 
-              <div className="pt-3 pr-14 border-t border-black/[0.07] dark:border-white/[0.08] flex items-center gap-5 min-w-0">
-                <div>
-                  <div className="text-[11px] text-[#737373] dark:text-[#85858b]">Selected</div>
-                  <div className="text-[13px] font-mono-tabular font-medium text-[#171717] dark:text-[#ededed]">
-                    {activeDate}
+              <div className="pt-3 border-t border-[#2C1B2F]/10 dark:border-[#B47A9A]/14 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div>
+                    <div className="text-[11px] text-[#6A5F72] dark:text-[#8E8A98]">Selected</div>
+                    <div className="text-[13px] font-mono-tabular font-medium text-[#16131A] dark:text-[#F3E9EC]">
+                      {activeDate}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#6A5F72] dark:text-[#8E8A98]">Schedule</div>
+                    <div className="text-[13px] font-mono-tabular font-medium text-[#16131A] dark:text-[#F3E9EC]">
+                      {activeTasks.length}t · {activeMeetings.length}m
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="text-[11px] text-[#737373] dark:text-[#85858b]">Schedule</div>
-                  <div className="text-[13px] font-mono-tabular font-medium text-[#171717] dark:text-[#ededed]">
-                    {activeTasks.length}t · {activeMeetings.length}m
-                  </div>
-                </div>
+
+                <Button
+                  type="button"
+                  variant="accent"
+                  size="sm"
+                  onClick={() => setMobileAddOpen((prev) => !prev)}
+                  className="h-8 px-3 gap-1 shrink-0"
+                >
+                  <Plus size={14} strokeWidth={1.75} />
+                  <span>Add task</span>
+                </Button>
               </div>
-            </NotchCard>
+            </div>
 
             {mobileAddOpen && (
               <form
