@@ -6,16 +6,16 @@
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
       :root {
-        --ground: #141415;
-        --surface: #19191b;
-        --surface-2: #232325;
-        --ink: #ededed;
-        --ink-muted: #a1a1a6;
-        --emerald: #235347;
-        --emerald-deep: #051f20;
-        --sage: #8eb69b;
-        --mint: #daf1de;
-        --hairline: rgba(237, 237, 237, 0.1);
+        --ground: #151514;
+        --surface: #20201F;
+        --surface-2: #292926;
+        --ink: #F3F3EE;
+        --ink-muted: #9A9A93;
+        --emerald: #5E3A5C;
+        --emerald-deep: #30242F;
+        --sage: #A1A19A;
+        --mint: #F3F3EE;
+        --hairline: rgba(240, 240, 234, 0.1);
         --font-sans: Inter, sans-serif;
         --font-mono: "JetBrains Mono", monospace;
       }
@@ -75,14 +75,14 @@
         align-items: center;
         justify-content: center;
         border-radius: 16px;
-        background: #ededed;
-        color: #141415;
+        background: #F3F3EE;
+        color: #151514;
         flex-shrink: 0;
       }
 
       .tf-mark-dark {
-        background: #1f1f22;
-        color: #ededed;
+        background: #292926;
+        color: #F3F3EE;
         border: 1px solid var(--hairline);
       }
 
@@ -108,8 +108,8 @@
         height: 36px;
         padding: 0 16px;
         border-radius: 999px;
-        background: linear-gradient(135deg, #235347 0%, #051f20 100%);
-        color: var(--mint);
+        background: #5E3A5C;
+        color: #F3F3EE;
         font-family: var(--font-mono);
         font-size: 13px;
         font-weight: 500;
@@ -230,7 +230,7 @@
       .folder-tab {
         width: 44%;
         height: 22px;
-        background: #232325;
+        background: var(--surface-2);
         border: 1px solid var(--hairline);
         border-bottom: none;
         border-radius: 12px 12px 0 0;
@@ -238,7 +238,7 @@
       }
 
       .folder-body {
-        background: #1f1f22;
+        background: var(--surface);
         border: 1px solid var(--hairline);
         border-radius: 0 18px 18px 18px;
         padding: 24px 22px;
@@ -265,7 +265,7 @@
         align-items: center;
         justify-content: space-between;
         padding-top: 14px;
-        border-top: 1px solid rgba(237, 237, 237, 0.06);
+        border-top: 1px solid rgba(240, 240, 234, 0.06);
       }
 
       .status-dot {
@@ -277,11 +277,11 @@
       }
 
       .dot-green {
-        background: #34d399;
+        background: #A1A19A;
       }
 
       .dot-amber {
-        background: #fbbf24;
+        background: #f59e0b;
       }
 
       .summary-col {
@@ -302,7 +302,7 @@
         align-items: center;
         justify-content: space-between;
         padding: 10px 0;
-        border-bottom: 1px solid rgba(237, 237, 237, 0.06);
+        border-bottom: 1px solid rgba(240, 240, 234, 0.06);
         font-size: 18px;
         color: var(--ink-muted);
       }
@@ -345,7 +345,7 @@
         height: 54px;
         border-radius: 14px;
         background: var(--surface-2);
-        border: 1px solid rgba(142, 182, 155, 0.35);
+        border: 1px solid rgba(161, 161, 154, 0.35);
         padding: 0 18px;
         display: flex;
         align-items: center;
@@ -365,8 +365,8 @@
         height: 54px;
         padding: 0 24px;
         border-radius: 14px;
-        background: linear-gradient(135deg, #235347 0%, #051f20 100%);
-        color: var(--mint);
+        background: #5E3A5C;
+        color: #F3F3EE;
         font-size: 16px;
         font-weight: 600;
         display: inline-flex;
@@ -385,7 +385,7 @@
         padding: 0 18px;
         border-radius: 14px;
         background: rgba(255, 255, 255, 0.025);
-        border: 1px solid rgba(237, 237, 237, 0.07);
+        border: 1px solid rgba(240, 240, 234, 0.07);
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -402,7 +402,7 @@
         width: 24px;
         height: 24px;
         border-radius: 7px;
-        border: 1.5px solid rgba(237, 237, 237, 0.25);
+        border: 1.5px solid rgba(240, 240, 234, 0.25);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -426,7 +426,7 @@
         padding: 16px 18px;
         border-radius: 14px;
         background: var(--surface-2);
-        border: 1px solid rgba(237, 237, 237, 0.06);
+        border: 1px solid rgba(240, 240, 234, 0.06);
         display: flex;
         gap: 14px;
         align-items: flex-start;
@@ -436,7 +436,7 @@
         width: 34px;
         height: 34px;
         border-radius: 10px;
-        background: rgba(35, 83, 71, 0.35);
+        background: rgba(94, 58, 92, 0.45);
         color: var(--mint);
         font-family: var(--font-mono);
         font-size: 13px;
@@ -486,8 +486,8 @@
         height: 48px;
         padding: 0 24px;
         border-radius: 14px;
-        background: linear-gradient(135deg, #235347 0%, #051f20 100%);
-        color: var(--mint);
+        background: #5E3A5C;
+        color: #F3F3EE;
         font-size: 16px;
         font-weight: 500;
         display: inline-flex;
@@ -913,7 +913,7 @@
       if (bgImg.complete) prepareBg();
 
       function renderMatrixAt(t) {
-        bgCtx.fillStyle = "#141415";
+        bgCtx.fillStyle = "#151514";
         bgCtx.fillRect(0, 0, 1920, 1080);
         if (bgReady) {
           bgCtx.save();
@@ -921,7 +921,7 @@
           bgCtx.drawImage(blurLayer, 0, 0);
           bgCtx.restore();
         }
-        bgCtx.fillStyle = "rgba(20, 20, 21, 0.58)";
+        bgCtx.fillStyle = "rgba(21, 21, 20, 0.58)";
         bgCtx.fillRect(0, 0, 1920, 1080);
 
         bgCtx.font = '500 13px "JetBrains Mono", monospace';
@@ -939,8 +939,8 @@
             if (alpha < 0.045) continue;
             const idx = Math.floor(Math.abs(Math.sin(x * 13.7 + y * 7.3 + Math.floor(t * 6) * 0.37)) * GLYPHS.length) % GLYPHS.length;
             bgCtx.fillStyle = isTrail && dist < 1.5
-              ? `rgba(142, 182, 155, ${(alpha * 1.15).toFixed(3)})`
-              : `rgba(215, 224, 218, ${alpha.toFixed(3)})`;
+              ? `rgba(122, 77, 120, ${(alpha * 1.25).toFixed(3)})`
+              : `rgba(243, 243, 238, ${alpha.toFixed(3)})`;
             bgCtx.fillText(GLYPHS[idx], x * CELL + CELL * 0.5, y * CELL + CELL * 0.5);
           }
         }
