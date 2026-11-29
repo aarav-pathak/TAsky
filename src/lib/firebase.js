@@ -10,8 +10,8 @@ import {
 
 const firebaseConfig = {
   apiKey: "AIzaSyAldGbzzgqUQiR3-HCB0lZf5uFrpJ1YLb8",
-  // Custom authDomain so Google Sign-In popup shows evolvm.tech (proxied via vercel.json)
-  authDomain: "evolvm.tech",
+  // Matches Vercel canonical domain (evolvm.tech 307-redirects to www.evolvm.tech)
+  authDomain: "www.evolvm.tech",
   projectId: "taskmanager-1f579",
   storageBucket: "taskmanager-1f579.firebasestorage.app",
   messagingSenderId: "637387980387",
