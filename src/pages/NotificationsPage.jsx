@@ -19,6 +19,17 @@ export default function NotificationsPage() {
   const navigate = useNavigate()
   const { entries, unreadCount, markAllRead } = useNotifications(user)
   const [filter, setFilter] = useState('all')
+  const pinKey = user?.uid ? `taskflow_notif_pinned_${user.uid}` : null
+  const [pinnedId, setPinnedId] = useState(() =>
+    typeof window !== 'undefined' && pinKey ? localStorage.getItem(pinKey) : null
+  )
+
+  const handlePinnedChange = (id) => {
+    setPinnedId(id)
+    if (!pinKey) return
+    if (id) localStorage.setItem(pinKey, id)
+    else localStorage.removeItem(pinKey)
+  }
 
   const filteredEntries =
     filter === 'all' ? entries : entries.filter((entry) => entry.category === filter)
@@ -68,9 +79,12 @@ export default function NotificationsPage() {
       </div>
 
       <ChangelogTimeline
+        key={user?.uid || 'anon'}
         entries={filteredEntries}
         title="Activity stream"
         visibleEntries={12}
+        defaultPinned={pinnedId}
+        onPinnedChange={handlePinnedChange}
         status={{
           ref: 'workspace',
           commit: unreadCount > 0 ? `${unreadCount} unread` : 'all caught up',
