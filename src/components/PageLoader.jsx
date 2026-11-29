@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
-import { TaskFlowLogo } from '../design'
+import { EvolvmLogo } from '../design'
 
 export default function PageLoader() {
   return (
@@ -8,7 +8,7 @@ export default function PageLoader() {
       role="status"
       aria-label="Loading"
     >
-      <TaskFlowLogo size={24} textClassName="text-[14px]" />
+      <EvolvmLogo size={24} textClassName="text-[14px]" />
       <div className="flex items-center gap-2 text-[12px] text-[#737373] dark:text-[#85858b]">
         <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
         <span>Loading workspace</span>

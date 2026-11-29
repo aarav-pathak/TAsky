@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Download, Smartphone, X } from 'lucide-react'
-import { NotchCard, TaskFlowMark } from '../design'
+import { NotchCard, EvolvmMark } from '../design'
 import { cn } from '../lib/utils'
 
-const HIDE_KEY = 'taskflow_hide_apk_card'
+const HIDE_KEY = 'evolvm_hide_apk_card'
 const APK_URL = import.meta.env.VITE_ANDROID_APK_URL
 
 export default function DownloadAppCard({ dismissible = false, className }) {
@@ -45,10 +45,10 @@ export default function DownloadAppCard({ dismissible = false, className }) {
       contentClassName="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
     >
       <div className="flex items-start sm:items-center gap-3.5 pr-20 sm:pr-4">
-        <TaskFlowMark size={38} className="rounded-xl" />
+        <EvolvmMark size={38} className="rounded-xl" />
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#20201F] dark:text-[#F3F3EE]">
-            Get TaskFlow for Android
+            Get Evolvm for Android
           </h2>
           <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-0.5 leading-snug">
             Install the native APK for offline local cache, instant launch, and full workspace sync.
@@ -59,7 +59,7 @@ export default function DownloadAppCard({ dismissible = false, className }) {
       <div className="flex items-center gap-2 shrink-0 sm:pr-24">
         <a
           href={APK_URL}
-          download="TaskFlow.apk"
+          download="Evolvm.apk"
           className="h-9 px-4 rounded-lg bg-[#5E3A5C] text-[#F3F3EE] text-[13px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#7A4D78] transition-colors"
         >
           <Download size={15} strokeWidth={1.6} aria-hidden="true" />

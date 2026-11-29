@@ -28,7 +28,8 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/auth" element={<AuthPage />} />
-              <Route path="/about" element={<AboutPage />} />
+              <Route path="/about" element={<AboutPage key="about" />} />
+              <Route path="/privacy" element={<AboutPage key="privacy" initialTab="privacy" />} />
               <Route path="/error" element={<ErrorFallback />} />
 
               <Route

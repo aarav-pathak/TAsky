@@ -5,7 +5,7 @@ export function UserAvatar({ user, size = 28, className }) {
   const saved =
     user?.photoURL ||
     (typeof window !== 'undefined' && user?.uid
-      ? localStorage.getItem(`taskflow_avatar_${user.uid}`)
+      ? localStorage.getItem(`evolvm_avatar_${user.uid}`)
       : null)
   const avatar = getAvatarById(saved)
   const initial = (user?.displayName || user?.name || user?.email || 'U').charAt(0).toUpperCase()

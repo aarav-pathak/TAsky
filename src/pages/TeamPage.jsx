@@ -80,7 +80,7 @@ export default function TeamPage() {
         : 'Team Member'
 
     setInviteModalData({
-      projectTitle: targetProj?.title || 'TaskFlow Workspace',
+      projectTitle: targetProj?.title || 'Evolvm Workspace',
       hostName: profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Workspace Lead',
       role: role || defaultRole,
       joinCode,
@@ -462,7 +462,7 @@ export default function TeamPage() {
                     name,
                     email: member.email || '',
                     initial: name.charAt(0).toUpperCase(),
-                    project: selectedProject?.title || 'TaskFlow Workspace',
+                    project: selectedProject?.title || 'Evolvm Workspace',
                     role: member.role || 'Collaborator',
                     status: member.status === 'Pending' ? 'Pending' : 'Joined',
                     isSelf: member.email?.toLowerCase() === user?.email?.toLowerCase(),

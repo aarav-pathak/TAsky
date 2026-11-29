@@ -2,7 +2,7 @@ import { Component } from 'react'
 import { ArrowUpRight, RotateCw } from 'lucide-react'
 import Herbarium404Background from './Herbarium404Background'
 import errorImg from '../assets/error.png'
-import { TaskFlowLogo } from '../design'
+import { EvolvmLogo } from '../design'
 
 export function ErrorFallback({ onGoProjects } = {}) {
   const handleProjects = onGoProjects || (() => window.location.assign('/dashboard'))
@@ -18,7 +18,7 @@ export function ErrorFallback({ onGoProjects } = {}) {
           onClick={handleProjects}
           className="px-3.5 py-2 rounded-full bg-[#151514]/60 border border-white/[0.1] flex items-center cursor-pointer hover:border-white/[0.2] transition-colors"
         >
-          <TaskFlowLogo size={24} textClassName="text-[14px] text-[#F3F3EE]" />
+          <EvolvmLogo size={24} textClassName="text-[14px] text-[#F3F3EE]" />
         </button>
 
         <span className="px-3 py-1.5 rounded-full bg-[#151514]/60 border border-white/[0.1] text-[12px] font-mono-tabular text-[#d8b46a]">

@@ -1,6 +1,6 @@
 import { cn } from '../lib/utils'
 
-export function TaskFlowMark({ size = 28, className }) {
+export function EvolvmMark({ size = 28, className }) {
   const iconSize = Math.round(size * 0.5)
   return (
     <span
@@ -20,10 +20,10 @@ export function TaskFlowMark({ size = 28, className }) {
   )
 }
 
-export function TaskFlowLogo({ size = 28, showWordmark = true, className, textClassName }) {
+export function EvolvmLogo({ size = 28, showWordmark = true, className, textClassName }) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <TaskFlowMark size={size} />
+      <EvolvmMark size={size} />
       {showWordmark && (
         <span
           className={cn(
@@ -31,7 +31,7 @@ export function TaskFlowLogo({ size = 28, showWordmark = true, className, textCl
             textClassName
           )}
         >
-          TaskFlow
+          Evolvm
         </span>
       )}
     </span>

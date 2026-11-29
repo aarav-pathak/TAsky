@@ -1,21 +1,21 @@
-# Brag Plan: TaskFlow
+# Brag Plan: Evolvm
 
 ## What is this app?
-TaskFlow is a focused workspace for team projects, task checklists, calendar deadlines, collaborative notes, and scheduled meetings — built with a calm graphite-and-emerald UI across web and native Android.
+Evolvm is a focused workspace for team projects, task checklists, calendar deadlines, collaborative notes, and scheduled meetings — built with a calm graphite-and-emerald UI across web and native Android.
 
 ## The angle
-Instead of bloated project-management suites, TaskFlow keeps every surface quiet and puts your actual work—folders, checklists, standups, deadlines, and meetings—in one fast, offline-cached workspace.
+Instead of bloated project-management suites, Evolvm keeps every surface quiet and puts your actual work—folders, checklists, standups, deadlines, and meetings—in one fast, offline-cached workspace.
 
 ## Hook (first 2-3 seconds)
-Graphite `#141415` stage, TaskFlow's 2×2 rounded-square mark snaps in, and crisp Inter type lands: **"Work shouldn't live in six tabs."** with the product's real line: *"Projects, tasks, notes, and meetings in one place."*
+Graphite `#141415` stage, Evolvm's 2×2 rounded-square mark snaps in, and crisp Inter type lands: **"Work shouldn't live in six tabs."** with the product's real line: *"Projects, tasks, notes, and meetings in one place."*
 
 ## Key moments (the middle)
-- **Workspaces & Summary**: Folder cards (`Design System`, `Q4 Launch`, `Mobile APK`) alongside TaskFlow's signature `NotchCard` Summary & Project Health counters.
+- **Workspaces & Summary**: Folder cards (`Design System`, `Q4 Launch`, `Mobile APK`) alongside Evolvm's signature `NotchCard` Summary & Project Health counters.
 - **Interactive Checklist & Standup**: Typing `"Ship Android APK"`, clicking `+ Add`, checking off a task with the emerald check-pop, and seeing Daily Standup update.
-- **All-in-One Workspace + Android APK**: Calendar deadlines, Notes canvas, Meetings (`Create Meet`), and the `Get TaskFlow for Android` (`8.4 MB`) card.
+- **All-in-One Workspace + Android APK**: Calendar deadlines, Notes canvas, Meetings (`Create Meet`), and the `Get Evolvm for Android` (`8.4 MB`) card.
 
 ## Outro / punchline
-Settles on the `TaskFlow` mark and wordmark: **"Calm, fast, synced."** — Web & Android.
+Settles on the `Evolvm` mark and wordmark: **"Calm, fast, synced."** — Web & Android.
 
 ## User flow worth showing
 Open Workspaces → add & check off a task in a project → sync across Calendar, Meetings, and Android.
@@ -34,10 +34,10 @@ Open Workspaces → add & check off a task in a project → sync across Calendar
 - Text: `#ededed` (primary), `#a1a1a6` (secondary)
 - Display font: `Inter`
 - Body font: `Inter` / `JetBrains Mono` (tabular-nums)
-- Strongest visual element: `TaskFlowMark`, `NotchCard` with concave corner notches, `FolderCard`, and emerald task check-pop.
+- Strongest visual element: `EvolvmMark`, `NotchCard` with concave corner notches, `FolderCard`, and emerald task check-pop.
 
 ## Share copy (draft)
-Built TaskFlow — projects, task checklists, calendar deadlines, notes, and meetings in one calm workspace on web and Android.
+Built Evolvm — projects, task checklists, calendar deadlines, notes, and meetings in one calm workspace on web and Android.
 
 ## Audio direction
 - Role: warm bed with sparse, motion-matched UI accents
@@ -51,7 +51,7 @@ Built TaskFlow — projects, task checklists, calendar deadlines, notes, and mee
 ## Storyboard
 
 ### Scene 1 — Hook — 3.0s (0.0s–3.0s)
-`TaskFlowMark` scales in at center-left; headline `"Work shouldn't live in six tabs."` and subtitle `"Projects, tasks, notes, and meetings in one place."` settle cleanly.
+`EvolvmMark` scales in at center-left; headline `"Work shouldn't live in six tabs."` and subtitle `"Projects, tasks, notes, and meetings in one place."` settle cleanly.
 Audio: `impactSoft_medium_001.ogg` at 0.15s.
 
 ### Scene 2 — Workspaces & Summary — 4.5s (3.0s–7.5s)
@@ -63,9 +63,9 @@ Interactive project view: `"Ship Android APK"` types into input, `+ Add` clicks,
 Audio: `keypress-001..003.wav` at 8.2s–8.8s, `click_003.ogg` at 9.2s, `switch_007.ogg` at 10.4s.
 
 ### Scene 4 — Calendar, Notes, Meetings & Android — 4.0s (12.5s–16.5s)
-Three `NotchCard`s (`Calendar`, `Notes`, `Meetings`) + `Get TaskFlow for Android` (`8.4 MB`) card arrive cleanly.
+Three `NotchCard`s (`Calendar`, `Notes`, `Meetings`) + `Get Evolvm for Android` (`8.4 MB`) card arrive cleanly.
 Audio: `card-slide-1.ogg` at 12.7s.
 
 ### Scene 5 — Outro — 3.5s (16.5s–20.0s)
-Settles on `TaskFlowLogo` + `"Calm, fast, synced."` + `"Web & Android"`.
+Settles on `EvolvmLogo` + `"Calm, fast, synced."` + `"Web & Android"`.
 Audio: `impactBell_heavy_000.ogg` at 16.7s; music fades out 18.2s–20.0s.

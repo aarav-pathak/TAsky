@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Copy, Download, Share2, X } from 'lucide-react'
-import { NotchCard, TaskFlowMark } from '../design'
+import { NotchCard, EvolvmMark } from '../design'
 
 function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, inviteEmail }) {
   const w = 960
@@ -95,7 +95,7 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
 
   ctx.fillStyle = '#F3F3EE'
   ctx.font = '600 24px Inter, system-ui, sans-serif'
-  ctx.fillText('TaskFlow', pad + 104, pad + 65)
+  ctx.fillText('Evolvm', pad + 104, pad + 65)
 
   // Main title
   ctx.fillStyle = '#F3F3EE'
@@ -162,7 +162,7 @@ function downloadInvitePng(params) {
   const canvas = renderInviteCanvas(params)
   if (!canvas) return false
   const link = document.createElement('a')
-  link.download = `taskflow-invite-${params.joinCode || 'workspace'}.png`
+  link.download = `evolvm-invite-${params.joinCode || 'workspace'}.png`
   link.href = canvas.toDataURL('image/png')
   link.click()
   return true
@@ -191,7 +191,7 @@ export default function InviteCardModal({
     : `${window.location.origin}/dashboard`
 
   const inviteMessage = [
-    `You're invited to join ${projectTitle} on TaskFlow.`,
+    `You're invited to join ${projectTitle} on Evolvm.`,
     '',
     `Host: ${hostName}`,
     `Role: ${resolvedRole}`,
@@ -266,12 +266,12 @@ export default function InviteCardModal({
       if (canvas && isMobile && navigator.share) {
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
         if (blob) {
-          const file = new File([blob], `taskflow-invite-${resolvedCode || 'workspace'}.png`, {
+          const file = new File([blob], `evolvm-invite-${resolvedCode || 'workspace'}.png`, {
             type: 'image/png',
           })
           if (navigator.canShare?.({ files: [file] })) {
             await navigator.share({
-              title: `Join ${projectTitle} on TaskFlow`,
+              title: `Join ${projectTitle} on Evolvm`,
               text: inviteMessage,
               files: [file],
             })
@@ -282,7 +282,7 @@ export default function InviteCardModal({
 
         // Native text share fallback on mobile
         await navigator.share({
-          title: `Join ${projectTitle} on TaskFlow`,
+          title: `Join ${projectTitle} on Evolvm`,
           text: inviteMessage,
         })
         setShareNote('Invitation shared.')
@@ -346,8 +346,8 @@ export default function InviteCardModal({
             {/* Brand */}
             <div className="flex items-center justify-between pr-28 sm:pr-32">
               <div className="flex items-center gap-2.5">
-                <TaskFlowMark size={28} />
-                <span className="text-[14px] font-medium text-[#F3F3EE]">TaskFlow</span>
+                <EvolvmMark size={28} />
+                <span className="text-[14px] font-medium text-[#F3F3EE]">Evolvm</span>
               </div>
             </div>
 

@@ -18,7 +18,7 @@ export default function ProtectedRoute({ children }) {
   if (loading) return <PageLoader />
   if (!user) return <Navigate to="/auth" replace />
 
-  const flagKey = `taskflow_needs_onboarding_${user.uid}`
+  const flagKey = `evolvm_needs_onboarding_${user.uid}`
   const needsOnboarding =
     typeof window !== 'undefined' &&
     localStorage.getItem(flagKey) === '1' &&

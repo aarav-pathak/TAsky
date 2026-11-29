@@ -26,7 +26,7 @@ import { Button } from '../components/ui/button'
 import { DataConnectorShowcase } from '../components/ui/data-connector-showcase'
 import OnboardingWizard from '../components/OnboardingWizard'
 import DownloadAppCard from '../components/DownloadAppCard'
-import { TaskFlowLogo } from '../design'
+import { EvolvmLogo } from '../design'
 
 const WORKSPACE_CONNECTORS = [
   { id: 'projects', name: 'Projects', status: 'Synced', latencyMs: 12, side: 'left', slot: 'top', icon: FolderKanban },
@@ -90,7 +90,7 @@ export default function AuthPage() {
       .then((result) => {
         if (result?.user) {
           if (isNewFirebaseUser(result.user)) {
-            localStorage.setItem(`taskflow_needs_onboarding_${result.user.uid}`, '1')
+            localStorage.setItem(`evolvm_needs_onboarding_${result.user.uid}`, '1')
             pendingOnboardingRef.current = true
             setDisplayName(result.user.displayName || result.user.email?.split('@')[0] || '')
             setStep('onboarding')
@@ -108,7 +108,7 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (!authLoading && user && step !== 'onboarding' && !pendingOnboardingRef.current) {
-      const needsOnboarding = localStorage.getItem(`taskflow_needs_onboarding_${user.uid}`) === '1'
+      const needsOnboarding = localStorage.getItem(`evolvm_needs_onboarding_${user.uid}`) === '1'
       if (needsOnboarding) {
         pendingOnboardingRef.current = true
         setDisplayName(user.displayName || user.email?.split('@')[0] || '')
@@ -150,7 +150,7 @@ export default function AuthPage() {
         pendingOnboardingRef.current = true
         const cred = await signUpWithEmail(trimmed, password)
         if (cred?.user?.uid) {
-          localStorage.setItem(`taskflow_needs_onboarding_${cred.user.uid}`, '1')
+          localStorage.setItem(`evolvm_needs_onboarding_${cred.user.uid}`, '1')
         }
         setDisplayName(trimmed.split('@')[0])
         setStep('onboarding')
@@ -200,7 +200,7 @@ export default function AuthPage() {
       const result = await signInWithGoogle()
       if (result?.user) {
         if (isNewFirebaseUser(result.user)) {
-          localStorage.setItem(`taskflow_needs_onboarding_${result.user.uid}`, '1')
+          localStorage.setItem(`evolvm_needs_onboarding_${result.user.uid}`, '1')
           pendingOnboardingRef.current = true
           setDisplayName(result.user.displayName || result.user.email?.split('@')[0] || '')
           setStep('onboarding')
@@ -223,7 +223,7 @@ export default function AuthPage() {
 
       {/* Top Bar */}
       <header className="relative z-10 h-14 px-6 border-b border-[#30242F]/12 dark:border-[#A1A19A]/12 flex items-center justify-between max-w-6xl w-full mx-auto">
-        <TaskFlowLogo size={28} />
+        <EvolvmLogo size={28} />
 
         <button
           type="button"
@@ -280,7 +280,7 @@ export default function AuthPage() {
                 </h1>
                 <p className="text-[14px] text-[#686861] dark:text-[#9A9A93] mb-5">
                   {mode === 'signin'
-                    ? 'Sign in with your existing TaskFlow account.'
+                    ? 'Sign in with your existing Evolvm account.'
                     : 'Set up your profile, first project, and quick tour.'}
                 </p>
 

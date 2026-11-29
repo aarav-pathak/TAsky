@@ -22,7 +22,7 @@ export default function ProfilePage() {
   const [selectedAvatar, setSelectedAvatar] = useState(() => {
     const fromUser = getAvatarById(user?.photoURL)?.id
     if (fromUser) return fromUser
-    const fromStorage = user?.uid ? localStorage.getItem(`taskflow_avatar_${user.uid}`) : null
+    const fromStorage = user?.uid ? localStorage.getItem(`evolvm_avatar_${user.uid}`) : null
     return getAvatarById(fromStorage)?.id || 'orbit'
   })
 
@@ -47,7 +47,7 @@ export default function ProfilePage() {
     if (!user) return
     setSelectedAvatar(avatarId)
     const value = `avatar:${avatarId}`
-    localStorage.setItem(`taskflow_avatar_${user.uid}`, value)
+    localStorage.setItem(`evolvm_avatar_${user.uid}`, value)
     try {
       await Promise.all([
         updateProfile(user, { photoURL: value }),
@@ -122,10 +122,10 @@ export default function ProfilePage() {
     setStatusMessage(null)
     try {
       await deleteDoc(doc(db, 'users', current.uid)).catch(() => {})
-      localStorage.removeItem(`taskflow_avatar_${current.uid}`)
-      localStorage.removeItem(`taskflow_notif_seen_${current.uid}`)
-      localStorage.removeItem(`taskflow_notif_pinned_${current.uid}`)
-      localStorage.removeItem(`taskflow_needs_onboarding_${current.uid}`)
+      localStorage.removeItem(`evolvm_avatar_${current.uid}`)
+      localStorage.removeItem(`evolvm_notif_seen_${current.uid}`)
+      localStorage.removeItem(`evolvm_notif_pinned_${current.uid}`)
+      localStorage.removeItem(`evolvm_needs_onboarding_${current.uid}`)
       await deleteUser(current)
       navigate('/auth', { replace: true })
     } catch (err) {
@@ -411,7 +411,7 @@ export default function ProfilePage() {
         isOpen={confirmDeleteOpen}
         onClose={() => setConfirmDeleteOpen(false)}
         title="Delete account"
-        message="This permanently deletes your TaskFlow account and profile. You cannot undo this."
+        message="This permanently deletes your Evolvm account and profile. You cannot undo this."
         confirmText="Delete account"
         destructive
         onConfirm={handleDeleteAccount}

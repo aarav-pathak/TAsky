@@ -19,7 +19,7 @@ export default function NotificationsPage() {
   const navigate = useNavigate()
   const { entries, unreadCount, markAllRead } = useNotifications(user)
   const [filter, setFilter] = useState('all')
-  const pinKey = user?.uid ? `taskflow_notif_pinned_${user.uid}` : null
+  const pinKey = user?.uid ? `evolvm_notif_pinned_${user.uid}` : null
   const [pinnedId, setPinnedId] = useState(() =>
     typeof window !== 'undefined' && pinKey ? localStorage.getItem(pinKey) : null
   )

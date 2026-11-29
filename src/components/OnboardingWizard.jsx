@@ -43,7 +43,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
     try {
       const cleanName = displayName.trim() || user.email?.split('@')[0] || 'Member'
       const photoURL = `avatar:${avatarId}`
-      localStorage.setItem(`taskflow_avatar_${user.uid}`, photoURL)
+      localStorage.setItem(`evolvm_avatar_${user.uid}`, photoURL)
 
       await updateProfile(user, { displayName: cleanName, photoURL })
       await setDoc(
@@ -112,7 +112,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
 
   const completeAndEnter = () => {
     if (user?.uid) {
-      localStorage.removeItem(`taskflow_needs_onboarding_${user.uid}`)
+      localStorage.removeItem(`evolvm_needs_onboarding_${user.uid}`)
     }
     onComplete?.()
   }
@@ -134,7 +134,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         <div className="flex flex-wrap items-center justify-between gap-3 pr-20">
           <div>
             <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#20201F] dark:text-[#F3F3EE]">
-              Welcome to TaskFlow
+              Welcome to Evolvm
             </h1>
             <p className="text-[13px] text-[#686861] dark:text-[#9A9A93] mt-0.5">
               Watch the 20-second launch film to unlock your workspace.
@@ -165,8 +165,8 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         {introTab === 'film' ? (
           <div className="w-full overflow-hidden rounded-xl border border-[#30242F]/15 dark:border-[#A1A19A]/15 bg-black">
             <video
-              src="/taskflow-launch.mp4"
-              poster="/taskflow-launch.jpg"
+              src="/evolvm-launch.mp4"
+              poster="/evolvm-launch.jpg"
               autoPlay
               playsInline
               controls

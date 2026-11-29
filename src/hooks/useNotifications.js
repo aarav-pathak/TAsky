@@ -56,7 +56,7 @@ export function useNotifications(user) {
   let storedLastSeen = 0
   try {
     if (typeof window !== 'undefined' && user?.uid) {
-      storedLastSeen = Number(localStorage.getItem(`taskflow_notif_seen_${user.uid}`) || 0)
+      storedLastSeen = Number(localStorage.getItem(`evolvm_notif_seen_${user.uid}`) || 0)
     }
   } catch {
     // Keep notifications usable if browser storage is unavailable.
@@ -160,7 +160,7 @@ export function useNotifications(user) {
     const now = Date.now()
     setLastSeenMs(now)
     if (user?.uid) {
-      localStorage.setItem(`taskflow_notif_seen_${user.uid}`, String(now))
+      localStorage.setItem(`evolvm_notif_seen_${user.uid}`, String(now))
     }
   }
 

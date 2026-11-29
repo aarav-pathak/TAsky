@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- TaskFlow 2x2 rounded-square mark centered in 66dp safe zone (30..78) -->
+    <!-- Evolvm 2x2 rounded-square mark centered in 66dp safe zone (30..78) -->
     <!-- Top-left: solid -->
     <path
         android:fillColor="#EDEDED"

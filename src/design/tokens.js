@@ -1,5 +1,5 @@
 export const BRAND = {
-  name: 'TaskFlow',
+  name: 'Evolvm',
   tagline: 'Projects, tasks, calendars, notes, and meetings in one workspace.',
 }
 

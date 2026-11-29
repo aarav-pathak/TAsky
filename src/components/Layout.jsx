@@ -2,7 +2,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useNotifications } from '../hooks/useNotifications'
 import { cn } from '../lib/utils'
-import { TaskFlowLogo, TaskFlowMark, UserAvatar } from '../design'
+import { EvolvmLogo, EvolvmMark, UserAvatar } from '../design'
 import HerbariumBackground from './HerbariumBackground'
 import {
   Bell,
@@ -51,11 +51,11 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            title="TaskFlow"
-            aria-label="TaskFlow home"
+            title="Evolvm"
+            aria-label="Evolvm home"
             className="flex items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A1A19A] cursor-pointer"
           >
-            <TaskFlowMark size={28} />
+            <EvolvmMark size={28} />
           </button>
 
           <nav className="flex flex-col items-center gap-2" aria-label="Main navigation">
@@ -156,7 +156,7 @@ export default function Layout() {
             onClick={() => navigate('/dashboard')}
             className="flex items-center text-left pl-0.5 cursor-pointer"
           >
-            <TaskFlowLogo size={24} textClassName="text-[14px]" />
+            <EvolvmLogo size={24} textClassName="text-[14px]" />
           </button>
 
           <div className="flex items-center gap-2">

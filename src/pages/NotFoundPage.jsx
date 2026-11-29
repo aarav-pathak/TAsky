@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import Herbarium404Background from '../components/Herbarium404Background'
-import { TaskFlowLogo } from '../design'
+import { EvolvmLogo } from '../design'
 
 export default function NotFoundPage() {
   const navigate = useNavigate()
@@ -17,7 +17,7 @@ export default function NotFoundPage() {
           onClick={() => navigate('/dashboard')}
           className="px-3.5 py-2 rounded-full bg-[#151514]/55 backdrop-blur-xl border border-white/[0.09] flex items-center cursor-pointer hover:border-white/[0.18] transition-colors"
         >
-          <TaskFlowLogo size={24} textClassName="text-[14px] text-[#F3F3EE]" />
+          <EvolvmLogo size={24} textClassName="text-[14px] text-[#F3F3EE]" />
         </button>
 
         <span className="px-3 py-1.5 rounded-full bg-[#151514]/55 backdrop-blur-xl border border-white/[0.09] text-[12px] font-mono-tabular text-[#d8b46a]">

@@ -1,12 +1,16 @@
 {
-  "appId": "com.taskflow.app",
-  "appName": "TaskFlow",
+  "appId": "com.evolvm.app",
+  "appName": "Evolvm",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",
     "allowNavigation": [
+      "evolvm.tech",
+      "*.evolvm.tech",
       "taskmanager-1f579.firebaseapp.com",
       "*.firebaseapp.com",
+      "evolvm.tech",
+      "*.evolvm.tech",
       "accounts.google.com",
       "*.google.com",
       "*.googleusercontent.com"

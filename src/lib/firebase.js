@@ -10,9 +10,8 @@ import {
 
 const firebaseConfig = {
   apiKey: "AIzaSyAldGbzzgqUQiR3-HCB0lZf5uFrpJ1YLb8",
-  // Keep firebaseapp.com — this is the Google OAuth redirect URI
-  // We use signInWithPopup only (no redirect) so ITP/storage-partitioning never fires.
-  authDomain: "taskmanager-1f579.firebaseapp.com",
+  // Custom authDomain so Google Sign-In popup shows evolvm.tech (proxied via vercel.json)
+  authDomain: "evolvm.tech",
   projectId: "taskmanager-1f579",
   storageBucket: "taskmanager-1f579.firebasestorage.app",
   messagingSenderId: "637387980387",
