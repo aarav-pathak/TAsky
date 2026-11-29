@@ -1,10 +1,11 @@
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { useNotifications } from '../hooks/useNotifications'
 import { cn } from '../lib/utils'
 import { TaskFlowLogo, TaskFlowMark, UserAvatar } from '../design'
 import HerbariumBackground from './HerbariumBackground'
-import NotificationPanel from './NotificationPanel'
 import {
+  Bell,
   FolderKanban,
   Calendar,
   FileText,
@@ -23,6 +24,7 @@ const NAV_ITEMS = [
 
 export default function Layout() {
   const { user, profile } = useAuth()
+  const { unreadCount } = useNotifications(user)
   const avatarUser = profile
     ? {
         uid: user?.uid,
@@ -86,7 +88,30 @@ export default function Layout() {
         </div>
 
         <div className="flex flex-col items-center gap-2">
-          <NotificationPanel user={user} />
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            title="Notifications"
+            aria-label="Notifications"
+            aria-current={location.pathname.startsWith('/notifications') ? 'page' : undefined}
+            className={cn(
+              'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F] cursor-pointer',
+              location.pathname.startsWith('/notifications')
+                ? 'bg-[#2D6A4F] text-[#F1F5F2]'
+                : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+            )}
+          >
+            <Bell size={16} strokeWidth={1.6} />
+            {unreadCount > 0 && (
+              <span
+                aria-label={`${unreadCount} unread notifications`}
+                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] ring-2 ring-[#ececee] dark:ring-[#080809]"
+              />
+            )}
+            <span className="pointer-events-none absolute left-12 px-2 py-1 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#080809] text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-sm">
+              Notifications
+            </span>
+          </button>
 
           <button
             type="button"
@@ -135,7 +160,26 @@ export default function Layout() {
           </button>
 
           <div className="flex items-center gap-2">
-            <NotificationPanel user={user} mobile />
+            <button
+              type="button"
+              onClick={() => navigate('/notifications')}
+              aria-label="Notifications"
+              aria-current={location.pathname.startsWith('/notifications') ? 'page' : undefined}
+              className={cn(
+                'relative w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer',
+                location.pathname.startsWith('/notifications')
+                  ? 'bg-[#2D6A4F] text-[#F1F5F2]'
+                  : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
+              )}
+            >
+              <Bell size={16} strokeWidth={1.6} />
+              {unreadCount > 0 && (
+                <span
+                  aria-label={`${unreadCount} unread notifications`}
+                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] ring-2 ring-white dark:ring-[#171B19]"
+                />
+              )}
+            </button>
 
             <button
               type="button"

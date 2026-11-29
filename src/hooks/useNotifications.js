@@ -1,11 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
-import { Bell } from 'lucide-react'
 import { db } from '../lib/firebase'
-import { cn } from '../lib/utils'
-import { ChangelogTimeline } from './ui/changelog-timeline'
 
 function formatRelativeTime(ms, nowMs) {
   if (!ms) return 'Just now'
@@ -50,11 +45,8 @@ function resolveCategory(act) {
   return 'improved'
 }
 
-export default function NotificationPanel({ user, mobile = false }) {
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
+export function useNotifications(user) {
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [coords, setCoords] = useState({ top: 16, left: 72, width: 440 })
   const [myProjectIds, setMyProjectIds] = useState(() => new Set())
   const [activities, setActivities] = useState([])
   const [meetings, setMeetings] = useState([])
@@ -63,8 +55,10 @@ export default function NotificationPanel({ user, mobile = false }) {
     return Number(localStorage.getItem(`taskflow_notif_seen_${user.uid}`) || 0)
   })
 
-  const triggerRef = useRef(null)
-  const panelRef = useRef(null)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     if (!user?.uid || !db) return
@@ -84,7 +78,7 @@ export default function NotificationPanel({ user, mobile = false }) {
     })
 
     const unsubAct = onSnapshot(
-      query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(25)),
+      query(collection(db, 'activity_logs'), orderBy('timestamp', 'desc'), limit(35)),
       (snap) => {
         const list = []
         snap.forEach((d) => list.push({ id: d.id, ...d.data() }))
@@ -112,7 +106,6 @@ export default function NotificationPanel({ user, mobile = false }) {
     if (!user) return []
     const items = []
 
-    // Upcoming meetings within next 24h
     const next24h = nowMs + 24 * 60 * 60 * 1000
     meetings.forEach((m) => {
       const isVisible =
@@ -139,7 +132,6 @@ export default function NotificationPanel({ user, mobile = false }) {
       }
     })
 
-    // Scoped project activity + team notes/meetings
     activities.forEach((act) => {
       const isNoteOrMeeting = act.type === 'note' || act.type === 'meeting'
       const allowed = act.projectId
@@ -167,50 +159,13 @@ export default function NotificationPanel({ user, mobile = false }) {
       })
     })
 
-    return items.slice(0, 18)
+    return items
   }, [activities, meetings, myProjectIds, user, nowMs])
 
   const unreadCount = useMemo(
     () => entries.filter((n) => n.timeMs > lastSeenMs).length,
     [entries, lastSeenMs]
   )
-
-  useEffect(() => {
-    if (!open) return
-
-    const updatePos = () => {
-      const rect = triggerRef.current?.getBoundingClientRect()
-      if (!rect) return
-      const panelW = Math.min(460, window.innerWidth - 24)
-      if (mobile) {
-        const left = Math.max(12, Math.min(rect.right - panelW, window.innerWidth - panelW - 12))
-        setCoords({ top: rect.bottom + 10, left, width: panelW })
-      } else {
-        const top = Math.max(12, Math.min(rect.bottom - 420, window.innerHeight - 480))
-        setCoords({ top, left: rect.right + 12, width: panelW })
-      }
-    }
-
-    updatePos()
-
-    const handlePointerDown = (e) => {
-      if (!triggerRef.current?.contains(e.target) && !panelRef.current?.contains(e.target)) {
-        setOpen(false)
-      }
-    }
-    const handleKey = (e) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown)
-    document.addEventListener('keydown', handleKey)
-    window.addEventListener('resize', updatePos)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-      document.removeEventListener('keydown', handleKey)
-      window.removeEventListener('resize', updatePos)
-    }
-  }, [open, mobile])
 
   const markAllRead = () => {
     const now = Date.now()
@@ -220,69 +175,5 @@ export default function NotificationPanel({ user, mobile = false }) {
     }
   }
 
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => {
-          setNowMs(Date.now())
-          setOpen((prev) => !prev)
-        }}
-        title="Notifications"
-        aria-label="Notifications"
-        aria-expanded={open}
-        className={cn(
-          'relative rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F] cursor-pointer',
-          mobile ? 'w-8 h-8' : 'group w-9 h-9',
-          open
-            ? 'bg-[#2D6A4F] text-[#F1F5F2]'
-            : 'text-[#5C6B64] dark:text-[#94A89E] hover:text-[#141917] dark:hover:text-[#F1F5F2] hover:bg-[#1B4335]/[0.06] dark:hover:bg-[#95D5B2]/[0.08]'
-        )}
-      >
-        <Bell size={16} strokeWidth={1.6} />
-        {unreadCount > 0 && (
-          <span
-            aria-label={`${unreadCount} unread notifications`}
-            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] ring-2 ring-white dark:ring-[#171B19]"
-          />
-        )}
-        {!mobile && (
-          <span className="pointer-events-none absolute left-12 px-2 py-1 rounded-md bg-[#1B4335] dark:bg-[#F1F5F2] text-[#F1F5F2] dark:text-[#102B24] text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-sm">
-            Notifications
-          </span>
-        )}
-      </button>
-
-      {open &&
-        createPortal(
-          <div
-            ref={panelRef}
-            style={{ top: coords.top, left: coords.left, width: coords.width }}
-            className="fixed z-[9999] max-h-[82vh]"
-          >
-            <ChangelogTimeline
-              entries={entries}
-              title="Notifications"
-              visibleEntries={7}
-              status={{
-                ref: 'workspace',
-                commit: unreadCount > 0 ? `${unreadCount} unread` : 'all caught up',
-                note: 'Hover to preview · Click to pin',
-              }}
-              onClose={() => setOpen(false)}
-              onHistoryClick={entries.length > 0 ? markAllRead : undefined}
-              historyLabel="Mark all read"
-              onEntryAction={(entry) => {
-                markAllRead()
-                setOpen(false)
-                navigate(entry.href || '/dashboard')
-              }}
-              className="w-full"
-            />
-          </div>,
-          document.body
-        )}
-    </>
-  )
+  return { entries, unreadCount, markAllRead }
 }
