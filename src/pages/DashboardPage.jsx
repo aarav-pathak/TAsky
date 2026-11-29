@@ -102,6 +102,11 @@ export default function DashboardPage() {
   }, [tasks])
   const [activities, setActivities] = useUserScopedList(user?.uid)
   const [standups, setStandups] = useUserScopedList(user?.uid)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => clearInterval(id)
+  }, [])
   const [searchParams] = useSearchParams()
   const projectParam = searchParams.get('project')
   const [prevProjectParam, setPrevProjectParam] = useState(projectParam)
@@ -579,13 +584,12 @@ export default function DashboardPage() {
     const isLeader = user.uid === activeProject.leaderId
     const { total, completed, progress } = getProjectStats(activeProject.id)
 
-    const latestStandupsMap = new Map()
-    standups
-      .filter((s) => s.projectId === activeProject.id)
-      .forEach((s) => {
-        if (!latestStandupsMap.has(s.uid)) latestStandupsMap.set(s.uid, s)
-      })
-    const uniqueStandups = Array.from(latestStandupsMap.values())
+    const dayMs = 24 * 60 * 60 * 1000
+    const recentStandups = standups.filter((s) => {
+      if (s.projectId !== activeProject.id) return false
+      const tsMs = s.timestamp?.toMillis ? s.timestamp.toMillis() : nowMs
+      return nowMs - tsMs <= dayMs
+    })
 
     return (
       <>
@@ -885,7 +889,7 @@ export default function DashboardPage() {
                 notchHeight={46}
                 notch={
                   <span className="w-9 h-9 rounded-full cut-box flex items-center justify-center text-[11px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
-                    {uniqueStandups.length}
+                    {recentStandups.length}
                   </span>
                 }
                 contentClassName="p-5 flex flex-col gap-4"
@@ -904,13 +908,13 @@ export default function DashboardPage() {
                   className="w-full h-9 px-3 rounded-lg text-[13px] bg-[#F7F7F4]/80 dark:bg-[#292926]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#20201F] dark:text-[#F3F3EE] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#5E3A5C]"
                 />
 
-                <div className="flex flex-col gap-3">
-                  {uniqueStandups.length === 0 ? (
+                <div className="flex flex-col gap-3 max-h-[280px] overflow-y-auto pr-1">
+                  {recentStandups.length === 0 ? (
                     <p className="text-[13px] text-[#737373] dark:text-[#85858b]">
-                      No standups posted today.
+                      No standups posted in the last 24h.
                     </p>
                   ) : (
-                    uniqueStandups.map((s) => {
+                    recentStandups.map((s) => {
                       const author = resolveUser({ uid: s.uid, displayName: s.userName })
                       const tsDate = s.timestamp?.toDate ? s.timestamp.toDate() : null
                       const tsLabel = tsDate
