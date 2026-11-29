@@ -110,7 +110,6 @@ export function useNotifications(user) {
     meetings.forEach((m) => {
       const isVisible =
         m.userId === user.uid ||
-        m.visibility === 'public' ||
         (m.projectId && myProjectIds.has(m.projectId))
       if (!isVisible || !m.dateTime) return
       const meetMs = new Date(m.dateTime).getTime()
@@ -133,10 +132,9 @@ export function useNotifications(user) {
     })
 
     activities.forEach((act) => {
-      const isNoteOrMeeting = act.type === 'note' || act.type === 'meeting'
       const allowed = act.projectId
         ? myProjectIds.has(act.projectId)
-        : isNoteOrMeeting || act.userId === user.uid
+        : act.userId === user.uid
       if (!allowed) return
       const timeMs = act.timestamp?.toMillis ? act.timestamp.toMillis() : nowMs
       const route = resolveNotificationRoute(act)

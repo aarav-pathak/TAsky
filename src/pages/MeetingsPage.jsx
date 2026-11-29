@@ -123,9 +123,7 @@ export default function MeetingsPage() {
   const projectIds = new Set(projects.map((p) => p.id))
   const visibleMeetings = meetings.filter((m) => {
     if (m.userId === user?.uid) return true
-    if (m.visibility === 'public') return true
-    if (m.visibility === 'project' && m.projectId && projectIds.has(m.projectId)) return true
-    if (!m.visibility && m.projectId && projectIds.has(m.projectId)) return true
+    if (m.projectId && projectIds.has(m.projectId)) return true
     return false
   })
 

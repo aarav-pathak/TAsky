@@ -361,9 +361,11 @@ export default function NotesPage() {
     }, 800)
   }
 
+  const myProjectIds = new Set(projects.map((p) => p.id))
   const filteredNotes = notes.filter((n) => {
-    if (filterTab === 'my') return n.authorId === user?.uid || n.userId === user?.uid
-    return n.visibility === 'team'
+    const isAuthor = n.authorId === user?.uid || n.userId === user?.uid
+    if (filterTab === 'my') return isAuthor
+    return n.visibility === 'team' && (isAuthor || (n.projectId && myProjectIds.has(n.projectId)))
   })
 
   const formatLastEdited = (timestamp) => {
