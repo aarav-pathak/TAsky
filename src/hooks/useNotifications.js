@@ -125,10 +125,8 @@ export function useNotifications(user) {
     })
 
     activities.forEach((act) => {
-      const allowed = act.projectId
-        ? myProjectIds.has(act.projectId)
-        : act.userId === user.uid
-      if (!allowed) return
+      if (act.userId === user.uid) return
+      if (!act.projectId || !myProjectIds.has(act.projectId)) return
       const timeMs = act.timestamp?.toMillis ? act.timestamp.toMillis() : nowMs
       const route = resolveNotificationRoute(act)
       items.push({
