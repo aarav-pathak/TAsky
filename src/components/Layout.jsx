@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { cn } from '../lib/utils'
 import { TaskFlowLogo, TaskFlowMark, UserAvatar } from '../design'
 import HerbariumBackground from './HerbariumBackground'
+import NotificationPanel from './NotificationPanel'
 import {
   FolderKanban,
   Calendar,
@@ -85,6 +86,8 @@ export default function Layout() {
         </div>
 
         <div className="flex flex-col items-center gap-2">
+          <NotificationPanel user={user} />
+
           <button
             type="button"
             onClick={() => navigate('/about')}
@@ -132,6 +135,8 @@ export default function Layout() {
           </button>
 
           <div className="flex items-center gap-2">
+            <NotificationPanel user={user} mobile />
+
             <button
               type="button"
               onClick={() => navigate('/about')}

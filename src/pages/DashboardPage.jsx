@@ -15,6 +15,7 @@ import {
 } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
+import { useUserProfiles } from '../hooks/useUserProfiles'
 import { Check, Trash2, ArrowLeft, Plus, Link2, MoreHorizontal, ChevronDown, ChevronUp, Share2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Button } from '../components/ui/button'
@@ -22,7 +23,7 @@ import { Select } from '../components/ui/select'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import GlassFolder from '../components/ui/glass-folder-cards'
 import InviteCardModal from '../components/InviteCardModal'
-import { NotchCard } from '../design'
+import { NotchCard, UserAvatar } from '../design'
 
 const FOLDER_ARTS = ['aurora', 'glacier', 'verdant', 'ember', 'dusk']
 
@@ -77,6 +78,7 @@ function StatusBadge({ status }) {
 export default function DashboardPage() {
   const { user } = useAuth()
   const { theme } = useTheme()
+  const { resolveUser } = useUserProfiles(Boolean(user))
   const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
 
   const [projects, setProjects] = useState([])
@@ -817,21 +819,36 @@ export default function DashboardPage() {
                       No standups posted today.
                     </p>
                   ) : (
-                    uniqueStandups.map((s) => (
-                      <div key={s.id} className="flex gap-2.5">
-                        <div className="w-6 h-6 rounded-md bg-[#f4f4f5] dark:bg-[#232325] shrink-0 flex items-center justify-center text-[11px] font-medium text-[#525252] dark:text-[#a1a1a6] mt-0.5">
-                          {s.userName?.substring(0, 2).toUpperCase() || 'U'}
+                    uniqueStandups.map((s) => {
+                      const author = resolveUser({ uid: s.uid, displayName: s.userName })
+                      const tsDate = s.timestamp?.toDate ? s.timestamp.toDate() : null
+                      const tsLabel = tsDate
+                        ? tsDate.toLocaleString([], {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Just now'
+                      return (
+                        <div key={s.id} className="flex gap-2.5">
+                          <UserAvatar user={author} size={24} className="mt-0.5" />
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[12px] font-medium text-[#525252] dark:text-[#a1a1a6] truncate">
+                                {author?.displayName || s.userName}
+                              </span>
+                              <span className="text-[11px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] shrink-0">
+                                {tsLabel}
+                              </span>
+                            </div>
+                            <p className="text-[13px] text-[#171717] dark:text-[#ededed] break-words mt-0.5">
+                              {s.text}
+                            </p>
+                          </div>
                         </div>
-                        <div className="flex flex-col min-w-0 flex-1">
-                          <span className="text-[12px] font-medium text-[#525252] dark:text-[#a1a1a6]">
-                            {s.userName}
-                          </span>
-                          <p className="text-[13px] text-[#171717] dark:text-[#ededed] break-words mt-0.5">
-                            {s.text}
-                          </p>
-                        </div>
-                      </div>
-                    ))
+                      )
+                    })
                   )}
                 </div>
               </NotchCard>
