@@ -6,6 +6,7 @@ import { db } from '../lib/firebase'
 import { AVATARS, NotchCard, getAvatarById } from '../design'
 import { Button } from './ui/button'
 import { Select } from './ui/select'
+import AppTour from './AppTour'
 import { cn } from '../lib/utils'
 
 const ROLES = [
@@ -29,6 +30,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
   const [inviteEmail, setInviteEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [introTab, setIntroTab] = useState('tour') // 'tour' | 'film'
 
   const selectedAvatarObj = AVATARS.find((a) => a.id === avatarId) || AVATARS[0]
 
@@ -111,28 +113,61 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         className="w-full max-w-[680px]"
         contentClassName="p-5 sm:p-6 flex flex-col gap-4"
       >
-        <div className="pr-20">
-          <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2]">
-            Welcome to TaskFlow
-          </h1>
-          <p className="text-[13px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
-            A quick 20-second look at your workspace before you jump in.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 pr-20">
+          <div>
+            <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2]">
+              How to use TaskFlow
+            </h1>
+            <p className="text-[13px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+              Quick walkthrough and 20-second overview before you start.
+            </p>
+          </div>
+          <div className="flex gap-1 p-1 rounded-lg bg-[#E7EDE9] dark:bg-[#1E2824]">
+            {[
+              { id: 'tour', label: 'App tour' },
+              { id: 'film', label: 'Launch film' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setIntroTab(t.id)}
+                className={cn(
+                  'h-7 px-3 rounded-md text-[12px] font-medium transition-colors cursor-pointer',
+                  introTab === t.id
+                    ? 'bg-white dark:bg-[#171B19] text-[#141917] dark:text-[#F1F5F2]'
+                    : 'text-[#5C6B64] dark:text-[#94A89E] hover:text-[#141917] dark:hover:text-[#F1F5F2]'
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="w-full overflow-hidden rounded-xl border border-[#1B4335]/15 dark:border-[#95D5B2]/15 bg-black">
-          <video
-            src="/taskflow-launch.mp4"
-            poster="/taskflow-launch.jpg"
-            autoPlay
-            playsInline
-            controls
-            onEnded={() => onComplete?.()}
-            className="w-full aspect-video object-cover block"
-          />
-        </div>
+        {introTab === 'tour' ? (
+          <AppTour compact />
+        ) : (
+          <div className="w-full overflow-hidden rounded-xl border border-[#1B4335]/15 dark:border-[#95D5B2]/15 bg-black">
+            <video
+              src="/taskflow-launch.mp4"
+              poster="/taskflow-launch.jpg"
+              autoPlay
+              playsInline
+              controls
+              onEnded={() => onComplete?.()}
+              className="w-full aspect-video object-cover block"
+            />
+          </div>
+        )}
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-between gap-2 pt-1">
+          {introTab === 'tour' ? (
+            <Button type="button" variant="ghost" onClick={() => setIntroTab('film')} className="h-10 px-3 text-[13px]">
+              Watch 0:20 film
+            </Button>
+          ) : (
+            <span />
+          )}
           <Button type="button" variant="accent" onClick={() => onComplete?.()} className="h-10 px-5">
             <span>Enter workspace</span>
             <ArrowRight size={15} strokeWidth={1.6} />

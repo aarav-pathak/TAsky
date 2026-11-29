@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Cookie, FileText, Film, Info, ShieldCheck } from 'lucide-react'
 import { NotchCard, TaskFlowLogo } from '../design'
 import DownloadAppCard from '../components/DownloadAppCard'
+import AppTour from '../components/AppTour'
 import { cn } from '../lib/utils'
 
 const SECTIONS = [
@@ -176,6 +177,27 @@ export default function AboutPage() {
             />
           </NotchCard>
           <DownloadAppCard />
+          <NotchCard
+            corner="tr"
+            notchWidth={96}
+            notchHeight={42}
+            notch={
+              <span className="px-3 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular font-medium flex items-center justify-center">
+                GUIDE
+              </span>
+            }
+            contentClassName="p-5 sm:p-6 flex flex-col gap-3.5"
+          >
+            <div className="pr-24">
+              <h2 className="text-[16px] font-semibold text-[#171717] dark:text-[#ededed]">
+                How to use TaskFlow
+              </h2>
+              <p className="text-[13px] text-[#525252] dark:text-[#a1a1a6] mt-0.5">
+                Step-by-step tour of projects, tasks, calendar, notes, and notifications.
+              </p>
+            </div>
+            <AppTour />
+          </NotchCard>
           {visibleSections.map((section) => {
             const Icon = section.icon
             return (
