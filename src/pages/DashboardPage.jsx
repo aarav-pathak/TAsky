@@ -99,6 +99,9 @@ export default function DashboardPage() {
 
   const [newProjectTitle, setNewProjectTitle] = useState('')
   const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskDescription, setNewTaskDescription] = useState('')
+  const [isAddTaskOpen, setIsAddTaskOpen] = useState(false)
+  const [addingTask, setAddingTask] = useState(false)
   const [newMemberEmail, setNewMemberEmail] = useState('')
   const [newStandupText, setNewStandupText] = useState('')
   const [isActivityExpanded, setIsActivityExpanded] = useState(false)
@@ -281,11 +284,13 @@ export default function DashboardPage() {
 
   const handleAddTask = async (e) => {
     e.preventDefault()
-    if (!newTaskTitle.trim() || !selectedProjectId || !activeProject) return
+    if (addingTask || !newTaskTitle.trim() || !selectedProjectId || !activeProject) return
 
+    setAddingTask(true)
     try {
       await addDoc(collection(db, 'tasks'), {
         title: newTaskTitle.trim(),
+        description: newTaskDescription.trim(),
         completed: false,
         userId: user.uid,
         projectId: selectedProjectId,
@@ -293,10 +298,14 @@ export default function DashboardPage() {
       })
       await logActivity('added a task in', activeProject.title, selectedProjectId)
       setNewTaskTitle('')
+      setNewTaskDescription('')
+      setIsAddTaskOpen(false)
       showToast('Task added.')
     } catch (err) {
       console.error(err)
       showToast('Failed to add task: ' + err.message, 'error')
+    } finally {
+      setAddingTask(false)
     }
   }
 
@@ -748,19 +757,19 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Tasks */}
             <div className="lg:col-span-2 flex flex-col gap-4">
-              <form onSubmit={handleAddTask} className="flex gap-2">
-                <input
-                  type="text"
-                  value={newTaskTitle}
-                  onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Add a task"
-                  className="flex-1 h-10 px-3 rounded-lg text-[14px] cut-box text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#235347] transition-colors"
-                />
-                <Button type="submit" variant="accent" disabled={!newTaskTitle.trim()} className="h-10">
+              <button
+                type="button"
+                onClick={() => setIsAddTaskOpen(true)}
+                className="flex items-center justify-between gap-2 w-full text-left cursor-pointer group"
+              >
+                <span className="flex-1 h-10 px-3 rounded-lg text-[14px] cut-box text-[#737373] dark:text-[#85858b] group-hover:border-[#2D6A4F]/50 flex items-center transition-colors">
+                  Add a task
+                </span>
+                <span className="h-10 px-4 rounded-lg bg-[#2D6A4F] text-[#F1F5F2] border border-[#95D5B2]/25 text-[14px] font-medium inline-flex items-center gap-2 group-hover:bg-[#1B4335] transition-colors shrink-0">
                   <Plus size={16} strokeWidth={1.5} />
                   <span>Add</span>
-                </Button>
-              </form>
+                </span>
+              </button>
 
               <NotchCard
                 corner="br"
@@ -811,16 +820,28 @@ export default function DashboardPage() {
                         <Check size={11} strokeWidth={2.5} />
                       </button>
 
-                      <span
-                        className={cn(
-                          'flex-1 text-[14px] transition-all duration-300',
-                          task.completed
-                            ? 'text-[#737373] dark:text-[#85858b] line-through'
-                            : 'text-[#171717] dark:text-[#ededed]'
+                      <div className="flex-1 min-w-0">
+                        <span
+                          className={cn(
+                            'block text-[14px] font-medium transition-all duration-300',
+                            task.completed
+                              ? 'text-[#737373] dark:text-[#85858b] line-through'
+                              : 'text-[#171717] dark:text-[#ededed]'
+                          )}
+                        >
+                          <LinkedText text={task.title} />
+                        </span>
+                        {task.description && (
+                          <p
+                            className={cn(
+                              'text-[12px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5 break-words whitespace-pre-wrap',
+                              task.completed && 'line-through'
+                            )}
+                          >
+                            <LinkedText text={task.description} />
+                          </p>
                         )}
-                      >
-                        <LinkedText text={task.title} />
-                      </span>
+                      </div>
 
                       <button
                         type="button"
@@ -1007,6 +1028,82 @@ export default function DashboardPage() {
         </div>
 
         {toastPortal}
+        {isAddTaskOpen &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Add task"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setIsAddTaskOpen(false)
+              }}
+            >
+              <div className="fixed inset-0" onClick={() => setIsAddTaskOpen(false)} />
+              <div className="relative z-10 w-full max-w-md rounded-2xl bg-white dark:bg-[#171B19] border border-[#1B4335]/15 dark:border-[#95D5B2]/18 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.35)] p-6 flex flex-col gap-4">
+                <div>
+                  <h2 className="text-[17px] font-semibold text-[#141917] dark:text-[#F1F5F2]">
+                    New task
+                  </h2>
+                  <p className="text-[12px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+                    Add a heading and optional details or links.
+                  </p>
+                </div>
+
+                <form onSubmit={handleAddTask} className="flex flex-col gap-3.5">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="new-task-heading" className="text-[13px] font-medium text-[#3E4C46] dark:text-[#94A89E]">
+                      Task heading
+                    </label>
+                    <input
+                      id="new-task-heading"
+                      type="text"
+                      autoFocus
+                      required
+                      value={newTaskTitle}
+                      onChange={(e) => setNewTaskTitle(e.target.value)}
+                      placeholder="e.g. Raise PR for Mercury"
+                      className="h-10 px-3 rounded-lg text-[14px] bg-[#F1F5F2]/70 dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] placeholder:text-[#5C6B64] dark:placeholder:text-[#94A89E] focus:outline-none focus:border-[#2D6A4F]"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="new-task-desc" className="text-[13px] font-medium text-[#3E4C46] dark:text-[#94A89E]">
+                      Task description
+                    </label>
+                    <textarea
+                      id="new-task-desc"
+                      rows={3}
+                      value={newTaskDescription}
+                      onChange={(e) => setNewTaskDescription(e.target.value)}
+                      placeholder="Add context, steps, or paste a link"
+                      className="p-3 rounded-lg text-[13px] bg-[#F1F5F2]/70 dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] placeholder:text-[#5C6B64] dark:placeholder:text-[#94A89E] focus:outline-none focus:border-[#2D6A4F] resize-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setIsAddTaskOpen(false)}
+                      disabled={addingTask}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="accent"
+                      disabled={!newTaskTitle.trim() || addingTask}
+                    >
+                      <Plus size={15} strokeWidth={1.6} />
+                      <span>{addingTask ? 'Adding…' : 'Add task'}</span>
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </div>,
+            document.body
+          )}
         <InviteCardModal
           isOpen={!!inviteModalData}
           onClose={() => setInviteModalData(null)}
