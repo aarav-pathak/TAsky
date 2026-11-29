@@ -28,7 +28,7 @@ function drawImageCover(ctx, img, width, height) {
   ctx.drawImage(img, offsetX, offsetY, drawW, drawH)
 }
 
-export default function Herbarium404Background() {
+export default function Herbarium404Background({ imageSrc = img404 } = {}) {
   const canvasRef = useRef(null)
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function Herbarium404Background() {
     let imageReady = false
 
     const img = new Image()
-    img.src = img404
+    img.src = imageSrc
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -233,7 +233,7 @@ export default function Herbarium404Background() {
       cancelAnimationFrame(rafId)
       window.removeEventListener('resize', handleResize)
     }
-  }, [])
+  }, [imageSrc])
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0e0e0f]" aria-hidden="true">

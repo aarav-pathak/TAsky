@@ -89,12 +89,57 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         }
       }
 
-      onComplete?.()
+      setStep('video')
     } catch (err) {
       setError(err.message || 'Could not complete onboarding.')
     } finally {
       setLoading(false)
     }
+  }
+
+  if (step === 'video') {
+    return (
+      <NotchCard
+        corner="tr"
+        notchWidth={92}
+        notchHeight={42}
+        notch={
+          <span className="px-2.5 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular flex items-center justify-center">
+            Tour
+          </span>
+        }
+        className="w-full max-w-[680px]"
+        contentClassName="p-5 sm:p-6 flex flex-col gap-4"
+      >
+        <div className="pr-20">
+          <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2]">
+            Welcome to TaskFlow
+          </h1>
+          <p className="text-[13px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+            A quick 20-second look at your workspace before you jump in.
+          </p>
+        </div>
+
+        <div className="w-full overflow-hidden rounded-xl border border-[#1B4335]/15 dark:border-[#95D5B2]/15 bg-black">
+          <video
+            src="/taskflow-launch.mp4"
+            poster="/taskflow-launch.jpg"
+            autoPlay
+            playsInline
+            controls
+            onEnded={() => onComplete?.()}
+            className="w-full aspect-video object-cover block"
+          />
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
+          <Button type="button" variant="accent" onClick={() => onComplete?.()} className="h-10 px-5">
+            <span>Enter workspace</span>
+            <ArrowRight size={15} strokeWidth={1.6} />
+          </Button>
+        </div>
+      </NotchCard>
+    )
   }
 
   return (
@@ -337,9 +382,18 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
             >
               <ArrowLeft size={15} strokeWidth={1.6} />
             </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={loading}
+              onClick={() => handleFinish(true)}
+              className="h-10 px-3 text-[13px]"
+            >
+              Skip
+            </Button>
             <Button type="submit" variant="accent" disabled={loading} className="h-10 flex-1">
               <Check size={15} strokeWidth={1.7} />
-              <span>{loading ? 'Setting up…' : 'Open workspace'}</span>
+              <span>{loading ? 'Setting up…' : 'Continue'}</span>
             </Button>
           </div>
         </form>
