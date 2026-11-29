@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
-import { Bell, CheckCheck, FolderKanban, Video, X } from 'lucide-react'
+import { Bell, Calendar, CheckCheck, FileText, FolderKanban, Video, X } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { cn } from '../lib/utils'
 
@@ -102,18 +102,46 @@ export default function NotificationPanel({ user, mobile = false }) {
       }
     })
 
-    // Scoped project activity
+function resolveNotificationRoute(act) {
+  const action = (act.action || '').toLowerCase()
+  if (act.type === 'note' || action.includes('note') || action.includes('agenda')) {
+    return act.entityId ? `/notes?note=${act.entityId}` : '/notes'
+  }
+  if (act.type === 'meeting' || action.includes('meeting')) {
+    return '/meetings'
+  }
+  if (act.type === 'calendar') {
+    return '/calendar'
+  }
+  if (act.projectId) {
+    return `/dashboard?project=${act.projectId}`
+  }
+  return '/dashboard'
+}
+
+function resolveNotificationKind(act) {
+  const action = (act.action || '').toLowerCase()
+  if (act.type === 'note' || action.includes('note') || action.includes('agenda')) return 'note'
+  if (act.type === 'meeting' || action.includes('meeting')) return 'meeting'
+  if (act.type === 'calendar') return 'calendar'
+  return 'activity'
+}
+
+    // Scoped project activity + team notes/meetings
     activities.forEach((act) => {
-      const allowed = act.projectId ? myProjectIds.has(act.projectId) : act.userId === user.uid
+      const isNoteOrMeeting = act.type === 'note' || act.type === 'meeting'
+      const allowed = act.projectId
+        ? myProjectIds.has(act.projectId)
+        : isNoteOrMeeting || act.userId === user.uid
       if (!allowed) return
       const timeMs = act.timestamp?.toMillis ? act.timestamp.toMillis() : 0
       items.push({
         id: `act-${act.id}`,
-        kind: 'activity',
+        kind: resolveNotificationKind(act),
         title: `${act.userName || 'Someone'} ${act.action} ${act.target || ''}`.trim(),
         meta: formatRelativeTime(timeMs, nowMs),
         timeMs,
-        route: '/dashboard',
+        route: resolveNotificationRoute(act),
       })
     })
 
@@ -194,10 +222,8 @@ export default function NotificationPanel({ user, mobile = false }) {
         {unreadCount > 0 && (
           <span
             aria-label={`${unreadCount} unread notifications`}
-            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[10px] font-mono-tabular font-medium flex items-center justify-center border border-white dark:border-[#171B19]"
-          >
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
+            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] ring-2 ring-white dark:ring-[#171B19]"
+          />
         )}
         {!mobile && (
           <span className="pointer-events-none absolute left-12 px-2 py-1 rounded-md bg-[#1B4335] dark:bg-[#F1F5F2] text-[#F1F5F2] dark:text-[#102B24] text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-sm">
@@ -274,6 +300,10 @@ export default function NotificationPanel({ user, mobile = false }) {
                       <span className="w-7 h-7 rounded-lg bg-[#2D6A4F]/12 dark:bg-[#2D6A4F]/30 text-[#1B4335] dark:text-[#95D5B2] flex items-center justify-center shrink-0 mt-0.5">
                         {item.kind === 'meeting' ? (
                           <Video size={14} strokeWidth={1.6} />
+                        ) : item.kind === 'note' ? (
+                          <FileText size={14} strokeWidth={1.6} />
+                        ) : item.kind === 'calendar' ? (
+                          <Calendar size={14} strokeWidth={1.6} />
                         ) : (
                           <FolderKanban size={14} strokeWidth={1.6} />
                         )}

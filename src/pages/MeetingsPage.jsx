@@ -86,11 +86,13 @@ export default function MeetingsPage() {
     }
   }, [user])
 
-  const logActivity = async (action, target, projectId = null) => {
+  const logActivity = async (action, target, projectId = null, entityId = null) => {
     try {
       await addDoc(collection(db, 'activity_logs'), {
         userId: user?.uid || null,
         userName,
+        type: 'meeting',
+        entityId,
         action,
         target,
         projectId,
@@ -158,7 +160,7 @@ export default function MeetingsPage() {
 
     setSubmitting(true)
     try {
-      await addDoc(collection(db, 'meetings'), {
+      const meetingRef = await addDoc(collection(db, 'meetings'), {
         title: cleanTitle,
         dateTime,
         link: normalizeUrl(cleanLink),
@@ -171,7 +173,7 @@ export default function MeetingsPage() {
         createdAt: serverTimestamp(),
       })
 
-      await logActivity('scheduled a meeting for', pName, selectedProjectId || null)
+      await logActivity('scheduled a meeting for', `${cleanTitle} (${pName})`, selectedProjectId || null, meetingRef.id)
 
       setTitle('')
       setDateTime('')

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { db } from '../lib/firebase'
 import {
   collection,
@@ -30,6 +31,8 @@ export default function NotesPage() {
   const userName = user?.displayName || user?.email?.split('@')[0] || 'Unknown'
   const { theme } = useTheme()
 
+  const canvasWrapperRef = useRef(null)
+  const initializedRef = useRef(false)
   const [notes, setNotes] = useState([])
   const [activeNoteId, setActiveNoteId] = useState(null)
   const activeNote = notes.find((n) => n.id === activeNoteId) || null
@@ -46,8 +49,27 @@ export default function NotesPage() {
   const [autoSaveEnabled, setAutoSaveEnabled] = useState(true)
   const typingTimeoutRef = useRef(null)
   const canvasAutoSaveTimeoutRef = useRef(null)
-  const canvasWrapperRef = useRef(null)
-  const initializedRef = useRef(false)
+  const [searchParams] = useSearchParams()
+  const requestedNoteId = searchParams.get('note')
+  const lastNoteLogRef = useRef({})
+
+  const logNoteActivity = async (action, noteTitle, noteId, projectId = null) => {
+    if (!user) return
+    try {
+      await addDoc(collection(db, 'activity_logs'), {
+        userId: user.uid,
+        userName,
+        type: 'note',
+        entityId: noteId || null,
+        action,
+        target: noteTitle?.trim() || 'Untitled note',
+        projectId: projectId || null,
+        timestamp: serverTimestamp(),
+      })
+    } catch (err) {
+      console.error('Note activity logging failed:', err)
+    }
+  }
 
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMobileListView, setIsMobileListView] = useState(true)
@@ -88,6 +110,20 @@ export default function NotesPage() {
 
       setNotes(fetched)
 
+      if (requestedNoteId) {
+        const target = fetched.find((n) => n.id === requestedNoteId)
+        if (target) {
+          initializedRef.current = true
+          setActiveNoteId(target.id)
+          setTitle(target.title || '')
+          setContent(target.content || '')
+          if (target.visibility === 'team' && target.authorId !== user.uid && target.userId !== user.uid) {
+            setFilterTab('team')
+          }
+          return
+        }
+      }
+
       if (!initializedRef.current && fetched.length > 0) {
         initializedRef.current = true
         const first = fetched[0]
@@ -115,7 +151,7 @@ export default function NotesPage() {
       unsubNotes()
       unsubProjects()
     }
-  }, [user])
+  }, [user, requestedNoteId])
 
   useEffect(() => {
     if (!editor) return
@@ -226,18 +262,22 @@ export default function NotesPage() {
   const handleNewNote = async () => {
     await forceSave()
     try {
+      const visibility = filterTab === 'team' ? 'team' : 'private'
       const docRef = await addDoc(collection(db, 'notes'), {
         title: '',
         content: '',
         userId: user.uid,
         authorId: user.uid,
         projectId: null,
-        visibility: filterTab === 'team' ? 'team' : 'private',
+        visibility,
         lastEditedBy: userName,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         lastEditedAt: serverTimestamp(),
       })
+      if (visibility === 'team') {
+        await logNoteActivity('created a team note', 'Untitled note', docRef.id, null)
+      }
       setActiveNoteId(docRef.id)
       setTitle('')
       setContent('')
@@ -276,6 +316,11 @@ export default function NotesPage() {
         updatedAt: serverTimestamp(),
         lastEditedAt: serverTimestamp(),
       })
+      const nextVisibility = fieldsToUpdate.visibility ?? activeNote?.visibility
+      const nextProjectId = fieldsToUpdate.projectId !== undefined ? fieldsToUpdate.projectId : activeNote?.projectId
+      if (nextVisibility === 'team' || nextProjectId) {
+        await logNoteActivity('updated note settings in', title || activeNote?.title, activeNoteId, nextProjectId)
+      }
     } catch (error) {
       console.error('Error updating note meta:', error)
     }
@@ -298,6 +343,14 @@ export default function NotesPage() {
           updatedAt: serverTimestamp(),
           lastEditedAt: serverTimestamp(),
         })
+        if (activeNote?.visibility === 'team' || activeNote?.projectId) {
+          const now = Date.now()
+          const lastLogged = lastNoteLogRef.current[activeNoteId] || 0
+          if (now - lastLogged > 60_000) {
+            lastNoteLogRef.current[activeNoteId] = now
+            await logNoteActivity('updated note/agenda', newTitle, activeNoteId, activeNote?.projectId)
+          }
+        }
       } catch (error) {
         console.error('Error auto-saving text:', error)
       } finally {

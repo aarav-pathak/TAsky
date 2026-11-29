@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useSearchParams } from 'react-router-dom'
 import { db } from '../lib/firebase'
 import {
   collection,
@@ -85,7 +86,15 @@ export default function DashboardPage() {
   const [tasks, setTasks] = useState([])
   const [activities, setActivities] = useState([])
   const [standups, setStandups] = useState([])
-  const [selectedProjectId, setSelectedProjectId] = useState(null)
+  const [searchParams] = useSearchParams()
+  const projectParam = searchParams.get('project')
+  const [prevProjectParam, setPrevProjectParam] = useState(projectParam)
+  const [selectedProjectId, setSelectedProjectId] = useState(() => projectParam || null)
+
+  if (projectParam !== prevProjectParam) {
+    setPrevProjectParam(projectParam)
+    if (projectParam) setSelectedProjectId(projectParam)
+  }
 
   const [newProjectTitle, setNewProjectTitle] = useState('')
   const [newTaskTitle, setNewTaskTitle] = useState('')

@@ -98,6 +98,7 @@ export default function CalendarPage() {
       await addDoc(collection(db, 'activity_logs'), {
         userId: user?.uid || null,
         userName,
+        type: 'calendar',
         action,
         target,
         projectId,
