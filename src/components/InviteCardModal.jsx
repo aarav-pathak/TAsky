@@ -262,7 +262,8 @@ export default function InviteCardModal({
         inviteEmail,
       })
 
-      if (canvas && navigator.share) {
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+      if (canvas && isMobile && navigator.share) {
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
         if (blob) {
           const file = new File([blob], `taskflow-invite-${resolvedCode || 'workspace'}.png`, {
@@ -279,7 +280,7 @@ export default function InviteCardModal({
           }
         }
 
-        // Native text share fallback (single share call, no duplicated url field)
+        // Native text share fallback on mobile
         await navigator.share({
           title: `Join ${projectTitle} on TaskFlow`,
           text: inviteMessage,

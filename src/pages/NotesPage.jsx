@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { db } from '../lib/firebase'
 import { scopedQueries, subscribeToQueries, useAccessibleProjects, useUserScopedList } from '../lib/firestoreQueries'
@@ -11,28 +11,19 @@ import {
   serverTimestamp,
 } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
-import { useTheme } from '../contexts/ThemeContext'
-import { Plus, Maximize2, Minimize2, Trash2, PenTool, FileText, ArrowLeft } from 'lucide-react'
+import { Plus, Trash2, PenTool, FileText, ArrowLeft } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Button } from '../components/ui/button'
 import { Select } from '../components/ui/select'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import LinkedText from '../components/LinkedText'
 import { NotchCard } from '../design'
-const LazyTldraw = lazy(() =>
-  import('@tldraw/tldraw').then(async (m) => {
-    await import('@tldraw/tldraw/tldraw.css')
-    return { default: m.Tldraw }
-  })
-)
 
 export default function NotesPage() {
   const { user, profile } = useAuth()
   const userId = user?.uid
   const userName = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Unknown'
-  const { theme } = useTheme()
 
-  const canvasWrapperRef = useRef(null)
   const noteBackdropRef = useRef(null)
   const initializedRef = useRef(false)
   const [notes, setNotes] = useUserScopedList(user?.uid)
@@ -55,16 +46,10 @@ export default function NotesPage() {
   const projectIdsKey = projects.map((project) => project.id).sort().join(',')
   const teamWorkspaceId = projects.find((project) => project.leaderId !== user?.uid)?.leaderId || user?.uid
 
-  const [editor, setEditor] = useState(null)
-  const editorNoteIdRef = useRef(null)
-  const canvasSyncedRef = useRef({ noteId: null, data: null })
-  const canvasPendingSaveRef = useRef(false)
-  const [isSavingCanvas, setIsSavingCanvas] = useState(false)
   const [isSavingText, setIsSavingText] = useState(false)
-  const [saveErrors, setSaveErrors] = useState({ canvas: false, text: false })
+  const [saveError, setSaveError] = useState(false)
   const [autoSaveEnabled, setAutoSaveEnabled] = useState(true)
   const typingTimeoutRef = useRef(null)
-  const canvasAutoSaveTimeoutRef = useRef(null)
   const [searchParams] = useSearchParams()
   const requestedNoteId = searchParams.get('note')
   const lastNoteLogRef = useRef({})
@@ -74,23 +59,16 @@ export default function NotesPage() {
     if (previousUserIdRef.current === userId) return
     previousUserIdRef.current = userId
     clearTimeout(typingTimeoutRef.current)
-    clearTimeout(canvasAutoSaveTimeoutRef.current)
     typingTimeoutRef.current = null
-    canvasAutoSaveTimeoutRef.current = null
     initializedRef.current = false
     activeNoteIdRef.current = null
-    editorNoteIdRef.current = null
-    canvasSyncedRef.current = { noteId: null, data: null }
-    canvasPendingSaveRef.current = false
     textSyncedRef.current = { noteId: null, title: '', content: '' }
     lastNoteLogRef.current = {}
     setActiveNoteId(null)
     setTitle('')
     setContent('')
-    setEditor(null)
     setFilterTab('my')
-    setSaveErrors({ canvas: false, text: false })
-    setIsSavingCanvas(false)
+    setSaveError(false)
     setIsSavingText(false)
   }, [userId])
 
@@ -113,23 +91,8 @@ export default function NotesPage() {
     }
   }
 
-  const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMobileListView, setIsMobileListView] = useState(true)
   const [confirmAction, setConfirmAction] = useState(null)
-
-  useEffect(() => {
-    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
-  }, [])
-
-  const toggleFullscreen = async () => {
-    if (!document.fullscreenElement) {
-      await canvasWrapperRef.current?.requestFullscreen?.()
-    } else {
-      await document.exitFullscreen?.()
-    }
-  }
 
   useEffect(() => {
     if (!userId) return
@@ -181,88 +144,12 @@ export default function NotesPage() {
     return unsubNotes
   }, [userId, requestedNoteId, projectIdsKey, workspaceIdsKey, setNotes])
 
-  useEffect(() => {
-    if (!editor) return
-    editor.user.updateUserPreferences({ colorScheme: theme })
-  }, [editor, theme])
-
-  useEffect(() => {
-    if (!editor || editorNoteIdRef.current !== activeNoteId || !activeNote || activeNote.id !== activeNoteId) return
-    const canvasData = activeNote.canvasData || null
-    if (canvasSyncedRef.current.noteId === activeNoteId && canvasSyncedRef.current.data === canvasData) return
-    if (canvasAutoSaveTimeoutRef.current || canvasPendingSaveRef.current) return
-
-    try {
-      if (canvasData) editor.store.loadSnapshot(JSON.parse(canvasData))
-      canvasSyncedRef.current = { noteId: activeNoteId, data: canvasData }
-    } catch (error) {
-      console.error('Failed to sync canvas snapshot:', error)
-    }
-  }, [editor, activeNote, activeNoteId])
-
   const isReadonly = Boolean(
     activeNote &&
     activeNote.visibility !== 'private' &&
     activeNote.authorId !== user?.uid &&
     activeNote.userId !== user?.uid
   )
-
-  useEffect(() => {
-    if (!editor || !activeNoteId || !autoSaveEnabled || isReadonly) return
-
-    const unsubscribe = editor.store.listen(
-      () => {
-        if (canvasAutoSaveTimeoutRef.current) clearTimeout(canvasAutoSaveTimeoutRef.current)
-        canvasPendingSaveRef.current = true
-        setIsSavingCanvas(true)
-        canvasAutoSaveTimeoutRef.current = setTimeout(async () => {
-          canvasAutoSaveTimeoutRef.current = null
-          try {
-            const snapshot = editor.store.getSnapshot()
-            const canvasData = JSON.stringify(snapshot)
-            await updateDoc(doc(db, 'notes', activeNoteId), {
-              canvasData,
-              lastEditedBy: userName,
-              updatedAt: serverTimestamp(),
-              lastEditedAt: serverTimestamp(),
-            })
-            canvasSyncedRef.current = { noteId: activeNoteId, data: canvasData }
-            canvasPendingSaveRef.current = false
-            setSaveErrors((current) => ({ ...current, canvas: false }))
-          } catch (error) {
-            console.error('Canvas autosave failed:', error)
-            setSaveErrors((current) => ({ ...current, canvas: true }))
-          } finally {
-            setIsSavingCanvas(false)
-          }
-        }, 800)
-      },
-      { source: 'user', scope: 'document' }
-    )
-
-    return () => {
-      unsubscribe()
-      if (canvasAutoSaveTimeoutRef.current) {
-        clearTimeout(canvasAutoSaveTimeoutRef.current)
-        canvasAutoSaveTimeoutRef.current = null
-        const canvasData = JSON.stringify(editor.store.getSnapshot())
-        updateDoc(doc(db, 'notes', activeNoteId), {
-          canvasData,
-          lastEditedBy: userName,
-          updatedAt: serverTimestamp(),
-          lastEditedAt: serverTimestamp(),
-        }).then(() => {
-          canvasSyncedRef.current = { noteId: activeNoteId, data: canvasData }
-          canvasPendingSaveRef.current = false
-        }).catch((error) => {
-          console.error('Canvas final save failed:', error)
-          setSaveErrors((current) => ({ ...current, canvas: true }))
-        }).finally(() => {
-          setIsSavingCanvas(false)
-        })
-      }
-    }
-  }, [editor, activeNoteId, autoSaveEnabled, isReadonly, userName])
 
   const forceSave = async (ignoreAutoSaveFlag = false) => {
     if (!activeNoteId || isReadonly) return true
@@ -286,42 +173,13 @@ export default function NotesPage() {
           lastEditedAt: serverTimestamp(),
         })
         textSyncedRef.current = { noteId: activeNoteId, title, content }
-        setSaveErrors((current) => ({ ...current, text: false }))
+        setSaveError(false)
       } catch (e) {
         console.error(e)
-        setSaveErrors((current) => ({ ...current, text: true }))
+        setSaveError(true)
         return false
       } finally {
         setIsSavingText(false)
-      }
-    }
-
-    if (editor && (canvasAutoSaveTimeoutRef.current || canvasPendingSaveRef.current || ignoreAutoSaveFlag)) {
-      if (canvasAutoSaveTimeoutRef.current) {
-        clearTimeout(canvasAutoSaveTimeoutRef.current)
-        canvasAutoSaveTimeoutRef.current = null
-      }
-      const canvasData = JSON.stringify(editor.store.getSnapshot())
-      const canvasDirty = canvasPendingSaveRef.current ||
-        canvasSyncedRef.current.noteId !== activeNoteId || canvasSyncedRef.current.data !== canvasData
-      if (!canvasDirty) return true
-      try {
-        setIsSavingCanvas(true)
-        await updateDoc(doc(db, 'notes', activeNoteId), {
-          canvasData,
-          lastEditedBy: userName,
-          updatedAt: serverTimestamp(),
-          lastEditedAt: serverTimestamp(),
-        })
-        canvasSyncedRef.current = { noteId: activeNoteId, data: canvasData }
-        canvasPendingSaveRef.current = false
-        setSaveErrors((current) => ({ ...current, canvas: false }))
-      } catch (e) {
-        console.error(e)
-        setSaveErrors((current) => ({ ...current, canvas: true }))
-        return false
-      } finally {
-        setIsSavingCanvas(false)
       }
     }
     return true
@@ -329,8 +187,6 @@ export default function NotesPage() {
 
   const handleToggleViewMode = async () => {
     if (!(await forceSave(true))) return
-    setEditor(null)
-    editorNoteIdRef.current = null
     setViewMode((prev) => (prev === 'text' ? 'canvas' : 'text'))
   }
 
@@ -340,8 +196,6 @@ export default function NotesPage() {
       return
     }
     if (!(await forceSave())) return
-    setEditor(null)
-    editorNoteIdRef.current = null
     setActiveNoteId(note.id)
     setTitle(note.title || '')
     setContent(note.content || '')
@@ -351,8 +205,6 @@ export default function NotesPage() {
 
   const handleNewNote = async () => {
     if (!(await forceSave())) return
-    setEditor(null)
-    editorNoteIdRef.current = null
     try {
       const visibility = filterTab === 'team' ? 'team' : 'private'
       const docRef = await addDoc(collection(db, 'notes'), {
@@ -443,7 +295,7 @@ export default function NotesPage() {
           lastEditedAt: serverTimestamp(),
         })
         textSyncedRef.current = { noteId: activeNoteId, title: newTitle, content: newContent }
-        setSaveErrors((current) => ({ ...current, text: false }))
+        setSaveError(false)
         if (activeNote?.visibility === 'team' || activeNote?.visibility === 'project') {
           const now = Date.now()
           const lastLogged = lastNoteLogRef.current[activeNoteId] || 0
@@ -454,7 +306,7 @@ export default function NotesPage() {
         }
       } catch (error) {
         console.error('Error auto-saving text:', error)
-        setSaveErrors((current) => ({ ...current, text: true }))
+        setSaveError(true)
       } finally {
         setIsSavingText(false)
       }
@@ -663,19 +515,6 @@ export default function NotesPage() {
                     )}
                   </Button>
 
-                  {viewMode === 'canvas' && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={toggleFullscreen}
-                      aria-label="Toggle fullscreen"
-                      className="h-8 w-8"
-                    >
-                      <Maximize2 size={14} strokeWidth={1.5} />
-                    </Button>
-                  )}
-
                   {isOwner && (
                     <Button
                       type="button"
@@ -683,7 +522,7 @@ export default function NotesPage() {
                       size="icon"
                       onClick={handleDeleteNote}
                       aria-label="Delete note"
-                      className="h-8 w-8 text-[#737373] hover:text-[#dc2626] dark:hover:text-[#e5484d]"
+                      className="h-8 w-8 text-[#737373] hover:text-[#8F2D42] dark:hover:text-[#E5A4B3]"
                     >
                       <Trash2 size={14} strokeWidth={1.5} />
                     </Button>
@@ -713,11 +552,11 @@ export default function NotesPage() {
                           Save
                         </button>
                       )}
-                      {(saveErrors.canvas || saveErrors.text) && (
+                      {saveError && (
                         <button
                           type="button"
                           onClick={() => forceSave(true)}
-                          className="text-[#dc2626] dark:text-[#f87171] underline underline-offset-2 cursor-pointer"
+                          className="text-[#8F2D42] dark:text-[#E5A4B3] underline underline-offset-2 cursor-pointer"
                         >
                           Retry save
                         </button>
@@ -725,18 +564,14 @@ export default function NotesPage() {
                       <span
                         className={cn(
                           'font-mono-tabular',
-                          saveErrors.canvas || saveErrors.text
-                            ? 'text-[#dc2626] dark:text-[#f87171]'
-                            : isSavingCanvas || isSavingText
-                            ? 'text-[#d97706] dark:text-[#f59e0b]'
-                            : 'text-[#16a34a] dark:text-[#4cc38a]'
+                          saveError
+                            ? 'text-[#8F2D42] dark:text-[#E5A4B3]'
+                            : isSavingText
+                              ? 'text-[#d97706] dark:text-[#f59e0b]'
+                              : 'text-[#5E3A5C] dark:text-[#B47A9A]'
                         )}
                       >
-                        {saveErrors.canvas || saveErrors.text
-                          ? 'Not saved'
-                          : isSavingCanvas || isSavingText
-                            ? 'Saving…'
-                            : 'Saved'}
+                        {saveError ? 'Not saved' : isSavingText ? 'Saving…' : 'Saved'}
                       </span>
                     </>
                   )}
@@ -792,48 +627,19 @@ export default function NotesPage() {
                 </div>
               )
             ) : (
-              <div
-                ref={canvasWrapperRef}
-                className="flex-1 relative w-full bg-white dark:bg-[#151514] touch-none overflow-hidden"
-              >
-                <Suspense
-                  fallback={
-                    <div className="h-full w-full flex items-center justify-center text-[13px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
-                      Loading canvas…
-                    </div>
-                  }
-                >
-                  <LazyTldraw
-                    key={`tldraw-${activeNoteId}`}
-                    onMount={(editorInstance) => {
-                      editorNoteIdRef.current = activeNoteId
-                      setEditor(editorInstance)
-                      if (activeNote.canvasData) {
-                        try {
-                          editorInstance.store.loadSnapshot(JSON.parse(activeNote.canvasData))
-                          canvasSyncedRef.current = { noteId: activeNoteId, data: activeNote.canvasData }
-                        } catch (err) {
-                          console.error('Failed to load canvas snapshot:', err)
-                        }
-                      } else {
-                        canvasSyncedRef.current = { noteId: activeNoteId, data: null }
-                      }
-                    }}
-                    isReadonly={isReadonly}
-                    inferDarkMode
-                  />
-                </Suspense>
-
-                {isFullscreen && (
-                  <button
-                    type="button"
-                    onClick={toggleFullscreen}
-                    aria-label="Exit fullscreen"
-                    className="absolute top-4 right-4 z-[9999] bg-[#20201F] text-white p-2 rounded-lg"
-                  >
-                    <Minimize2 size={16} strokeWidth={1.5} />
-                  </button>
-                )}
+              <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-[#0B0E1A]">
+                <div className="w-11 h-11 rounded-xl bg-[#5E3A5C]/15 dark:bg-[#2C1B2F] border border-[#5E3A5C]/25 dark:border-[#B47A9A]/25 flex items-center justify-center text-[#5E3A5C] dark:text-[#B47A9A] mb-3">
+                  <PenTool size={20} strokeWidth={1.5} />
+                </div>
+                <span className="text-[11px] font-mono-tabular uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#5E3A5C]/12 dark:bg-[#2C1B2F] text-[#5E3A5C] dark:text-[#B47A9A] border border-[#5E3A5C]/20 dark:border-[#B47A9A]/20 mb-2">
+                  Coming soon
+                </span>
+                <h3 className="text-[16px] font-semibold text-[#16131A] dark:text-[#F3E9EC]">
+                  Visual Canvas
+                </h3>
+                <p className="text-[13px] text-[#6A5F72] dark:text-[#8E8A98] max-w-xs mt-1">
+                  Freehand sketching and diagramming for your notes is on the way.
+                </p>
               </div>
             )}
           </div>

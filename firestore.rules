@@ -27,6 +27,17 @@ service cloud.firestore {
         get(projectPath(projectId)).data.leaderId == request.auth.uid;
     }
 
+    function canJoinProject(projectId) {
+      let joinDoc = getAfter(/databases/$(database)/documents/project_joins/$(projectId + '_' + request.auth.uid)).data;
+      return signedIn() &&
+        joinDoc.projectId == projectId &&
+        joinDoc.userId == request.auth.uid &&
+        exists(/databases/$(database)/documents/project_invites/$(joinDoc.joinCode)) &&
+        get(/databases/$(database)/documents/project_invites/$(joinDoc.joinCode)).data.projectId == projectId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'members']) &&
+        request.resource.data.memberIds.hasAny([request.auth.uid]);
+    }
+
     match /users/{userId} {
       allow get: if signedIn();
       allow list: if false;
@@ -49,7 +60,8 @@ service cloud.firestore {
         request.resource.data.leaderId == request.auth.uid;
       allow update: if signedIn() && (
         resource.data.leaderId == request.auth.uid ||
-        (resource.data.memberIds != null && resource.data.memberIds.hasAny([request.auth.uid]))
+        (resource.data.memberIds != null && resource.data.memberIds.hasAny([request.auth.uid])) ||
+        canJoinProject(projectId)
       );
       allow delete: if signedIn() && resource.data.leaderId == request.auth.uid;
     }
