@@ -32,6 +32,9 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
+  --color-chart-1: #2D6A4F;
+  --color-chart-2: #95D5B2;
+  --color-chart-3: #d97706;
 
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;

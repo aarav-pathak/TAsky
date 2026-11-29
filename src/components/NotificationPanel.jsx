@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
-import { Bell, Calendar, CheckCheck, FileText, FolderKanban, Video, X } from 'lucide-react'
+import { Bell } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { cn } from '../lib/utils'
-import LinkedText from './LinkedText'
+import { ChangelogTimeline } from './ui/changelog-timeline'
 
 function formatRelativeTime(ms, nowMs) {
   if (!ms) return 'Just now'
@@ -16,11 +16,45 @@ function formatRelativeTime(ms, nowMs) {
   return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' })
 }
 
+function toIsoDate(ms) {
+  const d = new Date(ms || Date.now())
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function resolveNotificationRoute(act) {
+  const action = (act.action || '').toLowerCase()
+  if (act.type === 'note' || action.includes('note') || action.includes('agenda')) {
+    return act.entityId ? `/notes?note=${act.entityId}` : '/notes'
+  }
+  if (act.type === 'meeting' || action.includes('meeting')) {
+    return '/meetings'
+  }
+  if (act.type === 'calendar') {
+    return '/calendar'
+  }
+  if (act.projectId) {
+    return `/dashboard?project=${act.projectId}`
+  }
+  return '/dashboard'
+}
+
+function resolveCategory(act) {
+  const action = (act.action || '').toLowerCase()
+  if (action.includes('completed') || action.includes('deleted')) return 'fixed'
+  if (action.includes('added') || action.includes('created') || action.includes('scheduled') || action.includes('invited')) {
+    return 'new'
+  }
+  return 'improved'
+}
+
 export default function NotificationPanel({ user, mobile = false }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [coords, setCoords] = useState({ top: 16, left: 72 })
+  const [coords, setCoords] = useState({ top: 16, left: 72, width: 440 })
   const [myProjectIds, setMyProjectIds] = useState(() => new Set())
   const [activities, setActivities] = useState([])
   const [meetings, setMeetings] = useState([])
@@ -74,7 +108,7 @@ export default function NotificationPanel({ user, mobile = false }) {
     }
   }, [user?.uid, user?.email])
 
-  const notifications = useMemo(() => {
+  const entries = useMemo(() => {
     if (!user) return []
     const items = []
 
@@ -90,43 +124,20 @@ export default function NotificationPanel({ user, mobile = false }) {
       if (!Number.isNaN(meetMs) && meetMs >= nowMs - 15 * 60_000 && meetMs <= next24h) {
         items.push({
           id: `meet-${m.id}`,
-          kind: 'meeting',
-          title: `Upcoming meeting: ${m.title}`,
-          meta: new Date(m.dateTime).toLocaleString([], {
+          date: toIsoDate(meetMs),
+          category: 'new',
+          title: `Meeting: ${m.title}`,
+          summary: `${new Date(m.dateTime).toLocaleString([], {
             weekday: 'short',
             hour: '2-digit',
             minute: '2-digit',
-          }),
+          })} · Host: ${m.userName || 'Team'}`,
+          href: '/meetings',
+          actionLabel: 'Open Meetings',
           timeMs: m.createdAt?.toMillis ? m.createdAt.toMillis() : nowMs,
-          route: '/meetings',
         })
       }
     })
-
-function resolveNotificationRoute(act) {
-  const action = (act.action || '').toLowerCase()
-  if (act.type === 'note' || action.includes('note') || action.includes('agenda')) {
-    return act.entityId ? `/notes?note=${act.entityId}` : '/notes'
-  }
-  if (act.type === 'meeting' || action.includes('meeting')) {
-    return '/meetings'
-  }
-  if (act.type === 'calendar') {
-    return '/calendar'
-  }
-  if (act.projectId) {
-    return `/dashboard?project=${act.projectId}`
-  }
-  return '/dashboard'
-}
-
-function resolveNotificationKind(act) {
-  const action = (act.action || '').toLowerCase()
-  if (act.type === 'note' || action.includes('note') || action.includes('agenda')) return 'note'
-  if (act.type === 'meeting' || action.includes('meeting')) return 'meeting'
-  if (act.type === 'calendar') return 'calendar'
-  return 'activity'
-}
 
     // Scoped project activity + team notes/meetings
     activities.forEach((act) => {
@@ -135,14 +146,24 @@ function resolveNotificationKind(act) {
         ? myProjectIds.has(act.projectId)
         : isNoteOrMeeting || act.userId === user.uid
       if (!allowed) return
-      const timeMs = act.timestamp?.toMillis ? act.timestamp.toMillis() : 0
+      const timeMs = act.timestamp?.toMillis ? act.timestamp.toMillis() : nowMs
+      const route = resolveNotificationRoute(act)
       items.push({
         id: `act-${act.id}`,
-        kind: resolveNotificationKind(act),
+        date: toIsoDate(timeMs),
+        category: resolveCategory(act),
         title: `${act.userName || 'Someone'} ${act.action} ${act.target || ''}`.trim(),
-        meta: formatRelativeTime(timeMs, nowMs),
+        summary: `${formatRelativeTime(timeMs, nowMs)} · Click below to jump directly`,
+        href: route,
+        actionLabel:
+          route.startsWith('/notes')
+            ? 'Open Note'
+            : route.startsWith('/meetings')
+              ? 'Open Meetings'
+              : route.startsWith('/calendar')
+                ? 'Open Calendar'
+                : 'Open Project',
         timeMs,
-        route: resolveNotificationRoute(act),
       })
     })
 
@@ -150,8 +171,8 @@ function resolveNotificationKind(act) {
   }, [activities, meetings, myProjectIds, user, nowMs])
 
   const unreadCount = useMemo(
-    () => notifications.filter((n) => n.timeMs > lastSeenMs).length,
-    [notifications, lastSeenMs]
+    () => entries.filter((n) => n.timeMs > lastSeenMs).length,
+    [entries, lastSeenMs]
   )
 
   useEffect(() => {
@@ -160,12 +181,12 @@ function resolveNotificationKind(act) {
     const updatePos = () => {
       const rect = triggerRef.current?.getBoundingClientRect()
       if (!rect) return
-      const panelW = Math.min(340, window.innerWidth - 24)
+      const panelW = Math.min(460, window.innerWidth - 24)
       if (mobile) {
         const left = Math.max(12, Math.min(rect.right - panelW, window.innerWidth - panelW - 12))
         setCoords({ top: rect.bottom + 10, left, width: panelW })
       } else {
-        const top = Math.max(12, Math.min(rect.bottom - 380, window.innerHeight - 420))
+        const top = Math.max(12, Math.min(rect.bottom - 420, window.innerHeight - 480))
         setCoords({ top, left: rect.right + 12, width: panelW })
       }
     }
@@ -237,94 +258,28 @@ function resolveNotificationKind(act) {
         createPortal(
           <div
             ref={panelRef}
-            role="dialog"
-            aria-label="Notifications"
             style={{ top: coords.top, left: coords.left, width: coords.width }}
-            className="fixed z-[9999] bg-white dark:bg-[#171B19] border border-[#1B4335]/15 dark:border-[#95D5B2]/18 rounded-2xl shadow-[0_18px_44px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_20px_48px_-12px_rgba(0,0,0,0.7)] overflow-hidden"
+            className="fixed z-[9999] max-h-[82vh]"
           >
-            <div className="px-4 py-3 border-b border-[#1B4335]/10 dark:border-[#95D5B2]/12 bg-[#F1F5F2] dark:bg-[#102B24] flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[13px] font-semibold text-[#141917] dark:text-[#F1F5F2]">
-                  Notifications
-                </span>
-                {unreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#2D6A4F]/15 dark:bg-[#2D6A4F]/40 text-[#1B4335] dark:text-[#95D5B2] text-[10px] font-mono-tabular font-medium">
-                    {unreadCount} new
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1">
-                {notifications.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllRead}
-                    className="h-7 px-2 rounded-md text-[11px] font-medium text-[#2D6A4F] dark:text-[#95D5B2] hover:bg-[#1B4335]/[0.08] dark:hover:bg-[#95D5B2]/[0.1] inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <CheckCheck size={13} strokeWidth={1.6} />
-                    <span>Mark read</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close notifications"
-                  className="w-7 h-7 rounded-md flex items-center justify-center text-[#5C6B64] dark:text-[#94A89E] hover:bg-[#1B4335]/[0.08] dark:hover:bg-[#95D5B2]/[0.1] cursor-pointer"
-                >
-                  <X size={14} strokeWidth={1.6} />
-                </button>
-              </div>
-            </div>
-
-            <div className="max-h-[340px] overflow-y-auto divide-y divide-[#1B4335]/[0.07] dark:divide-[#95D5B2]/[0.08]">
-              {notifications.length === 0 ? (
-                <div className="px-4 py-10 text-center text-[13px] text-[#5C6B64] dark:text-[#94A89E]">
-                  You&apos;re all caught up.
-                </div>
-              ) : (
-                notifications.map((item) => {
-                  const isUnread = item.timeMs > lastSeenMs
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        markAllRead()
-                        setOpen(false)
-                        navigate(item.route)
-                      }}
-                      className={cn(
-                        'w-full px-4 py-3 text-left flex items-start gap-3 transition-colors cursor-pointer hover:bg-[#F1F5F2]/70 dark:hover:bg-[#1E2824]/70',
-                        isUnread && 'bg-[#2D6A4F]/[0.05] dark:bg-[#2D6A4F]/15'
-                      )}
-                    >
-                      <span className="w-7 h-7 rounded-lg bg-[#2D6A4F]/12 dark:bg-[#2D6A4F]/30 text-[#1B4335] dark:text-[#95D5B2] flex items-center justify-center shrink-0 mt-0.5">
-                        {item.kind === 'meeting' ? (
-                          <Video size={14} strokeWidth={1.6} />
-                        ) : item.kind === 'note' ? (
-                          <FileText size={14} strokeWidth={1.6} />
-                        ) : item.kind === 'calendar' ? (
-                          <Calendar size={14} strokeWidth={1.6} />
-                        ) : (
-                          <FolderKanban size={14} strokeWidth={1.6} />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] text-[#141917] dark:text-[#F1F5F2] leading-snug break-words">
-                          <LinkedText text={item.title} />
-                        </p>
-                        <span className="text-[11px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] mt-1 block">
-                          {item.meta}
-                        </span>
-                      </div>
-                      {isUnread && (
-                        <span className="w-2 h-2 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] shrink-0 mt-1.5" />
-                      )}
-                    </button>
-                  )
-                })
-              )}
-            </div>
+            <ChangelogTimeline
+              entries={entries}
+              title="Notifications"
+              visibleEntries={7}
+              status={{
+                ref: 'workspace',
+                commit: unreadCount > 0 ? `${unreadCount} unread` : 'all caught up',
+                note: 'Hover to preview · Click to pin',
+              }}
+              onClose={() => setOpen(false)}
+              onHistoryClick={entries.length > 0 ? markAllRead : undefined}
+              historyLabel="Mark all read"
+              onEntryAction={(entry) => {
+                markAllRead()
+                setOpen(false)
+                navigate(entry.href || '/dashboard')
+              }}
+              className="w-full"
+            />
           </div>,
           document.body
         )}
