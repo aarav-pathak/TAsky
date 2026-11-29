@@ -22,7 +22,7 @@ function drawImageCover(ctx, img, width, height) {
   ctx.drawImage(img, offsetX, offsetY, drawW, drawH)
 }
 
-// ponytail: render static blurred photo + matrix glyph pass once per resize/theme change (zero rAF lag)
+// ponytail: static pre-rendered matrix glyph filter on resize/theme change (zero rAF lag)
 export default function HerbariumBackground({ imageSrc = bgImageSrc, fullScreen = false } = {}) {
   const canvasRef = useRef(null)
   const { theme } = useTheme()
@@ -48,12 +48,12 @@ export default function HerbariumBackground({ imageSrc = bgImageSrc, fullScreen 
       ctx.clearRect(0, 0, width, height)
       ctx.filter =
         theme === 'light'
-          ? 'blur(10px) brightness(1.22) contrast(0.92) saturate(0.85)'
-          : 'blur(10px)'
+          ? 'blur(8px) brightness(1.18) contrast(0.95) saturate(0.85)'
+          : 'blur(8px) contrast(1.06) brightness(0.9)'
       drawImageCover(ctx, img, width, height)
       ctx.filter = 'none'
 
-      const cellSize = 14
+      const cellSize = 13
       const cols = Math.ceil(width / cellSize)
       const rows = Math.ceil(height / cellSize)
       const sample = document.createElement('canvas')
@@ -69,16 +69,32 @@ export default function HerbariumBackground({ imageSrc = bgImageSrc, fullScreen 
       ctx.textBaseline = 'middle'
 
       for (let x = 0; x < cols; x++) {
+        // Deterministic rain-drop head per column for authentic matrix cadence
+        const dropHead = ((x * 53 + 11) % (rows + 12))
         for (let y = 0; y < rows; y++) {
           const i = (y * cols + x) * 4
           const lum = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255
-          if (lum < 0.22) continue
+          if (lum < 0.18) continue
+
+          const distToHead = dropHead - y
+          const isTrail = distToHead >= 0 && distToHead < 9
+          const trailBoost = isTrail ? (1 - distToHead / 9) * 0.34 : 0
           const ch = GLYPHS[(x * 17 + y * 31) % GLYPHS.length]
-          const alpha = Math.min(0.55, (lum - 0.15) * 0.45)
-          ctx.fillStyle =
-            theme === 'light'
-              ? `rgba(27, 67, 53, ${alpha})`
-              : `rgba(149, 213, 178, ${alpha * 0.72})`
+
+          if (theme === 'light') {
+            if (isTrail && distToHead < 1.2) {
+              ctx.fillStyle = `rgba(20, 25, 23, ${Math.min(0.75, lum * 0.55 + 0.22)})`
+            } else {
+              const alpha = Math.min(0.48, (lum - 0.12) * 0.38 + trailBoost * 0.7)
+              ctx.fillStyle = `rgba(38, 46, 42, ${alpha})`
+            }
+          } else if (isTrail && distToHead < 1.2) {
+            ctx.fillStyle = `rgba(237, 242, 239, ${Math.min(0.78, lum * 0.6 + 0.2)})`
+          } else {
+            const alpha = Math.min(0.5, (lum - 0.14) * 0.38 + trailBoost)
+            ctx.fillStyle = `rgba(185, 198, 190, ${alpha})`
+          }
+
           ctx.fillText(ch, x * cellSize + cellSize * 0.5, y * cellSize + cellSize * 0.5)
         }
       }
@@ -110,8 +126,8 @@ export default function HerbariumBackground({ imageSrc = bgImageSrc, fullScreen 
       }
       aria-hidden="true"
     >
-      <canvas ref={canvasRef} className="w-full h-full block opacity-65 dark:opacity-55" />
-      <div className="absolute inset-0 bg-[#F1F5F2]/25 dark:bg-[#102B24]/40" />
+      <canvas ref={canvasRef} className="w-full h-full block opacity-70 dark:opacity-60" />
+      <div className="absolute inset-0 bg-[#fafafa]/25 dark:bg-[#141415]/35" />
     </div>
   )
 }
