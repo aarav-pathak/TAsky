@@ -13,7 +13,6 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@radix-ui/react-slot": "^1.2.4",
-    "@tldraw/tldraw": "^4.5.9",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "firebase": "^12.12.0",

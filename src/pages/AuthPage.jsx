@@ -7,7 +7,6 @@ import {
   signInWithEmail,
   signUpWithEmail,
   signInWithGoogle,
-  handleGoogleRedirectResult,
   resetPassword,
 } from '../lib/auth'
 import {
@@ -84,27 +83,6 @@ export default function AuthPage() {
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuth()
   const { theme, toggleTheme } = useTheme()
-
-  useEffect(() => {
-    handleGoogleRedirectResult()
-      .then((result) => {
-        if (result?.user) {
-          if (isNewFirebaseUser(result.user)) {
-            localStorage.setItem(`evolvm_needs_onboarding_${result.user.uid}`, '1')
-            pendingOnboardingRef.current = true
-            setDisplayName(result.user.displayName || result.user.email?.split('@')[0] || '')
-            setStep('onboarding')
-          } else {
-            navigate('/dashboard', { replace: true })
-          }
-        }
-      })
-      .catch((err) => {
-        if (err?.code !== 'auth/no-auth-event') {
-          setError(formatAuthError(err))
-        }
-      })
-  }, [navigate])
 
   useEffect(() => {
     if (!authLoading && user && step !== 'onboarding' && !pendingOnboardingRef.current) {

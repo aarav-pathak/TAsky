@@ -1,22 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Database } from "lucide-react";
-
-/**
- * Default referral URL for 21st.dev actions.
- */
-export const TWENTY_FIRST_REFERRAL_URL = "https://21st.dev/?ref=mdruhulhasan";
-
-/**
- * Combines conditional class names with Tailwind conflict resolution.
- */
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+import { cn } from "../../lib/utils";
 
 /**
  * Connection status label shown in the live node status pill.
@@ -394,8 +381,8 @@ export function DataConnectorShowcase({
   title = "Connect your data",
   description = "Query live tables across databases and data warehouses without ETL delays.",
   ctaLabel = "Get started today",
-  ctaHref = TWENTY_FIRST_REFERRAL_URL,
-  hubHref = TWENTY_FIRST_REFERRAL_URL,
+  ctaHref = "#",
+  hubHref = "#",
   connectors = DEFAULT_CONNECTORS,
   defaultActiveId = null,
   showStatusPill = true,

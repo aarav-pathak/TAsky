@@ -30,9 +30,6 @@ export const signInWithGoogle = () => {
   return signInWithPopup(auth, googleProvider)
 }
 
-// No-op kept so AuthPage's useEffect doesn't throw if called — popup flow needs no redirect result.
-export const handleGoogleRedirectResult = () => Promise.resolve(null)
-
 export const logOut = () => {
   if (!auth) throw new Error('Firebase not configured.')
   return signOut(auth)
