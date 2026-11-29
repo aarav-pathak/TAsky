@@ -16,26 +16,15 @@ service cloud.firestore {
 
     function projectMember(projectId) {
       return signedIn() && projectId != null && exists(projectPath(projectId)) && (
-        get(projectPath(projectId)).data.get('leaderId', '') == request.auth.uid ||
-        get(projectPath(projectId)).data.get('memberIds', []).hasAny([request.auth.uid]) ||
-        (request.auth.token.email != null && get(projectPath(projectId)).data.get('memberEmails', []).hasAny([request.auth.token.email.lower()]))
+        get(projectPath(projectId)).data.leaderId == request.auth.uid ||
+        (get(projectPath(projectId)).data.memberIds != null &&
+         get(projectPath(projectId)).data.memberIds.hasAny([request.auth.uid]))
       );
     }
 
     function projectLeader(projectId) {
       return signedIn() && projectId != null && exists(projectPath(projectId)) &&
-        get(projectPath(projectId)).data.get('leaderId', '') == request.auth.uid;
-    }
-
-    function workspaceMembershipPath(workspaceId) {
-      return /databases/$(database)/documents/workspace_members/$(workspaceId + '_' + request.auth.uid);
-    }
-
-    function workspaceMember(workspaceId) {
-      return signedIn() && (workspaceId == request.auth.uid ||
-        (exists(workspaceMembershipPath(workspaceId)) &&
-          get(workspaceMembershipPath(workspaceId)).data.get('userId', '') == request.auth.uid &&
-          get(workspaceMembershipPath(workspaceId)).data.get('status', '') == 'Accepted'));
+        get(projectPath(projectId)).data.leaderId == request.auth.uid;
     }
 
     match /users/{userId} {
@@ -51,115 +40,103 @@ service cloud.firestore {
     }
 
     match /projects/{projectId} {
-      allow get, list: if signedIn() && (
-        resource.data.get('leaderId', '') == request.auth.uid ||
-        resource.data.get('memberIds', []).hasAny([request.auth.uid]) ||
-        (request.auth.token.email != null && resource.data.get('memberEmails', []).hasAny([request.auth.token.email.lower()]))
+      allow get: if signedIn();
+      allow list: if signedIn() && (
+        resource.data.leaderId == request.auth.uid ||
+        (resource.data.memberIds != null && resource.data.memberIds.hasAny([request.auth.uid]))
       );
       allow create: if signedIn() &&
         request.resource.data.leaderId == request.auth.uid;
       allow update: if signedIn() && (
-        resource.data.get('leaderId', '') == request.auth.uid ||
-        resource.data.get('memberIds', []).hasAny([request.auth.uid])
+        resource.data.leaderId == request.auth.uid ||
+        (resource.data.memberIds != null && resource.data.memberIds.hasAny([request.auth.uid]))
       );
-      allow delete: if signedIn() && resource.data.get('leaderId', '') == request.auth.uid;
+      allow delete: if signedIn() && resource.data.leaderId == request.auth.uid;
     }
 
     match /project_invites/{code} {
-      allow get: if signedIn();
-      allow list: if false;
-      allow create, update, delete: if signedIn();
+      allow get, list, create, update, delete: if signedIn();
     }
 
     match /project_joins/{joinId} {
-      allow get, list: if signedIn();
-      allow create, update, delete: if signedIn();
+      allow get, list, create, update, delete: if signedIn();
     }
 
     match /tasks/{taskId} {
-      allow get, list: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectMember(resource.data.projectId))
+      allow get: if signedIn();
+      allow list: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.projectId != null && projectMember(resource.data.projectId))
       );
-      allow create: if signedIn() &&
-        request.resource.data.get('userId', '') == request.auth.uid &&
-        (request.resource.data.get('projectId', null) == null || projectMember(request.resource.data.projectId));
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectMember(resource.data.projectId))
+        resource.data.userId == request.auth.uid ||
+        (resource.data.projectId != null && projectMember(resource.data.projectId))
       );
       allow delete: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectLeader(resource.data.projectId))
+        resource.data.userId == request.auth.uid ||
+        (resource.data.projectId != null && projectLeader(resource.data.projectId))
       );
     }
 
     match /meetings/{meetingId} {
-      allow get, list: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectMember(resource.data.projectId))
+      allow get: if signedIn();
+      allow list: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.projectId != null && projectMember(resource.data.projectId))
       );
-      allow create: if signedIn() &&
-        request.resource.data.get('userId', '') == request.auth.uid &&
-        (request.resource.data.get('projectId', null) == null || projectMember(request.resource.data.projectId));
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectMember(resource.data.projectId))
+        resource.data.userId == request.auth.uid ||
+        (resource.data.projectId != null && projectMember(resource.data.projectId))
       );
       allow delete: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectLeader(resource.data.projectId))
+        resource.data.userId == request.auth.uid ||
+        (resource.data.projectId != null && projectLeader(resource.data.projectId))
       );
     }
 
     match /notes/{noteId} {
-      allow get, list: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('authorId', '') == request.auth.uid ||
-        (resource.data.get('visibility', '') == 'team' && workspaceMember(resource.data.get('workspaceId', ''))) ||
-        (resource.data.get('projectId', null) != null && projectMember(resource.data.projectId))
+      allow get: if signedIn();
+      allow list: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.authorId == request.auth.uid ||
+        resource.data.visibility == 'team' ||
+        (resource.data.projectId != null && projectMember(resource.data.projectId))
       );
       allow create: if signedIn() &&
-        (request.resource.data.get('userId', '') == request.auth.uid ||
-         request.resource.data.get('authorId', '') == request.auth.uid) &&
-        (request.resource.data.get('projectId', null) == null || projectMember(request.resource.data.projectId));
+        (request.resource.data.userId == request.auth.uid || request.resource.data.authorId == request.auth.uid);
       allow update: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('authorId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectMember(resource.data.projectId)) ||
-        (resource.data.get('visibility', '') == 'team' && workspaceMember(resource.data.get('workspaceId', '')))
+        resource.data.userId == request.auth.uid ||
+        resource.data.authorId == request.auth.uid ||
+        (resource.data.projectId != null && projectMember(resource.data.projectId))
       );
       allow delete: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        resource.data.get('authorId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectLeader(resource.data.projectId))
+        resource.data.userId == request.auth.uid ||
+        resource.data.authorId == request.auth.uid ||
+        (resource.data.projectId != null && projectLeader(resource.data.projectId))
       );
     }
 
     match /standups/{standupId} {
-      allow get, list: if signedIn() && projectMember(resource.data.get('projectId', ''));
+      allow get, list: if signedIn() && projectMember(resource.data.projectId);
       allow create: if signedIn() &&
-        request.resource.data.get('uid', '') == request.auth.uid &&
-        projectMember(request.resource.data.get('projectId', ''));
-      allow update, delete: if signedIn() && resource.data.get('uid', '') == request.auth.uid;
+        request.resource.data.uid == request.auth.uid &&
+        projectMember(request.resource.data.projectId);
+      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     match /workspace_members/{memberId} {
-      allow get, list: if signedIn() && (
-        resource.data.get('workspaceId', '') == request.auth.uid ||
-        resource.data.get('userId', '') == request.auth.uid
-      );
-      allow create, update, delete: if signedIn();
+      allow get, list, create, update, delete: if signedIn();
     }
 
     match /activity_logs/{logId} {
-      allow get, list: if signedIn() && (
-        resource.data.get('userId', '') == request.auth.uid ||
-        (resource.data.get('projectId', null) != null && projectMember(resource.data.projectId))
+      allow get: if signedIn();
+      allow list: if signedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.projectId != null && projectMember(resource.data.projectId))
       );
-      allow create: if signedIn() &&
-        request.resource.data.get('userId', '') == request.auth.uid &&
-        (request.resource.data.get('projectId', null) == null || projectMember(request.resource.data.projectId));
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if false;
     }
   }

@@ -3,7 +3,6 @@ import {
   doc,
   getDoc,
   onSnapshot,
-  or,
   queryEqual,
   query,
   serverTimestamp,
@@ -49,37 +48,55 @@ function normalizeProject(project) {
   return { ...project, members }
 }
 
-export function projectAccessQuery(db, userId) {
-  return query(
-    collection(db, 'projects'),
-    or(where('leaderId', '==', userId), where('memberIds', 'array-contains', userId))
-  )
-}
-
-function subscribeToAccessibleProjects(db, userId, onData) {
+export function subscribeToAccessibleProjects(db, userId, onData) {
   let entry = projectSubscriptions.get(userId)
   if (!entry) {
-    entry = { projects: null, listeners: new Set(), unsubscribe: null, retryTimer: null, teardownTimer: null, attempts: 0, stopped: false }
-    const listen = () => {
-      if (entry.stopped || !entry.listeners.size) return
-      entry.retryTimer = null
-      entry.unsubscribe = onSnapshot(
-        projectAccessQuery(db, userId),
-        (snapshot) => {
-          entry.attempts = 0
-          const projects = snapshot.docs.map((project) => normalizeProject({ id: project.id, ...project.data() }))
-          entry.projects = projects
-          entry.listeners.forEach((listener) => listener(projects))
-        },
-        (error) => {
-          console.error('Project sync failed; retrying:', error)
-          entry.unsubscribe = null
-          const delay = Math.min(30_000, 1_000 * 2 ** Math.min(entry.attempts++, 5))
-          entry.retryTimer = setTimeout(listen, delay)
-        }
-      )
+    entry = {
+      projects: null,
+      listeners: new Set(),
+      unsubLeader: null,
+      unsubMember: null,
+      teardownTimer: null,
+      leaderProjects: new Map(),
+      memberProjects: new Map(),
     }
-    entry.listen = listen
+
+    const emit = () => {
+      const merged = new Map()
+      entry.leaderProjects.forEach((p, id) => merged.set(id, p))
+      entry.memberProjects.forEach((p, id) => merged.set(id, p))
+      const list = [...merged.values()]
+      list.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+      entry.projects = list
+      entry.listeners.forEach((listener) => listener(list))
+    }
+
+    // 1. Projects where user is the project leader
+    entry.unsubLeader = onSnapshot(
+      query(collection(db, 'projects'), where('leaderId', '==', userId)),
+      (snapshot) => {
+        entry.leaderProjects.clear()
+        snapshot.docs.forEach((doc) => {
+          entry.leaderProjects.set(doc.id, normalizeProject({ id: doc.id, ...doc.data() }))
+        })
+        emit()
+      },
+      (err) => console.error('Leader projects sync error:', err)
+    )
+
+    // 2. Projects where user is an invited member
+    entry.unsubMember = onSnapshot(
+      query(collection(db, 'projects'), where('memberIds', 'array-contains', userId)),
+      (snapshot) => {
+        entry.memberProjects.clear()
+        snapshot.docs.forEach((doc) => {
+          entry.memberProjects.set(doc.id, normalizeProject({ id: doc.id, ...doc.data() }))
+        })
+        emit()
+      },
+      (err) => console.error('Member projects sync error:', err)
+    )
+
     projectSubscriptions.set(userId, entry)
   }
 
@@ -89,17 +106,19 @@ function subscribeToAccessibleProjects(db, userId, onData) {
   }
 
   entry.listeners.add(onData)
-  if (!entry.unsubscribe && !entry.retryTimer) entry.listen()
-  if (entry.projects) onData(entry.projects)
+
+  // Immediately notify if projects already available
+  if (entry.projects) {
+    onData(entry.projects)
+  }
 
   return () => {
     entry.listeners.delete(onData)
     if (entry.listeners.size === 0) {
       entry.teardownTimer = setTimeout(() => {
         if (entry.listeners.size === 0) {
-          entry.stopped = true
-          clearTimeout(entry.retryTimer)
-          entry.unsubscribe?.()
+          entry.unsubLeader?.()
+          entry.unsubMember?.()
           projectSubscriptions.delete(userId)
         }
       }, 8000)
