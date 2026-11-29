@@ -2,12 +2,10 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   onSnapshot,
   or,
   queryEqual,
   query,
-  runTransaction,
   serverTimestamp,
   writeBatch,
   where,
@@ -21,8 +19,6 @@ const chunks = (items, size = 30) => {
   }
   return result
 }
-const membershipMigrations = new Map()
-const completedMembershipMigrations = new Set()
 const projectSubscriptions = new Map()
 const querySubscriptions = []
 
@@ -63,7 +59,7 @@ export function projectAccessQuery(db, userId) {
 function subscribeToAccessibleProjects(db, userId, onData) {
   let entry = projectSubscriptions.get(userId)
   if (!entry) {
-    entry = { listeners: new Set(), unsubscribe: null, retryTimer: null, attempts: 0, stopped: false }
+    entry = { projects: null, listeners: new Set(), unsubscribe: null, retryTimer: null, teardownTimer: null, attempts: 0, stopped: false }
     const listen = () => {
       if (entry.stopped || !entry.listeners.size) return
       entry.retryTimer = null
@@ -72,6 +68,7 @@ function subscribeToAccessibleProjects(db, userId, onData) {
         (snapshot) => {
           entry.attempts = 0
           const projects = snapshot.docs.map((project) => normalizeProject({ id: project.id, ...project.data() }))
+          entry.projects = projects
           entry.listeners.forEach((listener) => listener(projects))
         },
         (error) => {
@@ -85,15 +82,27 @@ function subscribeToAccessibleProjects(db, userId, onData) {
     entry.listen = listen
     projectSubscriptions.set(userId, entry)
   }
+
+  if (entry.teardownTimer) {
+    clearTimeout(entry.teardownTimer)
+    entry.teardownTimer = null
+  }
+
   entry.listeners.add(onData)
   if (!entry.unsubscribe && !entry.retryTimer) entry.listen()
+  if (entry.projects) onData(entry.projects)
+
   return () => {
     entry.listeners.delete(onData)
     if (entry.listeners.size === 0) {
-      entry.stopped = true
-      clearTimeout(entry.retryTimer)
-      entry.unsubscribe?.()
-      projectSubscriptions.delete(userId)
+      entry.teardownTimer = setTimeout(() => {
+        if (entry.listeners.size === 0) {
+          entry.stopped = true
+          clearTimeout(entry.retryTimer)
+          entry.unsubscribe?.()
+          projectSubscriptions.delete(userId)
+        }
+      }, 8000)
     }
   }
 }
@@ -110,49 +119,10 @@ export async function saveProjectJoinCode(db, projectId, joinCode, previousCode 
   await batch.commit()
 }
 
-function backfillProjectMemberIds(db, userId) {
-  const migrationKey = `taskflow_member_ids_v2_${userId}`
-  if (completedMembershipMigrations.has(userId)) return Promise.resolve()
-  try {
-    if (localStorage.getItem(migrationKey) === 'done') return Promise.resolve()
-  } catch {
-    // Migration still runs when browser storage is unavailable.
-  }
-  if (membershipMigrations.has(userId)) return membershipMigrations.get(userId)
-
-  const migration = (async () => {
-    const snapshot = await getDocs(query(collection(db, 'projects'), where('leaderId', '==', userId)))
-    for (const project of snapshot.docs) {
-      await runTransaction(db, async (transaction) => {
-        const currentSnapshot = await transaction.get(project.ref)
-        if (!currentSnapshot.exists()) return
-        const data = currentSnapshot.data()
-        const memberIds = [...new Set([
-          data.leaderId,
-          ...(data.members || []).map((member) => member.uid),
-        ].filter((uid) => uid && !uid.startsWith('pending_')))]
-        const currentIds = [...new Set(data.memberIds || [])].sort()
-        if (JSON.stringify([...memberIds].sort()) !== JSON.stringify(currentIds)) transaction.update(project.ref, { memberIds })
-      })
-    }
-    try {
-      localStorage.setItem(migrationKey, 'done')
-    } catch {
-      // The project membership index is already backfilled in Firestore.
-    }
-    completedMembershipMigrations.add(userId)
-  })()
-  membershipMigrations.set(userId, migration)
-  migration.then(
-    () => membershipMigrations.delete(userId),
-    () => membershipMigrations.delete(userId)
-  )
-  return migration
-}
-
 export function useAccessibleProjects(db, user) {
-  const [projectState, setProjectState] = useState({ userId: null, projects: [] })
   const userId = user?.uid
+  const cachedProjects = userId ? projectSubscriptions.get(userId)?.projects || [] : []
+  const [projectState, setProjectState] = useState({ userId, projects: cachedProjects })
 
   useEffect(() => {
     if (!userId) return
@@ -161,10 +131,6 @@ export function useAccessibleProjects(db, user) {
       userId,
       projects,
     }))
-    backfillProjectMemberIds(db, userId)
-      .catch((error) => {
-        if (error.code !== 'permission-denied') console.warn('Project membership index migration skipped:', error)
-      })
 
     return () => {
       unsubscribe()
@@ -184,8 +150,6 @@ export function scopedQueries(db, collectionName, userId, projectIds, { ownerFie
       if (ids.length) queries.push(query(source, where('projectId', 'in', ids)))
     })
   } else if (kind === 'notes') {
-    // Fetch all notes owned by this user (any visibility) — no composite index needed.
-    // Team/project shared notes are fetched via workspace/project membership.
     queries.push(query(source, where(ownerField, '==', userId)))
     chunks(workspaceIds).forEach((ids) => {
       if (ids.length) queries.push(query(source, where('visibility', '==', 'team'), where('workspaceId', 'in', ids)))
@@ -216,15 +180,15 @@ export function subscribeToQueries(queries, onData, onError = (error) => console
   }
 
   const publish = () => {
-    if (results.size !== queries.length) return
+    if (results.size === 0) return
     const documents = new Map()
-    results.forEach((docs) => docs.forEach((document) => documents.set(document.id, document)))
+    results.forEach((docs) => docs?.forEach((document) => documents.set(document.id, document)))
     onData([...documents.values()])
   }
   const unsubscribes = queries.map((source, index) => {
     let entry = querySubscriptions.find((candidate) => queryEqual(candidate.source, source))
     if (!entry) {
-      entry = { source, docs: null, listeners: new Set(), unsubscribe: null, retryTimer: null, attempts: 0, stopped: false }
+      entry = { source, docs: null, listeners: new Set(), unsubscribe: null, retryTimer: null, teardownTimer: null, attempts: 0, stopped: false }
       querySubscriptions.push(entry)
       entry.listen = () => {
         if (entry.stopped || !entry.listeners.size) return
@@ -245,10 +209,13 @@ export function subscribeToQueries(queries, onData, onError = (error) => console
         )
       }
     }
+    if (entry.teardownTimer) {
+      clearTimeout(entry.teardownTimer)
+      entry.teardownTimer = null
+    }
     const listener = (docs, error) => {
       if (error) {
         onError(error)
-        // A failed scoped query should not block notes from the other scopes.
         results.set(index, [])
         publish()
         return
@@ -262,12 +229,17 @@ export function subscribeToQueries(queries, onData, onError = (error) => console
 
     return () => {
       entry.listeners.delete(listener)
-      if (entry.listeners.size) return
-      entry.unsubscribe?.()
-      entry.stopped = true
-      clearTimeout(entry.retryTimer)
-      const at = querySubscriptions.indexOf(entry)
-      if (at !== -1) querySubscriptions.splice(at, 1)
+      if (entry.listeners.size === 0) {
+        entry.teardownTimer = setTimeout(() => {
+          if (entry.listeners.size === 0) {
+            entry.unsubscribe?.()
+            entry.stopped = true
+            clearTimeout(entry.retryTimer)
+            const at = querySubscriptions.indexOf(entry)
+            if (at !== -1) querySubscriptions.splice(at, 1)
+          }
+        }, 5000)
+      }
     }
   })
 

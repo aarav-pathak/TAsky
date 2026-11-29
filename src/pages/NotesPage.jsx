@@ -465,7 +465,8 @@ export default function NotesPage() {
   const filteredNotes = notes.filter((n) => {
     const isAuthor = n.authorId === user?.uid || n.userId === user?.uid
     if (filterTab === 'my') return isAuthor
-    return (n.visibility === 'team' && workspaceIds.includes(n.workspaceId)) || (n.visibility === 'project' && n.projectId && myProjectIds.has(n.projectId))
+    return (n.visibility === 'team' && workspaceIds.includes(n.workspaceId)) ||
+           ((n.visibility === 'project' || n.projectId) && n.projectId && myProjectIds.has(n.projectId))
   })
 
   const formatLastEdited = (timestamp) => {
