@@ -594,7 +594,7 @@ export default function DashboardPage() {
           </button>
 
           {/* Project Header */}
-          <div className="relative z-20 pb-5 border-b border-[#1B4335]/12 dark:border-[#95D5B2]/12 flex flex-wrap items-center justify-between gap-4">
+          <div className="relative z-20 pb-5 border-b border-[#2C1B2F]/12 dark:border-[#B47A9A]/12 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
               {(() => {
                 const r = 30
@@ -614,7 +614,7 @@ export default function DashboardPage() {
                         strokeWidth="5.5"
                         strokeLinecap="round"
                         strokeDasharray="3.5 5.5"
-                        className="stroke-[#1B4335]/15 dark:stroke-white/[0.14]"
+                        className="stroke-[#2C1B2F]/15 dark:stroke-white/[0.14]"
                       />
                       {progress > 0 && (
                         <circle
@@ -627,15 +627,15 @@ export default function DashboardPage() {
                           strokeDasharray={circ}
                           strokeDashoffset={offset}
                           transform="rotate(-90 38 38)"
-                          className="stroke-[#2D6A4F] dark:stroke-[#95D5B2] transition-[stroke-dashoffset] duration-300"
+                          className="stroke-[#5E3A5C] dark:stroke-[#B47A9A] transition-[stroke-dashoffset] duration-300"
                         />
                       )}
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-                      <span className="text-[15px] font-semibold font-mono-tabular text-[#141917] dark:text-[#F1F5F2]">
+                      <span className="text-[15px] font-semibold font-mono-tabular text-[#16131A] dark:text-[#F3E9EC]">
                         {progress}%
                       </span>
-                      <span className="text-[9px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+                      <span className="text-[9px] font-mono-tabular text-[#6A5F72] dark:text-[#8E8A98] mt-0.5">
                         {completed}/{total}
                       </span>
                     </div>
@@ -651,7 +651,7 @@ export default function DashboardPage() {
                     onChange={(e) => setEditTitle(e.target.value)}
                     onBlur={handleRenameSubmit}
                     onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit()}
-                    className="text-[24px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2] bg-transparent border-b border-[#2D6A4F] outline-none w-full max-w-md"
+                    className="text-[24px] font-semibold tracking-[-0.02em] text-[#16131A] dark:text-[#F3E9EC] bg-transparent border-b border-[#5E3A5C] outline-none w-full max-w-md"
                   />
                 ) : (
                   <h1
@@ -663,14 +663,14 @@ export default function DashboardPage() {
                     }}
                     title={isLeader ? 'Click to rename' : undefined}
                     className={cn(
-                      'text-[24px] md:text-[28px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2] truncate',
-                      isLeader && 'cursor-pointer hover:text-[#2D6A4F] dark:hover:text-[#95D5B2] transition-colors'
+                      'text-[24px] md:text-[28px] font-semibold tracking-[-0.02em] text-[#16131A] dark:text-[#F3E9EC] truncate',
+                      isLeader && 'cursor-pointer hover:text-[#5E3A5C] dark:hover:text-[#B47A9A] transition-colors'
                     )}
                   >
                     {activeProject.title}
                   </h1>
                 )}
-                <p className="text-[12px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+                <p className="text-[12px] font-mono-tabular text-[#6A5F72] dark:text-[#8E8A98] mt-0.5">
                   {completed} of {total} {total === 1 ? 'task' : 'tasks'} completed
                 </p>
               </div>
@@ -696,7 +696,7 @@ export default function DashboardPage() {
                     ariaLabel="Project status"
                     className="h-8 min-w-[116px]"
                     options={[
-                      { value: 'on_track', label: 'On track', dot: 'bg-[#2D6A4F] dark:bg-[#95D5B2]' },
+                      { value: 'on_track', label: 'On track', dot: 'bg-[#5E3A5C] dark:bg-[#B47A9A]' },
                       { value: 'review', label: 'Review', dot: 'bg-[#d97706] dark:bg-[#f59e0b]' },
                       { value: 'blocked', label: 'Blocked', dot: 'bg-[#dc2626] dark:bg-[#e5484d]' },
                     ]}
@@ -715,7 +715,7 @@ export default function DashboardPage() {
                     </Button>
 
                     {isMenuOpen && (
-                      <div className="absolute right-0 mt-1.5 w-48 bg-white dark:bg-[#171B19] border border-[#1B4335]/15 dark:border-[#95D5B2]/18 rounded-[16px] p-1.5 flex flex-col gap-1 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.65)] z-50">
+                      <div className="absolute right-0 mt-1.5 w-48 bg-white dark:bg-[#0B0E1A] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/18 rounded-[16px] p-1.5 flex flex-col gap-1 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.65)] z-50">
                         <button
                           type="button"
                           onClick={() => {
@@ -723,7 +723,7 @@ export default function DashboardPage() {
                             setEditTitle(activeProject.title)
                             setIsRenaming(true)
                           }}
-                          className="w-full h-9 px-3 rounded-[10px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#1B4335]/[0.04] dark:bg-[#95D5B2]/[0.06] text-[#141917] dark:text-[#F1F5F2] hover:bg-[#1B4335]/[0.08] dark:hover:bg-[#95D5B2]/[0.12] transition-colors cursor-pointer"
+                          className="w-full h-9 px-3 rounded-[10px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#2C1B2F]/[0.04] dark:bg-[#B47A9A]/[0.06] text-[#16131A] dark:text-[#F3E9EC] hover:bg-[#2C1B2F]/[0.08] dark:hover:bg-[#B47A9A]/[0.12] transition-colors cursor-pointer"
                         >
                           <span>Rename project</span>
                         </button>
@@ -733,10 +733,10 @@ export default function DashboardPage() {
                             handleCopyJoinLink(activeProject.id)
                             setIsMenuOpen(false)
                           }}
-                          className="w-full h-9 px-3 rounded-[10px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#1B4335]/[0.04] dark:bg-[#95D5B2]/[0.06] text-[#141917] dark:text-[#F1F5F2] hover:bg-[#1B4335]/[0.08] dark:hover:bg-[#95D5B2]/[0.12] transition-colors cursor-pointer"
+                          className="w-full h-9 px-3 rounded-[10px] text-[13px] font-medium text-left flex items-center justify-between gap-2 bg-[#2C1B2F]/[0.04] dark:bg-[#B47A9A]/[0.06] text-[#16131A] dark:text-[#F3E9EC] hover:bg-[#2C1B2F]/[0.08] dark:hover:bg-[#B47A9A]/[0.12] transition-colors cursor-pointer"
                         >
                           <span>Copy join link</span>
-                          <Link2 size={14} strokeWidth={1.5} className="text-[#5C6B64] dark:text-[#94A89E]" />
+                          <Link2 size={14} strokeWidth={1.5} className="text-[#6A5F72] dark:text-[#8E8A98]" />
                         </button>
                         <button
                           type="button"
@@ -768,10 +768,10 @@ export default function DashboardPage() {
                 onClick={() => setIsAddTaskOpen(true)}
                 className="flex items-center justify-between gap-2 w-full text-left cursor-pointer group"
               >
-                <span className="flex-1 h-10 px-3 rounded-lg text-[14px] cut-box text-[#737373] dark:text-[#85858b] group-hover:border-[#2D6A4F]/50 flex items-center transition-colors">
+                <span className="flex-1 h-10 px-3 rounded-lg text-[14px] cut-box text-[#737373] dark:text-[#85858b] group-hover:border-[#5E3A5C]/50 flex items-center transition-colors">
                   Add a task
                 </span>
-                <span className="h-10 px-4 rounded-lg bg-[#2D6A4F] text-[#F1F5F2] border border-[#95D5B2]/25 text-[14px] font-medium inline-flex items-center gap-2 group-hover:bg-[#1B4335] transition-colors shrink-0">
+                <span className="h-10 px-4 rounded-lg bg-[#5E3A5C] text-[#F3E9EC] border border-[#B47A9A]/25 text-[14px] font-medium inline-flex items-center gap-2 group-hover:bg-[#2C1B2F] transition-colors shrink-0">
                   <Plus size={16} strokeWidth={1.5} />
                   <span>Add</span>
                 </span>
@@ -809,7 +809,7 @@ export default function DashboardPage() {
                         'border px-3.5 py-2.5 rounded-2xl flex items-center gap-3 group transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
                         task.completed
                           ? 'bg-black/[0.025] dark:bg-white/[0.025] border-black/[0.04] dark:border-white/[0.04] opacity-55 scale-[0.985]'
-                          : 'bg-white/70 dark:bg-[#141415]/65 border-black/[0.06] dark:border-white/[0.07] hover:border-[#235347]/35'
+                          : 'bg-white/70 dark:bg-[#141415]/65 border-black/[0.06] dark:border-white/[0.07] hover:border-[#5E3A5C]/35'
                       )}
                     >
                       <button
@@ -819,8 +819,8 @@ export default function DashboardPage() {
                         className={cn(
                           'w-5 h-5 rounded-full flex items-center justify-center border transition-all duration-200 shrink-0 cursor-pointer',
                           task.completed
-                            ? 'task-check-pop bg-[#2D6A4F] border-[#2D6A4F] text-[#F1F5F2]'
-                            : 'border-black/20 dark:border-white/25 hover:border-[#235347] text-transparent'
+                            ? 'task-check-pop bg-[#5E3A5C] border-[#5E3A5C] text-[#F3E9EC]'
+                            : 'border-black/20 dark:border-white/25 hover:border-[#5E3A5C] text-transparent'
                         )}
                       >
                         <Check size={11} strokeWidth={2.5} />
@@ -840,7 +840,7 @@ export default function DashboardPage() {
                         {task.description && (
                           <p
                             className={cn(
-                              'text-[12px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5 break-words whitespace-pre-wrap',
+                              'text-[12px] text-[#6A5F72] dark:text-[#8E8A98] mt-0.5 break-words whitespace-pre-wrap',
                               task.completed && 'line-through'
                             )}
                           >
@@ -889,7 +889,7 @@ export default function DashboardPage() {
                   onKeyDown={handlePostStandup}
                   maxLength={120}
                   placeholder="Share what you are working on"
-                  className="w-full h-9 px-3 rounded-lg text-[13px] bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#235347]"
+                  className="w-full h-9 px-3 rounded-lg text-[13px] bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] dark:placeholder:text-[#85858b] focus:outline-none focus:border-[#5E3A5C]"
                 />
 
                 <div className="flex flex-col gap-3">
@@ -917,7 +917,7 @@ export default function DashboardPage() {
                               <span className="text-[12px] font-medium text-[#525252] dark:text-[#a1a1a6] truncate">
                                 {author?.displayName || s.userName}
                               </span>
-                              <span className="text-[11px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] shrink-0">
+                              <span className="text-[11px] font-mono-tabular text-[#6A5F72] dark:text-[#8E8A98] shrink-0">
                                 {tsLabel}
                               </span>
                             </div>
@@ -941,7 +941,7 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => openInviteCard(activeProject)}
                     aria-label="Open shareable invite card"
-                    className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3E9EC] flex items-center justify-center hover:bg-[#2C1B2F] transition-colors cursor-pointer"
                   >
                     <Share2 size={14} strokeWidth={1.6} />
                   </button>
@@ -997,7 +997,7 @@ export default function DashboardPage() {
                           }}
                           onBlur={(e) => handleUpdateDesignation(idx, e.target.value)}
                           placeholder="Role"
-                          className="bg-transparent border-0 border-b border-black/[0.08] dark:border-white/[0.08] focus:border-[#235347] outline-none text-[12px] text-[#525252] dark:text-[#a1a1a6] py-0.5"
+                          className="bg-transparent border-0 border-b border-black/[0.08] dark:border-white/[0.08] focus:border-[#5E3A5C] outline-none text-[12px] text-[#525252] dark:text-[#a1a1a6] py-0.5"
                         />
                       ) : (
                         <span className="text-[12px] text-[#525252] dark:text-[#a1a1a6]">
@@ -1023,7 +1023,7 @@ export default function DashboardPage() {
                       value={newMemberEmail}
                       onChange={(e) => setNewMemberEmail(e.target.value)}
                       placeholder="Invite by email"
-                      className="flex-1 h-9 px-2.5 rounded-lg bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] focus:border-[#235347] outline-none text-[13px] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373]"
+                      className="flex-1 h-9 px-2.5 rounded-lg bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] focus:border-[#5E3A5C] outline-none text-[13px] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373]"
                     />
                     <Button type="submit" variant="accent" size="icon" className="h-9 w-9 shrink-0" aria-label="Invite member">
                       <Plus size={16} strokeWidth={1.5} />
@@ -1048,19 +1048,19 @@ export default function DashboardPage() {
               }}
             >
               <div className="fixed inset-0" onClick={() => setIsAddTaskOpen(false)} />
-              <div className="relative z-10 w-full max-w-md rounded-2xl bg-white dark:bg-[#171B19] border border-[#1B4335]/15 dark:border-[#95D5B2]/18 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.35)] p-6 flex flex-col gap-4">
+              <div className="relative z-10 w-full max-w-md rounded-2xl bg-white dark:bg-[#0B0E1A] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/18 shadow-[0_20px_48px_-12px_rgba(0,0,0,0.35)] p-6 flex flex-col gap-4">
                 <div>
-                  <h2 className="text-[17px] font-semibold text-[#141917] dark:text-[#F1F5F2]">
+                  <h2 className="text-[17px] font-semibold text-[#16131A] dark:text-[#F3E9EC]">
                     New task
                   </h2>
-                  <p className="text-[12px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+                  <p className="text-[12px] text-[#6A5F72] dark:text-[#8E8A98] mt-0.5">
                     Add a heading and optional details or links.
                   </p>
                 </div>
 
                 <form onSubmit={handleAddTask} className="flex flex-col gap-3.5">
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="new-task-heading" className="text-[13px] font-medium text-[#3E4C46] dark:text-[#94A89E]">
+                    <label htmlFor="new-task-heading" className="text-[13px] font-medium text-[#4A4150] dark:text-[#8E8A98]">
                       Task heading
                     </label>
                     <input
@@ -1071,12 +1071,12 @@ export default function DashboardPage() {
                       value={newTaskTitle}
                       onChange={(e) => setNewTaskTitle(e.target.value)}
                       placeholder="e.g. Raise PR for Mercury"
-                      className="h-10 px-3 rounded-lg text-[14px] bg-[#F1F5F2]/70 dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] placeholder:text-[#5C6B64] dark:placeholder:text-[#94A89E] focus:outline-none focus:border-[#2D6A4F]"
+                      className="h-10 px-3 rounded-lg text-[14px] bg-[#F3E9EC]/70 dark:bg-[#15192B] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 text-[#16131A] dark:text-[#F3E9EC] placeholder:text-[#6A5F72] dark:placeholder:text-[#8E8A98] focus:outline-none focus:border-[#5E3A5C]"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="new-task-desc" className="text-[13px] font-medium text-[#3E4C46] dark:text-[#94A89E]">
+                    <label htmlFor="new-task-desc" className="text-[13px] font-medium text-[#4A4150] dark:text-[#8E8A98]">
                       Task description
                     </label>
                     <textarea
@@ -1085,7 +1085,7 @@ export default function DashboardPage() {
                       value={newTaskDescription}
                       onChange={(e) => setNewTaskDescription(e.target.value)}
                       placeholder="Add context, steps, or paste a link"
-                      className="p-3 rounded-lg text-[13px] bg-[#F1F5F2]/70 dark:bg-[#1E2824] border border-[#1B4335]/15 dark:border-[#95D5B2]/15 text-[#141917] dark:text-[#F1F5F2] placeholder:text-[#5C6B64] dark:placeholder:text-[#94A89E] focus:outline-none focus:border-[#2D6A4F] resize-none"
+                      className="p-3 rounded-lg text-[13px] bg-[#F3E9EC]/70 dark:bg-[#15192B] border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 text-[#16131A] dark:text-[#F3E9EC] placeholder:text-[#6A5F72] dark:placeholder:text-[#8E8A98] focus:outline-none focus:border-[#5E3A5C] resize-none"
                     />
                   </div>
 

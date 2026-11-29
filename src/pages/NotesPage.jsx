@@ -388,7 +388,7 @@ export default function NotesPage() {
           type="button"
           onClick={handleNewNote}
           aria-label="New note"
-          className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
+          className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3E9EC] flex items-center justify-center hover:bg-[#2C1B2F] transition-colors cursor-pointer"
         >
           <Plus size={16} strokeWidth={1.75} />
         </button>
@@ -608,7 +608,7 @@ export default function NotesPage() {
                         <button
                           type="button"
                           onClick={() => forceSave(true)}
-                          className="px-2 py-0.5 rounded-md bg-[#235347] text-[#DAF1DE] text-[11px] font-medium cursor-pointer"
+                          className="px-2 py-0.5 rounded-md bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-medium cursor-pointer"
                         >
                           Save
                         </button>
@@ -672,7 +672,7 @@ export default function NotesPage() {
                       }
                     }}
                     placeholder="Write your note"
-                    className="relative z-10 w-full h-full p-4 sm:p-6 bg-transparent text-transparent caret-[#171717] dark:caret-[#ededed] outline-none resize-none whitespace-pre-wrap break-words text-[14px] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] leading-relaxed selection:bg-[#2D6A4F]/25"
+                    className="relative z-10 w-full h-full p-4 sm:p-6 bg-transparent text-transparent caret-[#171717] dark:caret-[#ededed] outline-none resize-none whitespace-pre-wrap break-words text-[14px] placeholder:text-[#a1a1aa] dark:placeholder:text-[#525252] leading-relaxed selection:bg-[#5E3A5C]/25"
                   />
                 </div>
               )

@@ -233,7 +233,7 @@ export default function MeetingsPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Weekly sync"
                 autoComplete="off"
-                className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#235347]"
+                className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
               />
             </div>
 
@@ -305,7 +305,7 @@ export default function MeetingsPage() {
                   onChange={(e) => setLink(e.target.value)}
                   placeholder="https://meet.google.com/..."
                   autoComplete="off"
-                  className="h-10 w-full pl-9 pr-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#235347]"
+                  className="h-10 w-full pl-9 pr-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#232325] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
               </div>
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -372,7 +372,7 @@ export default function MeetingsPage() {
                       window.open(normalizeUrl(meeting.link), '_blank', 'noopener,noreferrer')
                     }
                     aria-label={`Join ${platform || 'meeting'}`}
-                    className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
+                    className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3E9EC] flex items-center justify-center hover:bg-[#2C1B2F] transition-colors cursor-pointer"
                   >
                     <ExternalLink size={14} strokeWidth={1.6} />
                   </button>

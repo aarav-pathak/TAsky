@@ -44,9 +44,9 @@ export default function Layout() {
   const isNavRoute = NAV_ITEMS.some((item) => location.pathname.startsWith(item.path))
 
   return (
-    <div className="min-h-screen bg-[#ececee] dark:bg-[#080809] text-[#171717] dark:text-[#ededed] flex flex-col md:flex-row font-sans">
+    <div className="min-h-screen bg-[#EFEAEF] dark:bg-[#00030E] text-[#16131A] dark:text-[#F3E9EC] flex flex-col md:flex-row font-sans">
       {/* Desktop Icon Rail */}
-      <aside className="hidden md:flex md:w-[60px] md:shrink-0 md:flex-col md:items-center md:justify-between md:sticky md:top-0 md:h-screen py-4 z-30">
+      <aside className="hidden md:flex md:w-[60px] md:shrink-0 md:flex-col md:items-center md:justify-between md:sticky md:top-0 md:h-screen py-4 z-30 bg-[#EFEAEF] dark:bg-[#0B0E1A]">
         <div className="flex flex-col items-center gap-5">
           <button
             type="button"
@@ -71,10 +71,10 @@ export default function Layout() {
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] cursor-pointer',
+                    'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B47A9A] cursor-pointer',
                     isActive
-                      ? 'bg-[#171717] text-white dark:bg-[#ededed] dark:text-[#080809]'
-                      : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                      ? 'bg-[#2C1B2F] text-[#F3E9EC] border border-[#B47A9A]/30'
+                      : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC] hover:bg-black/[0.06] dark:hover:bg-[#15192B]'
                   )}
                 >
                   <NavIcon size={17} strokeWidth={1.6} />
@@ -95,17 +95,17 @@ export default function Layout() {
             aria-label="Notifications"
             aria-current={location.pathname.startsWith('/notifications') ? 'page' : undefined}
             className={cn(
-              'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F] cursor-pointer',
+              'group relative w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B47A9A] cursor-pointer',
               location.pathname.startsWith('/notifications')
-                ? 'bg-[#2D6A4F] text-[#F1F5F2]'
-                : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+                ? 'bg-[#2C1B2F] text-[#F3E9EC] border border-[#B47A9A]/30'
+                : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC] hover:bg-black/[0.06] dark:hover:bg-[#15192B]'
             )}
           >
             <Bell size={16} strokeWidth={1.6} />
             {unreadCount > 0 && (
               <span
                 aria-label={`${unreadCount} unread notifications`}
-                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] ring-2 ring-[#ececee] dark:ring-[#080809]"
+                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#5E3A5C] dark:bg-[#B47A9A] ring-2 ring-[#EFEAEF] dark:ring-[#0B0E1A]"
               />
             )}
             <span className="pointer-events-none absolute left-12 px-2 py-1 rounded-md bg-[#171717] dark:bg-[#ededed] text-white dark:text-[#080809] text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-sm">
@@ -150,7 +150,7 @@ export default function Layout() {
 
       {/* Mobile Top Notch */}
       <header className="md:hidden sticky top-0 z-40 px-3.5 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1 pointer-events-none">
-        <div className="h-12 px-3 rounded-full bg-white/92 dark:bg-[#171B19]/92 border border-[#1B4335]/12 dark:border-[#95D5B2]/12 shadow-sm flex items-center justify-between pointer-events-auto">
+        <div className="h-12 px-3 rounded-full bg-white/94 dark:bg-[#0B0E1A]/94 border border-[#2C1B2F]/12 dark:border-[#B47A9A]/15 shadow-sm flex items-center justify-between pointer-events-auto">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -168,15 +168,15 @@ export default function Layout() {
               className={cn(
                 'relative w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer',
                 location.pathname.startsWith('/notifications')
-                  ? 'bg-[#2D6A4F] text-[#F1F5F2]'
-                  : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
+                  ? 'bg-[#2C1B2F] text-[#F3E9EC]'
+                  : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC] hover:bg-black/[0.05] dark:hover:bg-[#15192B]'
               )}
             >
               <Bell size={16} strokeWidth={1.6} />
               {unreadCount > 0 && (
                 <span
                   aria-label={`${unreadCount} unread notifications`}
-                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] ring-2 ring-white dark:ring-[#171B19]"
+                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#5E3A5C] dark:bg-[#B47A9A] ring-2 ring-white dark:ring-[#0B0E1A]"
                 />
               )}
             </button>
@@ -203,7 +203,7 @@ export default function Layout() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 md:my-2 md:mr-2 md:rounded-[22px] bg-[#fafafa] dark:bg-[#141415] md:border md:border-black/[0.08] dark:md:border-white/[0.07] md:shadow-[0_2px_18px_rgba(0,0,0,0.04)] dark:md:shadow-none overflow-x-hidden relative">
+      <main className="flex-1 min-w-0 md:my-2 md:mr-2 md:rounded-[22px] bg-[#F7F4F6] dark:bg-[#00030E] md:border md:border-[#2C1B2F]/10 dark:md:border-[#B47A9A]/12 overflow-x-hidden relative">
         <HerbariumBackground />
         <div className="relative z-10 h-full w-full max-w-[1440px] mx-auto px-3.5 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8">
           <Outlet />
@@ -258,7 +258,7 @@ export default function Layout() {
               transform: `translateX(${activeNavIndex * 64}px)`,
               transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
-            className="pointer-events-none absolute -top-[14px] left-[13px] w-[38px] h-[38px] rounded-full bg-[#2D6A4F] border border-[#95D5B2]/35 shadow-sm"
+            className="pointer-events-none absolute -top-[14px] left-[13px] w-[38px] h-[38px] rounded-full bg-[#5E3A5C] border border-[#B47A9A]/35 shadow-sm"
           />
         )}
 
@@ -276,8 +276,8 @@ export default function Layout() {
                 className={cn(
                   'h-full flex items-center justify-center cursor-pointer transition-transform duration-200',
                   isActive
-                    ? '-translate-y-[19px] text-[#DAF1DE]'
-                    : 'text-[#737373] dark:text-[#85858b] hover:text-[#171717] dark:hover:text-[#ededed]'
+                    ? '-translate-y-[19px] text-[#F3E9EC]'
+                    : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC]'
                 )}
               >
                 <NavIcon size={17} strokeWidth={1.65} />

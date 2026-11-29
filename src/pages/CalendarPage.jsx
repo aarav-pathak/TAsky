@@ -254,7 +254,7 @@ export default function CalendarPage() {
           <span className="text-[14px] font-medium text-[#171717] dark:text-[#ededed] truncate">
             {MONTH_NAMES[month]} {year}
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-[#235347]/12 dark:bg-[#235347]/30 text-[#163832] dark:text-[#8EB69B] text-[11px] font-mono-tabular shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#B47A9A] text-[11px] font-mono-tabular shrink-0">
             {monthEventCount}
           </span>
         </div>
@@ -369,16 +369,16 @@ export default function CalendarPage() {
                         className={cn(
                           'w-9 h-9 rounded-full text-[13px] font-mono-tabular flex flex-col items-center justify-center relative transition-all cursor-pointer',
                           isSelected
-                            ? 'bg-[#2D6A4F] text-[#F1F5F2] font-medium'
+                            ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
                             : hasItems
                               ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#171717] dark:text-[#ededed]'
                               : 'text-[#525252] dark:text-[#a1a1a6]',
-                          !isSelected && isToday && 'ring-1 ring-[#235347]/70'
+                          !isSelected && isToday && 'ring-1 ring-[#5E3A5C]/70'
                         )}
                       >
                         <span>{day}</span>
                         {hasItems && !isSelected && (
-                          <span className="w-1 h-1 rounded-full bg-[#235347] dark:bg-[#8EB69B] absolute bottom-1" />
+                          <span className="w-1 h-1 rounded-full bg-[#5E3A5C] dark:bg-[#B47A9A] absolute bottom-1" />
                         )}
                       </button>
                     </div>
@@ -425,7 +425,7 @@ export default function CalendarPage() {
                   value={newItemTitle}
                   onChange={(e) => setNewItemTitle(e.target.value)}
                   placeholder="Task title"
-                  className="h-9 px-3 rounded-lg text-[13px] bg-white/80 dark:bg-[#141415]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#235347]"
+                  className="h-9 px-3 rounded-lg text-[13px] bg-white/80 dark:bg-[#141415]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
                 <div className="flex gap-2">
                   <Select
@@ -465,10 +465,10 @@ export default function CalendarPage() {
                   {activeMeetings.map((m) => (
                     <div
                       key={m.id}
-                      className="px-3 py-2.5 rounded-xl bg-[#235347]/12 dark:bg-[#235347]/30 flex items-center justify-between gap-2"
+                      className="px-3 py-2.5 rounded-xl bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-[#163832] dark:text-[#8EB69B] truncate">
+                        <div className="text-[13px] font-medium text-[#2C1B2F] dark:text-[#B47A9A] truncate">
                           {m.title}
                         </div>
                         <div className="text-[11px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
@@ -618,7 +618,7 @@ export default function CalendarPage() {
                       className={cn(
                         'rounded-[14px] p-2 cursor-pointer transition-all flex flex-col min-h-[86px] border',
                         isSelected
-                          ? 'bg-white/85 dark:bg-[#232325]/90 border-[#235347]/60 shadow-[0_4px_16px_-6px_rgba(35,83,71,0.32)]'
+                          ? 'bg-white/85 dark:bg-[#232325]/90 border-[#5E3A5C]/60 shadow-[0_4px_16px_-6px_rgba(35,83,71,0.32)]'
                           : 'bg-white/55 dark:bg-[#19191b]/55 border-black/[0.05] dark:border-white/[0.06] hover:bg-white/80 dark:hover:bg-[#232325]/70'
                       )}
                     >
@@ -627,9 +627,9 @@ export default function CalendarPage() {
                           className={cn(
                             'text-[12px] font-mono-tabular w-6 h-6 flex items-center justify-center rounded-full',
                             isToday
-                              ? 'bg-[#2D6A4F] text-[#F1F5F2] font-medium'
+                              ? 'bg-[#5E3A5C] text-[#F3E9EC] font-medium'
                               : isSelected
-                                ? 'text-[#163832] dark:text-[#8EB69B] font-semibold'
+                                ? 'text-[#2C1B2F] dark:text-[#B47A9A] font-semibold'
                                 : 'text-[#525252] dark:text-[#a1a1a6]'
                           )}
                         >
@@ -647,7 +647,7 @@ export default function CalendarPage() {
                             }
                             onClick={(e) => e.stopPropagation()}
                             title={meeting.title}
-                            className="text-[11px] px-1.5 py-0.5 rounded-md bg-[#235347]/12 dark:bg-[#235347]/30 text-[#163832] dark:text-[#8EB69B] font-medium truncate cursor-grab active:cursor-grabbing"
+                            className="text-[11px] px-1.5 py-0.5 rounded-md bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#B47A9A] font-medium truncate cursor-grab active:cursor-grabbing"
                           >
                             {meeting.title}
                           </div>
@@ -685,7 +685,7 @@ export default function CalendarPage() {
               notchWidth={56}
               notchHeight={48}
               notch={
-                <span className="w-9 h-9 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[12px] font-mono-tabular font-medium flex items-center justify-center">
+                <span className="w-9 h-9 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[12px] font-mono-tabular font-medium flex items-center justify-center">
                   {activeDayNumber}
                 </span>
               }
@@ -713,7 +713,7 @@ export default function CalendarPage() {
                   value={newItemTitle}
                   onChange={(e) => setNewItemTitle(e.target.value)}
                   placeholder="Task title"
-                  className="h-9 px-3 rounded-lg text-[13px] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#235347]"
+                  className="h-9 px-3 rounded-lg text-[13px] bg-white dark:bg-[#19191b] border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
                 <Select
                   value={newItemProject}
@@ -743,10 +743,10 @@ export default function CalendarPage() {
                       {activeMeetings.map((m) => (
                         <div
                           key={m.id}
-                          className="p-3 rounded-xl bg-[#235347]/12 dark:bg-[#235347]/30 flex items-center justify-between gap-2 group"
+                          className="p-3 rounded-xl bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 flex items-center justify-between gap-2 group"
                         >
                           <div className="min-w-0">
-                            <div className="text-[13px] font-medium text-[#163832] dark:text-[#8EB69B] truncate">
+                            <div className="text-[13px] font-medium text-[#2C1B2F] dark:text-[#B47A9A] truncate">
                               {m.title}
                             </div>
                             <div className="text-[12px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
@@ -871,7 +871,7 @@ export default function CalendarPage() {
                     {dayMeetings.map((meeting) => (
                       <div
                         key={meeting.id}
-                        className="px-3 py-2 rounded-lg bg-[#235347]/12 dark:bg-[#235347]/30 text-[#163832] dark:text-[#8EB69B] text-[13px] font-medium flex items-center justify-between gap-2"
+                        className="px-3 py-2 rounded-lg bg-[#5E3A5C]/12 dark:bg-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#B47A9A] text-[13px] font-medium flex items-center justify-between gap-2"
                       >
                         <span className="truncate">{meeting.title}</span>
                         <span className="text-[12px] font-mono-tabular shrink-0">

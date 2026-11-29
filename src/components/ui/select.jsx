@@ -67,7 +67,7 @@ export function Select({
         aria-haspopup="listbox"
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={cn(
-          'h-9 px-3 rounded-xl text-[13px] font-medium bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235347] disabled:opacity-60 disabled:cursor-not-allowed',
+          'h-9 px-3 rounded-xl text-[13px] font-medium bg-[#fafafa]/85 dark:bg-[#15192B]/90 border border-[#2C1B2F]/12 dark:border-[#B47A9A]/15 text-[#16131A] dark:text-[#F3E9EC] flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B47A9A] disabled:opacity-60 disabled:cursor-not-allowed',
           className
         )}
       >
@@ -91,7 +91,7 @@ export function Select({
             ref={menuRef}
             role="listbox"
             style={{ top: coords.top, left: coords.left, width: coords.width }}
-            className="fixed z-[9999] bg-white/95 dark:bg-[#1c1c1e]/95 backdrop-blur-xl border border-black/[0.08] dark:border-white/[0.1] grain-surface rounded-[18px] p-1.5 flex flex-col gap-1 max-h-[240px] overflow-y-auto no-scrollbar shadow-[0_16px_40px_-10px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.65)]"
+            className="fixed z-[9999] bg-white/95 dark:bg-[#0B0E1A]/95 border border-[#2C1B2F]/12 dark:border-[#B47A9A]/18 rounded-[16px] p-1.5 flex flex-col gap-1 max-h-[240px] overflow-y-auto no-scrollbar shadow-[0_16px_40px_-10px_rgba(0,0,0,0.45)]"
           >
             {options.map((opt) => {
               const isSelected = opt.value === value
@@ -108,8 +108,8 @@ export function Select({
                   className={cn(
                     'w-full min-h-[36px] px-3 py-1.5 rounded-[12px] text-[13px] font-medium flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer',
                     isSelected
-                      ? 'bg-[#235347]/15 dark:bg-[#235347]/40 text-[#163832] dark:text-[#DAF1DE]'
-                      : 'bg-black/[0.03] dark:bg-white/[0.05] text-[#171717] dark:text-[#ededed] hover:bg-black/[0.07] dark:hover:bg-white/[0.1]'
+                      ? 'bg-[#5E3A5C]/15 dark:bg-[#2C1B2F] text-[#2C1B2F] dark:text-[#F3E9EC]'
+                      : 'bg-black/[0.03] dark:bg-white/[0.04] text-[#16131A] dark:text-[#F3E9EC] hover:bg-black/[0.07] dark:hover:bg-white/[0.08]'
                   )}
                 >
                   <span className="inline-flex items-center gap-2 truncate">
@@ -117,7 +117,7 @@ export function Select({
                     <span className="truncate">{opt.label}</span>
                   </span>
                   {isSelected && (
-                    <Check size={14} strokeWidth={2} className="text-[#235347] dark:text-[#8EB69B] shrink-0" />
+                    <Check size={14} strokeWidth={2} className="text-[#5E3A5C] dark:text-[#B47A9A] shrink-0" />
                   )}
                 </button>
               )

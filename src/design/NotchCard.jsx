@@ -94,7 +94,7 @@ export function NotchCard({
               maskRepeat: 'no-repeat',
             }}
             className={cn(
-              'relative bg-white/92 dark:bg-[#171B19]/92',
+              'relative bg-white/94 dark:bg-[#0B0E1A]/94',
               contentClassName
             )}
           >
@@ -112,7 +112,7 @@ export function NotchCard({
               d={path}
               transform={transform}
               fill="none"
-              className="stroke-black/[0.09] dark:stroke-white/[0.1]"
+              className="stroke-[#2C1B2F]/[0.1] dark:stroke-[#B47A9A]/[0.16]"
               strokeWidth="1"
             />
           </svg>

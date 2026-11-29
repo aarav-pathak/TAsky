@@ -219,12 +219,12 @@ export default function TeamPage() {
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="colleague@company.com"
                   autoComplete="off"
-                  className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#235347]"
+                  className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa]/80 dark:bg-[#232325]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] placeholder:text-[#737373] focus:outline-none focus:border-[#5E3A5C]"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="invite-role" className="text-[13px] font-medium text-[#525252] dark:text-[#94A89E]">
+                <label htmlFor="invite-role" className="text-[13px] font-medium text-[#525252] dark:text-[#8E8A98]">
                   Role
                 </label>
                 <Select
@@ -244,7 +244,7 @@ export default function TeamPage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="invite-project" className="text-[13px] font-medium text-[#525252] dark:text-[#94A89E]">
+                <label htmlFor="invite-project" className="text-[13px] font-medium text-[#525252] dark:text-[#8E8A98]">
                   Project (optional)
                 </label>
                 <Select
@@ -295,7 +295,7 @@ export default function TeamPage() {
                     'px-2.5 h-7 rounded-full text-[11px] font-mono-tabular flex items-center justify-center border',
                     hoveredMember.status === 'Pending'
                       ? 'bg-[#d97706]/12 border-[#d97706]/25 text-[#d97706] dark:text-[#f59e0b]'
-                      : 'bg-[#235347]/15 border-[#235347]/30 text-[#163832] dark:text-[#DAF1DE]'
+                      : 'bg-[#5E3A5C]/15 border-[#5E3A5C]/30 text-[#2C1B2F] dark:text-[#F3E9EC]'
                   )}
                 >
                   {hoveredMember.status}
@@ -317,7 +317,7 @@ export default function TeamPage() {
                 <div className="flex items-center gap-2 mt-1.5 text-[11px] font-mono-tabular text-[#525252] dark:text-[#a1a1a6]">
                   <span className="truncate">{hoveredMember.project}</span>
                   <span>·</span>
-                  <span className="text-[#163832] dark:text-[#8EB69B] truncate">
+                  <span className="text-[#2C1B2F] dark:text-[#B47A9A] truncate">
                     {hoveredMember.role}
                   </span>
                 </div>
@@ -345,7 +345,7 @@ export default function TeamPage() {
                       )}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="w-5 h-5 rounded-full bg-[#235347] text-[#DAF1DE] text-[10px] font-medium flex items-center justify-center">
+                        <span className="w-5 h-5 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[10px] font-medium flex items-center justify-center">
                           {label.charAt(0).toUpperCase()}
                         </span>
                         <span className="text-[9px] font-mono-tabular text-[#737373] dark:text-[#85858b]">
@@ -371,7 +371,7 @@ export default function TeamPage() {
                       type="button"
                       onClick={() => openInviteCard()}
                       aria-label="Share project invite card"
-                      className="w-10 h-10 rounded-full bg-[#2D6A4F] text-[#F1F5F2] flex items-center justify-center hover:bg-[#1B4335] transition-colors cursor-pointer"
+                      className="w-10 h-10 rounded-full bg-[#5E3A5C] text-[#F3E9EC] flex items-center justify-center hover:bg-[#2C1B2F] transition-colors cursor-pointer"
                     >
                       <Share2 size={15} strokeWidth={1.6} />
                     </button>
@@ -381,7 +381,7 @@ export default function TeamPage() {
               >
                 <div className="px-5 py-4 border-b border-black/[0.08] dark:border-white/[0.08] flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] font-mono-tabular text-[#235347] dark:text-[#8EB69B]">
+                    <div className="text-[11px] font-mono-tabular text-[#5E3A5C] dark:text-[#B47A9A]">
                       Project folder
                     </div>
                     <h3 className="text-[16px] font-semibold text-[#171717] dark:text-[#ededed]">
@@ -420,7 +420,7 @@ export default function TeamPage() {
                           onMouseEnter={() => setHoveredMember(detail)}
                           onFocus={() => setHoveredMember(detail)}
                           onClick={() => setHoveredMember(detail)}
-                          className="px-3 py-2 rounded-xl bg-white/55 dark:bg-[#141415]/55 border border-black/[0.05] dark:border-white/[0.06] hover:border-[#2D6A4F]/45 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-white/55 dark:bg-[#141415]/55 border border-black/[0.05] dark:border-white/[0.06] hover:border-[#5E3A5C]/45 flex items-center justify-between gap-3 transition-colors cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <UserAvatar
@@ -515,7 +515,7 @@ export default function TeamPage() {
                             openInviteCard(member.email || '', member.role || 'Collaborator')
                           }}
                           aria-label="Share invite card"
-                          className="p-1.5 rounded-md text-[#737373] hover:text-[#2D6A4F] dark:hover:text-[#95D5B2] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                          className="p-1.5 rounded-md text-[#737373] hover:text-[#5E3A5C] dark:hover:text-[#B47A9A] opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                         >
                           <Share2 size={14} strokeWidth={1.5} />
                         </button>

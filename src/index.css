@@ -15,10 +15,10 @@
   --color-steel-900: #141415;
   --color-steel-950: #0f0f10;
 
-  --color-accent-500: #2D6A4F;
-  --color-accent-400: #95D5B2;
-  --color-accent-800: #1B4335;
-  --color-accent-950: #102B24;
+  --color-accent-500: #5E3A5C;
+  --color-accent-400: #B47A9A;
+  --color-accent-800: #2C1B2F;
+  --color-accent-950: #00030E;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -32,8 +32,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
-  --color-chart-1: #2D6A4F;
-  --color-chart-2: #95D5B2;
+  --color-chart-1: #5E3A5C;
+  --color-chart-2: #B47A9A;
   --color-chart-3: #d97706;
 
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
@@ -41,18 +41,18 @@
 }
 
 :root {
-  --background: #F1F5F2;
-  --foreground: #141917;
+  --background: #F7F4F6;
+  --foreground: #16131A;
   --card: #ffffff;
-  --card-foreground: #141917;
-  --primary: #1B4335;
-  --primary-foreground: #F1F5F2;
-  --secondary: #e7ede9;
-  --secondary-foreground: #141917;
-  --muted: #e7ede9;
-  --muted-foreground: #5c6b64;
-  --border: rgba(27, 67, 53, 0.12);
-  --ring: #2D6A4F;
+  --card-foreground: #16131A;
+  --primary: #5E3A5C;
+  --primary-foreground: #F3E9EC;
+  --secondary: #EFEAEF;
+  --secondary-foreground: #16131A;
+  --muted: #EFEAEF;
+  --muted-foreground: #5E5664;
+  --border: rgba(44, 27, 47, 0.12);
+  --ring: #5E3A5C;
 
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -60,18 +60,18 @@
 }
 
 .dark {
-  --background: #102B24;
-  --foreground: #F1F5F2;
-  --card: #171B19;
-  --card-foreground: #F1F5F2;
-  --primary: #F1F5F2;
-  --primary-foreground: #102B24;
-  --secondary: #1E2824;
-  --secondary-foreground: #F1F5F2;
-  --muted: #1E2824;
-  --muted-foreground: #94A89E;
-  --border: rgba(149, 213, 178, 0.12);
-  --ring: #2D6A4F;
+  --background: #00030E;
+  --foreground: #F3E9EC;
+  --card: #0B0E1A;
+  --card-foreground: #F3E9EC;
+  --primary: #F3E9EC;
+  --primary-foreground: #00030E;
+  --secondary: #15192B;
+  --secondary-foreground: #F3E9EC;
+  --muted: #15192B;
+  --muted-foreground: #8E8A98;
+  --border: rgba(180, 122, 154, 0.14);
+  --ring: #B47A9A;
 }
 
 *, *::before, *::after {
@@ -99,33 +99,33 @@ body {
 }
 
 .glass-surface {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(27, 67, 53, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(44, 27, 47, 0.1);
 }
 
 .dark .glass-surface {
-  background: rgba(23, 27, 25, 0.92);
-  border: 1px solid rgba(149, 213, 178, 0.12);
+  background: rgba(11, 14, 26, 0.94);
+  border: 1px solid rgba(180, 122, 154, 0.14);
 }
 
 .cut-frame {
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(27, 67, 53, 0.12);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(44, 27, 47, 0.12);
 }
 
 .dark .cut-frame {
-  background: rgba(23, 27, 25, 0.72);
-  border: 1px solid rgba(149, 213, 178, 0.12);
+  background: rgba(11, 14, 26, 0.78);
+  border: 1px solid rgba(180, 122, 154, 0.14);
 }
 
 .cut-box {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(27, 67, 53, 0.1);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(44, 27, 47, 0.1);
 }
 
 .dark .cut-box {
-  background: rgba(23, 27, 25, 0.9);
-  border: 1px solid rgba(149, 213, 178, 0.12);
+  background: rgba(11, 14, 26, 0.92);
+  border: 1px solid rgba(180, 122, 154, 0.14);
 }
 
 .no-scrollbar::-webkit-scrollbar {

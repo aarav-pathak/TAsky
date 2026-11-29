@@ -36,7 +36,7 @@ export default function LinkedText({ text }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="underline decoration-[#2D6A4F]/60 dark:decoration-[#95D5B2]/60 text-[#2D6A4F] dark:text-[#95D5B2] hover:text-[#1B4335] dark:hover:text-[#F1F5F2] font-medium break-all"
+            className="underline decoration-[#5E3A5C]/60 dark:decoration-[#B47A9A]/60 text-[#5E3A5C] dark:text-[#B47A9A] hover:text-[#2C1B2F] dark:hover:text-[#F3E9EC] font-medium break-all"
           >
             {clean}
           </a>

@@ -82,8 +82,8 @@ export default function DiamondBackground() {
           ctx.lineTo(cx - half, cy)
           ctx.closePath()
           ctx.fillStyle = isLight
-            ? `rgba(27, 67, 53, ${Math.min(0.4, lum * 0.36)})`
-            : `rgba(${Math.min(255, r + 35)}, ${Math.min(255, g + 45)}, ${Math.min(255, b + 40)}, ${Math.min(0.5, lum * 0.45)})`
+            ? `rgba(44, 27, 47, ${Math.min(0.36, lum * 0.32)})`
+            : `rgba(${Math.min(255, r + 28)}, ${Math.min(255, g + 22)}, ${Math.min(255, b + 36)}, ${Math.min(0.45, lum * 0.4)})`
           ctx.fill()
         }
       }
@@ -108,7 +108,7 @@ export default function DiamondBackground() {
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
       <canvas ref={canvasRef} className="w-full h-full block opacity-60 dark:opacity-65" />
-      <div className="absolute inset-0 bg-[#F1F5F2]/35 dark:bg-[#102B24]/45" />
+      <div className="absolute inset-0 bg-[#F7F4F6]/35 dark:bg-[#00030E]/55" />
     </div>
   )
 }

@@ -90,8 +90,8 @@ export default function AppTour({ compact = false, className }) {
               className={cn(
                 'h-7 px-2.5 rounded-lg text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer',
                 active
-                  ? 'bg-[#2D6A4F] text-[#F1F5F2]'
-                  : 'bg-[#1B4335]/[0.06] dark:bg-[#95D5B2]/[0.08] text-[#3E4C46] dark:text-[#94A89E] hover:text-[#141917] dark:hover:text-[#F1F5F2]'
+                  ? 'bg-[#5E3A5C] text-[#F3E9EC]'
+                  : 'bg-[#2C1B2F]/[0.06] dark:bg-[#B47A9A]/[0.08] text-[#4A4150] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC]'
               )}
             >
               <span className="font-mono-tabular opacity-75">{idx + 1}</span>
@@ -102,37 +102,37 @@ export default function AppTour({ compact = false, className }) {
       </div>
 
       {/* Active Step Card */}
-      <div className="rounded-xl p-4 bg-[#F1F5F2]/80 dark:bg-[#102B24]/70 border border-[#1B4335]/12 dark:border-[#95D5B2]/14 flex flex-col gap-3">
+      <div className="rounded-xl p-4 bg-[#F3E9EC]/80 dark:bg-[#00030E]/70 border border-[#2C1B2F]/12 dark:border-[#B47A9A]/14 flex flex-col gap-3">
         <div className="flex items-start gap-3">
-          <span className="w-9 h-9 rounded-xl bg-[#2D6A4F]/15 dark:bg-[#2D6A4F]/40 text-[#1B4335] dark:text-[#95D5B2] flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-xl bg-[#5E3A5C]/15 dark:bg-[#5E3A5C]/40 text-[#2C1B2F] dark:text-[#B47A9A] flex items-center justify-center shrink-0">
             <Icon size={17} strokeWidth={1.6} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[14px] font-semibold text-[#141917] dark:text-[#F1F5F2]">
+              <h3 className="text-[14px] font-semibold text-[#16131A] dark:text-[#F3E9EC]">
                 {step.title}
               </h3>
-              <span className="text-[11px] font-mono-tabular text-[#5C6B64] dark:text-[#94A89E] shrink-0">
+              <span className="text-[11px] font-mono-tabular text-[#6A5F72] dark:text-[#8E8A98] shrink-0">
                 {index + 1}/{TOUR_STEPS.length}
               </span>
             </div>
-            <p className="text-[13px] text-[#3E4C46] dark:text-[#B7C7BF] leading-relaxed mt-1">
+            <p className="text-[13px] text-[#4A4150] dark:text-[#B8B2BF] leading-relaxed mt-1">
               {step.summary}
             </p>
           </div>
         </div>
 
-        <ul className="flex flex-col gap-1.5 pl-12 text-[12px] text-[#5C6B64] dark:text-[#94A89E]">
+        <ul className="flex flex-col gap-1.5 pl-12 text-[12px] text-[#6A5F72] dark:text-[#8E8A98]">
           {step.points.map((pt) => (
             <li key={pt} className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#2D6A4F] dark:bg-[#95D5B2] shrink-0 mt-1.5" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#5E3A5C] dark:bg-[#B47A9A] shrink-0 mt-1.5" />
               <span>{pt}</span>
             </li>
           ))}
         </ul>
 
         <div className="flex items-center justify-between pt-1 pl-12">
-          <div className="flex items-center gap-1.5 text-[11px] text-[#5C6B64] dark:text-[#94A89E]">
+          <div className="flex items-center gap-1.5 text-[11px] text-[#6A5F72] dark:text-[#8E8A98]">
             <Users size={12} strokeWidth={1.6} />
             <span>Revisit anytime in About</span>
           </div>
@@ -142,7 +142,7 @@ export default function AppTour({ compact = false, className }) {
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
               disabled={index === 0}
               aria-label="Previous tour step"
-              className="w-7 h-7 rounded-md border border-[#1B4335]/15 dark:border-[#95D5B2]/15 flex items-center justify-center text-[#3E4C46] dark:text-[#94A89E] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-7 h-7 rounded-md border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 flex items-center justify-center text-[#4A4150] dark:text-[#8E8A98] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <ChevronLeft size={14} strokeWidth={1.6} />
             </button>
@@ -151,7 +151,7 @@ export default function AppTour({ compact = false, className }) {
               onClick={() => setIndex((i) => Math.min(TOUR_STEPS.length - 1, i + 1))}
               disabled={index === TOUR_STEPS.length - 1}
               aria-label="Next tour step"
-              className="w-7 h-7 rounded-md border border-[#1B4335]/15 dark:border-[#95D5B2]/15 flex items-center justify-center text-[#3E4C46] dark:text-[#94A89E] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="w-7 h-7 rounded-md border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 flex items-center justify-center text-[#4A4150] dark:text-[#8E8A98] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
             >
               <ChevronRight size={14} strokeWidth={1.6} />
             </button>

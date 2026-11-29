@@ -87,14 +87,14 @@ export default function AboutPage() {
           notchWidth={96}
           notchHeight={42}
           notch={
-            <span className="px-3 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular font-medium flex items-center justify-center">
+            <span className="px-3 h-7 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-mono-tabular font-medium flex items-center justify-center">
               CREDITS
             </span>
           }
           contentClassName="grain-surface p-6 flex flex-col gap-4"
         >
           <div className="pr-24">
-            <span className="text-[11px] font-mono-tabular text-[#235347] dark:text-[#8EB69B]">
+            <span className="text-[11px] font-mono-tabular text-[#5E3A5C] dark:text-[#B47A9A]">
               TaskFlow Workspace
             </span>
             <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-[-0.02em] text-[#171717] dark:text-[#ededed] mt-0.5">
@@ -135,7 +135,7 @@ export default function AboutPage() {
                 className={cn(
                   'h-8 px-3.5 rounded-full text-[12px] font-medium transition-all cursor-pointer',
                   activeTab === tab.id
-                    ? 'bg-[#2D6A4F] text-[#F1F5F2]'
+                    ? 'bg-[#5E3A5C] text-[#F3E9EC]'
                     : 'cut-box text-[#525252] dark:text-[#a1a1a6] hover:text-[#171717] dark:hover:text-[#ededed]'
                 )}
               >
@@ -152,7 +152,7 @@ export default function AboutPage() {
             notchWidth={112}
             notchHeight={42}
             notch={
-              <span className="px-3 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular font-medium inline-flex items-center gap-1.5">
+              <span className="px-3 h-7 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-mono-tabular font-medium inline-flex items-center gap-1.5">
                 <Film size={12} strokeWidth={1.6} aria-hidden="true" />
                 <span>0:20 FILM</span>
               </span>
@@ -182,7 +182,7 @@ export default function AboutPage() {
             notchWidth={96}
             notchHeight={42}
             notch={
-              <span className="px-3 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular font-medium flex items-center justify-center">
+              <span className="px-3 h-7 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-mono-tabular font-medium flex items-center justify-center">
                 GUIDE
               </span>
             }
@@ -208,7 +208,7 @@ export default function AboutPage() {
                 notchHeight={44}
                 notch={
                   <span
-                    className="w-8 h-8 rounded-full cut-box flex items-center justify-center text-[#235347] dark:text-[#8EB69B]"
+                    className="w-8 h-8 rounded-full cut-box flex items-center justify-center text-[#5E3A5C] dark:text-[#B47A9A]"
                     aria-hidden="true"
                   >
                     <Icon size={14} strokeWidth={1.6} />

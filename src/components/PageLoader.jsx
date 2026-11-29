@@ -111,7 +111,7 @@ export default function PageLoader() {
           {/* Fixed Center Needle */}
           <span
             aria-hidden="true"
-            className="absolute left-1/2 -translate-x-1/2 w-[2px] h-8 rounded-full bg-[#235347] dark:bg-[#DAF1DE] shadow-[0_0_12px_rgba(35,83,71,0.45)] dark:shadow-[0_0_12px_rgba(218,241,222,0.4)]"
+            className="absolute left-1/2 -translate-x-1/2 w-[2px] h-8 rounded-full bg-[#5E3A5C] dark:bg-[#F3E9EC] shadow-[0_0_12px_rgba(35,83,71,0.45)] dark:shadow-[0_0_12px_rgba(218,241,222,0.4)]"
           />
         </div>
 

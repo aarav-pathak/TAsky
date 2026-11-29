@@ -114,7 +114,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         notchWidth={92}
         notchHeight={42}
         notch={
-          <span className="px-2.5 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular flex items-center justify-center">
+          <span className="px-2.5 h-7 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-mono-tabular flex items-center justify-center">
             Tour
           </span>
         }
@@ -123,14 +123,14 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pr-20">
           <div>
-            <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#141917] dark:text-[#F1F5F2]">
+            <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] text-[#16131A] dark:text-[#F3E9EC]">
               Welcome to TaskFlow
             </h1>
-            <p className="text-[13px] text-[#5C6B64] dark:text-[#94A89E] mt-0.5">
+            <p className="text-[13px] text-[#6A5F72] dark:text-[#8E8A98] mt-0.5">
               Watch the 20-second launch film to unlock your workspace.
             </p>
           </div>
-          <div className="flex gap-1 p-1 rounded-lg bg-[#E7EDE9] dark:bg-[#1E2824]">
+          <div className="flex gap-1 p-1 rounded-lg bg-[#EFEAEF] dark:bg-[#15192B]">
             {[
               { id: 'film', label: 'Launch film' },
               { id: 'tour', label: 'App tour' },
@@ -142,8 +142,8 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
                 className={cn(
                   'h-7 px-3 rounded-md text-[12px] font-medium transition-colors cursor-pointer',
                   introTab === t.id
-                    ? 'bg-white dark:bg-[#171B19] text-[#141917] dark:text-[#F1F5F2]'
-                    : 'text-[#5C6B64] dark:text-[#94A89E] hover:text-[#141917] dark:hover:text-[#F1F5F2]'
+                    ? 'bg-white dark:bg-[#0B0E1A] text-[#16131A] dark:text-[#F3E9EC]'
+                    : 'text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC]'
                 )}
               >
                 {t.label}
@@ -153,7 +153,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         </div>
 
         {introTab === 'film' ? (
-          <div className="w-full overflow-hidden rounded-xl border border-[#1B4335]/15 dark:border-[#95D5B2]/15 bg-black">
+          <div className="w-full overflow-hidden rounded-xl border border-[#2C1B2F]/15 dark:border-[#B47A9A]/15 bg-black">
             <video
               src="/taskflow-launch.mp4"
               poster="/taskflow-launch.jpg"
@@ -173,7 +173,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
         )}
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          <span className="text-[12px] text-[#5C6B64] dark:text-[#94A89E]">
+          <span className="text-[12px] text-[#6A5F72] dark:text-[#8E8A98]">
             {videoFinished ? 'Ready to enter your workspace.' : 'Plays automatically (20s)'}
           </span>
           <Button
@@ -197,7 +197,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
       notchWidth={82}
       notchHeight={42}
       notch={
-        <span className="px-2.5 h-7 rounded-full bg-[#2D6A4F] text-[#F1F5F2] text-[11px] font-mono-tabular flex items-center justify-center">
+        <span className="px-2.5 h-7 rounded-full bg-[#5E3A5C] text-[#F3E9EC] text-[11px] font-mono-tabular flex items-center justify-center">
           {step}/3
         </span>
       }
@@ -211,7 +211,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
             key={n}
             className={cn(
               'h-1.5 rounded-full transition-all duration-200',
-              n <= step ? 'w-7 bg-[#235347]' : 'w-5 bg-black/[0.08] dark:bg-white/[0.1]'
+              n <= step ? 'w-7 bg-[#5E3A5C]' : 'w-5 bg-black/[0.08] dark:bg-white/[0.1]'
             )}
           />
         ))}
@@ -261,7 +261,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Aarav Pathak"
-              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#235347]"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 
@@ -302,7 +302,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
                       'h-11 rounded-full flex items-center justify-center transition-all cursor-pointer',
                       av.bg,
                       active
-                        ? 'ring-2 ring-[#235347] dark:ring-[#DAF1DE] scale-[1.04]'
+                        ? 'ring-2 ring-[#5E3A5C] dark:ring-[#F3E9EC] scale-[1.04]'
                         : 'opacity-75 hover:opacity-100'
                     )}
                   >
@@ -348,7 +348,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="Product Launch"
-              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#235347]"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 
@@ -402,7 +402,7 @@ export default function OnboardingWizard({ user, initialName = '', onComplete })
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="teammate@company.com"
-              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#235347]"
+              className="h-10 px-3 rounded-xl text-[14px] bg-[#fafafa]/85 dark:bg-[#232325]/85 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 

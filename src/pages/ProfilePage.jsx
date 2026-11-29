@@ -321,7 +321,7 @@ export default function ProfilePage() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your name"
-              className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#141415]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#235347]"
+              className="h-10 px-3 rounded-lg text-[14px] bg-[#fafafa] dark:bg-[#141415]/80 border border-black/[0.08] dark:border-white/[0.08] text-[#171717] dark:text-[#ededed] focus:outline-none focus:border-[#5E3A5C]"
             />
           </div>
 

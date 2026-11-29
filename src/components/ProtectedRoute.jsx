@@ -26,7 +26,7 @@ export default function ProtectedRoute({ children }) {
 
   if (needsOnboarding) {
     return (
-      <div className="min-h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] relative overflow-x-hidden bg-[#F1F5F2] dark:bg-[#102B24] text-[#141917] dark:text-[#F1F5F2] flex items-center justify-center p-4 sm:p-6">
+      <div className="min-h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] relative overflow-x-hidden bg-[#F7F4F6] dark:bg-[#00030E] text-[#16131A] dark:text-[#F3E9EC] flex items-center justify-center p-4 sm:p-6">
         <DiamondBackground />
         <div className="relative z-10 w-full flex justify-center">
           <OnboardingWizard

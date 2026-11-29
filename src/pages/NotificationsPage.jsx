@@ -38,10 +38,10 @@ export default function NotificationsPage() {
     <div className="max-w-3xl mx-auto flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#141917] dark:text-[#F1F5F2]">
+          <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#16131A] dark:text-[#F3E9EC]">
             Notifications
           </h1>
-          <p className="text-[13px] text-[#5C6B64] dark:text-[#94A89E] mt-1">
+          <p className="text-[13px] text-[#6A5F72] dark:text-[#8E8A98] mt-1">
             Workspace updates across projects, notes, meetings, and deadlines.
           </p>
         </div>
@@ -69,8 +69,8 @@ export default function NotificationsPage() {
             className={cn(
               'h-8 px-3 rounded-lg text-[12px] font-medium transition-colors cursor-pointer',
               filter === f.id
-                ? 'bg-[#2D6A4F] text-[#F1F5F2]'
-                : 'bg-white/80 dark:bg-[#171B19]/80 border border-[#1B4335]/12 dark:border-[#95D5B2]/12 text-[#5C6B64] dark:text-[#94A89E] hover:text-[#141917] dark:hover:text-[#F1F5F2]'
+                ? 'bg-[#5E3A5C] text-[#F3E9EC]'
+                : 'bg-white/80 dark:bg-[#0B0E1A]/80 border border-[#2C1B2F]/12 dark:border-[#B47A9A]/12 text-[#6A5F72] dark:text-[#8E8A98] hover:text-[#16131A] dark:hover:text-[#F3E9EC]'
             )}
           >
             {f.label}

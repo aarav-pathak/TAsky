@@ -13,7 +13,7 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
   if (!ctx) return null
 
   // Outer backdrop — deep forest neutral
-  ctx.fillStyle = '#102B24'
+  ctx.fillStyle = '#00030E'
   ctx.fillRect(0, 0, w, h)
 
   // Card path with smooth top-right concave notch
@@ -44,7 +44,7 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
   ctx.arcTo(pad, pad, pad + r, pad, r)
   ctx.closePath()
 
-  ctx.fillStyle = '#171B19'
+  ctx.fillStyle = '#0B0E1A'
   ctx.fill()
   ctx.strokeStyle = 'rgba(149, 213, 178, 0.22)'
   ctx.lineWidth = 2
@@ -52,7 +52,7 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
   ctx.clip()
 
   // Subtle top forest header band
-  ctx.fillStyle = '#1B4335'
+  ctx.fillStyle = '#2C1B2F'
   ctx.fillRect(pad, pad, cw, 6)
 
   // Bottom footer bar
@@ -66,14 +66,14 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
   ctx.restore()
 
   // Notch pill
-  ctx.fillStyle = '#1B4335'
+  ctx.fillStyle = '#2C1B2F'
   ctx.beginPath()
   ctx.roundRect(pad + cw - nw + 16, pad + 4, nw - 20, nh - 16, 18)
   ctx.fill()
   ctx.strokeStyle = 'rgba(149, 213, 178, 0.3)'
   ctx.lineWidth = 1.5
   ctx.stroke()
-  ctx.fillStyle = '#F1F5F2'
+  ctx.fillStyle = '#F3E9EC'
   ctx.font = '600 15px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -81,11 +81,11 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
 
   // Brand mark + name
   ctx.textAlign = 'left'
-  ctx.fillStyle = '#F1F5F2'
+  ctx.fillStyle = '#F3E9EC'
   ctx.beginPath()
   ctx.roundRect(pad + 44, pad + 42, 44, 44, 11)
   ctx.fill()
-  ctx.fillStyle = '#102B24'
+  ctx.fillStyle = '#00030E'
   ctx.fillRect(pad + 54, pad + 52, 10, 10)
   ctx.fillRect(pad + 68, pad + 66, 10, 10)
   ctx.globalAlpha = 0.45
@@ -93,18 +93,18 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
   ctx.fillRect(pad + 54, pad + 66, 10, 10)
   ctx.globalAlpha = 1
 
-  ctx.fillStyle = '#F1F5F2'
+  ctx.fillStyle = '#F3E9EC'
   ctx.font = '600 24px Inter, system-ui, sans-serif'
   ctx.fillText('TaskFlow', pad + 104, pad + 65)
 
   // Main title
-  ctx.fillStyle = '#F1F5F2'
+  ctx.fillStyle = '#F3E9EC'
   ctx.font = '600 42px Inter, system-ui, sans-serif'
   const cleanTitle = projectTitle.length > 26 ? `${projectTitle.slice(0, 25)}…` : projectTitle
   ctx.fillText(`Join ${cleanTitle}`, pad + 44, pad + 154)
 
   if (inviteEmail) {
-    ctx.fillStyle = '#95D5B2'
+    ctx.fillStyle = '#B47A9A'
     ctx.font = '400 18px Inter, system-ui, sans-serif'
     ctx.fillText(`Invited: ${inviteEmail}`, pad + 44, pad + 192)
   }
@@ -126,31 +126,31 @@ function renderInviteCanvas({ projectTitle, hostName, role, joinCode, joinUrl, i
       ctx.lineTo(cx - 24, metaY + 34)
       ctx.stroke()
     }
-    ctx.fillStyle = '#95D5B2'
+    ctx.fillStyle = '#B47A9A'
     ctx.font = '500 15px Inter, system-ui, sans-serif'
     ctx.fillText(col.label, cx, metaY)
-    ctx.fillStyle = '#F1F5F2'
+    ctx.fillStyle = '#F3E9EC'
     ctx.font = '600 22px Inter, system-ui, sans-serif'
     const text = col.value.length > 18 ? `${col.value.slice(0, 17)}…` : col.value
     ctx.fillText(text, cx, metaY + 30)
   })
 
   // Description
-  ctx.fillStyle = '#B7C7BF'
+  ctx.fillStyle = '#B8B2BF'
   ctx.font = '400 19px Inter, system-ui, sans-serif'
   ctx.fillText('Collaborate on tasks, standups, notes, and meetings in one shared workspace.', pad + 44, pad + 338)
 
   // Footer
-  ctx.fillStyle = '#95D5B2'
+  ctx.fillStyle = '#B47A9A'
   ctx.font = '500 18px "JetBrains Mono", monospace'
   const shortUrl = joinUrl.length > 44 ? `${joinUrl.slice(0, 43)}…` : joinUrl
   ctx.fillText(shortUrl, pad + 44, pad + ch - 55)
 
-  ctx.fillStyle = '#2D6A4F'
+  ctx.fillStyle = '#5E3A5C'
   ctx.beginPath()
   ctx.roundRect(pad + cw - 220, pad + ch - 82, 176, 54, 14)
   ctx.fill()
-  ctx.fillStyle = '#F1F5F2'
+  ctx.fillStyle = '#F3E9EC'
   ctx.font = '600 18px Inter, system-ui, sans-serif'
   ctx.textAlign = 'center'
   ctx.fillText('Join Workspace', pad + cw - 132, pad + ch - 54)
@@ -335,69 +335,69 @@ export default function InviteCardModal({
           radius={20}
           notchRadius={14}
           notch={
-            <span className="px-3.5 h-8 rounded-full bg-[#1B4335] border border-[#95D5B2]/25 text-[#F1F5F2] text-[11px] font-mono-tabular font-medium tracking-wide flex items-center justify-center">
+            <span className="px-3.5 h-8 rounded-full bg-[#2C1B2F] border border-[#B47A9A]/25 text-[#F3E9EC] text-[11px] font-mono-tabular font-medium tracking-wide flex items-center justify-center">
               WORKSPACE
             </span>
           }
-          contentClassName="overflow-hidden bg-[#171B19] text-[#F1F5F2] border border-[#95D5B2]/15"
+          contentClassName="overflow-hidden bg-[#0B0E1A] text-[#F3E9EC] border border-[#B47A9A]/15"
         >
           <div className="p-5 sm:p-6 flex flex-col gap-5">
             {/* Brand */}
             <div className="flex items-center justify-between pr-28 sm:pr-32">
               <div className="flex items-center gap-2.5">
                 <TaskFlowMark size={28} />
-                <span className="text-[14px] font-medium text-[#F1F5F2]">TaskFlow</span>
+                <span className="text-[14px] font-medium text-[#F3E9EC]">TaskFlow</span>
               </div>
             </div>
 
             {/* Title */}
             <div>
-              <h2 className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.02em] text-[#F1F5F2] leading-tight break-words">
+              <h2 className="text-[20px] sm:text-[24px] font-semibold tracking-[-0.02em] text-[#F3E9EC] leading-tight break-words">
                 Join {projectTitle}
               </h2>
               {inviteEmail && (
-                <p className="text-[12px] text-[#95D5B2] mt-1 truncate">
+                <p className="text-[12px] text-[#B47A9A] mt-1 truncate">
                   Invited: {inviteEmail}
                 </p>
               )}
             </div>
 
             {/* 3-Column Metadata */}
-            <div className="grid grid-cols-3 gap-3 py-1 border-y border-[#95D5B2]/12">
-              <div className="py-2 pr-2 border-r border-[#95D5B2]/12 min-w-0">
-                <div className="text-[11px] text-[#95D5B2]">Role</div>
-                <div className="text-[13px] font-medium text-[#F1F5F2] truncate mt-0.5">
+            <div className="grid grid-cols-3 gap-3 py-1 border-y border-[#B47A9A]/12">
+              <div className="py-2 pr-2 border-r border-[#B47A9A]/12 min-w-0">
+                <div className="text-[11px] text-[#B47A9A]">Role</div>
+                <div className="text-[13px] font-medium text-[#F3E9EC] truncate mt-0.5">
                   {resolvedRole}
                 </div>
               </div>
-              <div className="py-2 pr-2 border-r border-[#95D5B2]/12 min-w-0">
-                <div className="text-[11px] text-[#95D5B2]">Host</div>
-                <div className="text-[13px] font-medium text-[#F1F5F2] truncate mt-0.5">
+              <div className="py-2 pr-2 border-r border-[#B47A9A]/12 min-w-0">
+                <div className="text-[11px] text-[#B47A9A]">Host</div>
+                <div className="text-[13px] font-medium text-[#F3E9EC] truncate mt-0.5">
                   {hostName}
                 </div>
               </div>
               <div className="py-2 min-w-0">
-                <div className="text-[11px] text-[#95D5B2]">Invite Code</div>
-                <div className="text-[13px] font-mono-tabular font-medium text-[#F1F5F2] truncate mt-0.5">
+                <div className="text-[11px] text-[#B47A9A]">Invite Code</div>
+                <div className="text-[13px] font-mono-tabular font-medium text-[#F3E9EC] truncate mt-0.5">
                   {resolvedCode || 'OPEN'}
                 </div>
               </div>
             </div>
 
-            <p className="text-[13px] text-[#B7C7BF] leading-relaxed">
+            <p className="text-[13px] text-[#B8B2BF] leading-relaxed">
               Collaborate on tasks, daily standups, notes, and scheduled meetings in one shared workspace.
             </p>
           </div>
 
           {/* Card Footer */}
-          <div className="px-5 sm:px-6 py-4 bg-[#102B24] border-t border-[#95D5B2]/12 flex items-center justify-between gap-3">
-            <span className="text-[12px] font-mono-tabular text-[#95D5B2] truncate">
+          <div className="px-5 sm:px-6 py-4 bg-[#00030E] border-t border-[#B47A9A]/12 flex items-center justify-between gap-3">
+            <span className="text-[12px] font-mono-tabular text-[#B47A9A] truncate">
               {joinUrl.replace(/^https?:\/\//, '')}
             </span>
             <button
               type="button"
               onClick={handleCopy}
-              className="h-9 px-4 rounded-lg bg-[#2D6A4F] text-[#F1F5F2] border border-[#95D5B2]/20 text-[12px] font-medium inline-flex items-center gap-1.5 shrink-0 hover:bg-[#1B4335] transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#5E3A5C] text-[#F3E9EC] border border-[#B47A9A]/20 text-[12px] font-medium inline-flex items-center gap-1.5 shrink-0 hover:bg-[#2C1B2F] transition-colors cursor-pointer"
             >
               {copied ? <Check size={13} strokeWidth={2} /> : <Copy size={13} strokeWidth={1.6} />}
               <span>{copied ? 'Copied' : 'Copy link'}</span>
@@ -411,7 +411,7 @@ export default function InviteCardModal({
             <button
               type="button"
               onClick={handleDownloadPng}
-              className="h-9 px-4 rounded-lg bg-[#F1F5F2] text-[#102B24] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#F3E9EC] text-[#00030E] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-white transition-colors cursor-pointer"
             >
               <Download size={14} strokeWidth={1.6} />
               <span>Download PNG</span>
@@ -421,7 +421,7 @@ export default function InviteCardModal({
               type="button"
               onClick={handleShareCard}
               disabled={sharing}
-              className="h-9 px-4 rounded-lg bg-[#2D6A4F] text-[#F1F5F2] border border-[#95D5B2]/25 text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[#1B4335] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-lg bg-[#5E3A5C] text-[#F3E9EC] border border-[#B47A9A]/25 text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[#2C1B2F] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <Share2 size={14} strokeWidth={1.6} />
               <span>{sharing ? 'Sharing…' : 'Share invite'}</span>
@@ -432,14 +432,14 @@ export default function InviteCardModal({
             type="button"
             onClick={onClose}
             aria-label="Close invite card"
-            className="w-9 h-9 rounded-lg bg-[#171B19] text-[#F1F5F2] border border-[#95D5B2]/15 flex items-center justify-center hover:bg-[#1E2824] transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-lg bg-[#0B0E1A] text-[#F3E9EC] border border-[#B47A9A]/15 flex items-center justify-center hover:bg-[#15192B] transition-colors cursor-pointer"
           >
             <X size={15} strokeWidth={1.6} />
           </button>
         </div>
 
         {shareNote && (
-          <p className="text-[12px] text-[#95D5B2] px-1" role="status">
+          <p className="text-[12px] text-[#B47A9A] px-1" role="status">
             {shareNote}
           </p>
         )}
