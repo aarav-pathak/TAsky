@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { db } from '../lib/firebase'
 import { createJoinCode, saveProjectJoinCode, scopedQueries, subscribeToQueries, useAccessibleProjects, useUserScopedList } from '../lib/firestoreQueries'
 import {
@@ -694,6 +694,9 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
+              <Button asChild type="button" variant="outline" size="sm" className="h-8 gap-1.5">
+                <Link to={`/commitments?project=${activeProject.id}`}>Commitments</Link>
+              </Button>
               {isLeader ? (
                 <>
                   <Button
