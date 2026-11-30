@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { collection, doc, onSnapshot, query, runTransaction, serverTimestamp, where } from 'firebase/firestore'
-import { ArrowLeft, ArrowRight, CalendarClock, CircleAlert, Link2, Plus, Search, Trash2, X } from 'lucide-react'
+import { Archive, ArrowLeft, ArrowRight, CalendarClock, CircleAlert, Link2, Plus, Search, Trash2, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { db } from '../lib/firebase'
 import { useAccessibleProjects } from '../lib/firestoreQueries'
@@ -31,6 +31,11 @@ const displayDate = (value) => {
   if (!value) return 'No due date'
   const date = value?.toDate ? value.toDate() : new Date(value)
   return Number.isNaN(date.getTime()) ? 'No due date' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+}
+const formatHistoryDate = (value) => {
+  if (!value) return 'No date'
+  const date = value?.toDate ? value.toDate() : new Date(value)
+  return Number.isNaN(date.getTime()) ? 'No date' : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 const statusDot = (status) => ({
@@ -152,6 +157,7 @@ export default function CommitmentsPage() {
   }, [projectId, selected?.id])
 
   const pulse = useMemo(() => getCommitmentPulse(commitments, now), [commitments, now])
+  const archivedCount = useMemo(() => commitments.filter((item) => item.deletedAt).length, [commitments])
   const visible = useMemo(() => filterAndSortCommitments(commitments, filter, search, now), [commitments, filter, search, now])
   const openNew = () => { operationRefs.current = null; setTaskSearch(''); setEditing(null); setForm(emptyForm()); setNotice(''); setSaveError(''); setFormOpen(true) }
   const openEdit = (item) => {
@@ -344,6 +350,16 @@ export default function CommitmentsPage() {
                 options={filterOptions}
                 className="h-10 min-w-[180px]"
               />
+              <button
+                type="button"
+                aria-pressed={filter === 'archived'}
+                onClick={() => setFilter(filter === 'archived' ? 'all' : 'archived')}
+                className={`inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-medium transition-colors ${filter === 'archived' ? 'border-[#5E3A5C]/35 bg-[#5E3A5C]/10 text-[#5E3A5C] dark:border-[#A1A19A]/30 dark:bg-[#A1A19A]/10 dark:text-[#F3F3EE]' : 'border-[#30242F]/12 text-[#686861] hover:bg-[#30242F]/[0.04] dark:border-[#A1A19A]/15 dark:text-[#A1A19A] dark:hover:bg-[#A1A19A]/[0.06]'}`}
+              >
+                <Archive size={15} strokeWidth={1.5} />
+                Archived
+                <span className="tabular-nums">{archivedCount}</span>
+              </button>
             </div>
 
             {readError && !formOpen && !selected && (
@@ -357,10 +373,10 @@ export default function CommitmentsPage() {
             ) : visible.length === 0 ? (
               <div className="mt-3 rounded-2xl cut-box p-10 text-center">
                 <p className="text-[15px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
-                  {commitments.length ? 'No matching commitments' : 'No commitments yet'}
+                  {filter === 'archived' ? 'No archived commitments' : commitments.length ? 'No matching commitments' : 'No commitments yet'}
                 </p>
                 <p className="mt-1 text-[13px] text-[#686861] dark:text-[#9A9A93]">
-                  Add a promise the team needs to track
+                  {filter === 'archived' ? 'Archived commitments and their history appear here' : 'Add a promise the team needs to track'}
                 </p>
               </div>
             ) : (
@@ -660,7 +676,7 @@ export default function CommitmentsPage() {
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-medium text-[#686861] dark:text-[#9A9A93]">{statusLabel(selected.status)}</p>
+                  <p className="text-xs font-medium text-[#686861] dark:text-[#9A9A93]">{selected.deletedAt ? 'Archived' : statusLabel(selected.status)}</p>
                   <h2 className="mt-1 text-xl font-semibold">{selected.title}</h2>
                 </div>
                 <button
@@ -701,22 +717,24 @@ export default function CommitmentsPage() {
               <div className="mt-7 flex items-center justify-between gap-2">
                 <h3 className="font-medium">History</h3>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={deleting}
-                    onClick={() => { setSaveError(''); setDeleteTarget(selected) }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/25 px-3 text-[13px] font-medium text-red-700 transition-colors hover:bg-red-500/[0.06] disabled:opacity-50 dark:border-red-400/25 dark:text-red-300 dark:hover:bg-red-500/[0.1]"
-                  >
-                    <Trash2 size={14} strokeWidth={1.5} />
-                    Delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEdit(selected)}
-                    className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
-                  >
-                    Edit commitment
-                  </button>
+                  {!selected.deletedAt && <>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => { setSaveError(''); setDeleteTarget(selected) }}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/25 px-3 text-[13px] font-medium text-red-700 transition-colors hover:bg-red-500/[0.06] disabled:opacity-50 dark:border-red-400/25 dark:text-red-300 dark:hover:bg-red-500/[0.1]"
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} />
+                      Archive
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(selected)}
+                      className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
+                    >
+                      Edit commitment
+                    </button>
+                  </>}
                 </div>
               </div>
               {(saveError || readError) && (
@@ -728,14 +746,18 @@ export default function CommitmentsPage() {
                 {events.map((event) => (
                   <li key={event.id} className="text-sm">
                     <p className="font-medium">{event.type.replaceAll('_', ' ')}</p>
-                    {event.field && (
+                    {event.field === 'currentDueAt' ? (
+                      <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[13px] text-[#686861] dark:text-[#9A9A93]">
+                        <dt>Due date</dt><dd className="flex flex-wrap items-center gap-x-2"><time>{formatHistoryDate(event.previousValue)}</time><ArrowRight size={13} aria-hidden="true" /><time>{formatHistoryDate(event.newValue)}</time></dd>
+                      </dl>
+                    ) : event.field && (
                       <p className="text-[#686861] dark:text-[#9A9A93]">
-                        {event.field}: {String(event.previousValue ?? '—')} → {String(event.newValue ?? '—')}
+                        {event.field.replace(/([A-Z])/g, ' $1').toLowerCase()}: {String(event.previousValue ?? '—')} → {String(event.newValue ?? '—')}
                       </p>
                     )}
                     {event.reason && <p className="text-[#686861] dark:text-[#9A9A93]">{event.reason}</p>}
                     <p className="mt-0.5 text-xs text-[#686861] dark:text-[#9A9A93]">
-                      {event.createdAt?.toDate?.().toLocaleString() || 'Just now'}
+                      {formatHistoryDate(event.createdAt) === 'No date' ? 'Just now' : formatHistoryDate(event.createdAt)}
                     </p>
                   </li>
                 ))}

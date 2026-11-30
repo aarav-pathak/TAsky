@@ -67,6 +67,7 @@ test('archived commitments are excluded from pulse and normal filters', () => {
   const archived = record({ deletedAt: new Date(now) })
   assert.deepEqual(getCommitmentPulse([archived], now), { active: 0, atRisk: 0, dueSoon: 0, overdue: 0, blocked: 0, reviewNeeded: 0 })
   assert.deepEqual(filterAndSortCommitments([archived], 'all', '', now), [])
+  assert.deepEqual(filterAndSortCommitments([archived], 'archived', '', now), [archived])
 })
 
 test('completed filter includes fulfilled, cancelled, and superseded; missing due dates sort last', () => {

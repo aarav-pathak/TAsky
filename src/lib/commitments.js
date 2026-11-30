@@ -62,8 +62,9 @@ export function getCommitmentPulse(commitments, now = Date.now()) {
 export function filterAndSortCommitments(commitments, filter, search, now = Date.now()) {
   const normalizedSearch = search.trim().toLowerCase()
   return commitments
-    .filter((commitment) => !commitment.deletedAt)
     .filter((commitment) => {
+      if (filter === 'archived') return Boolean(commitment.deletedAt)
+      if (commitment.deletedAt) return false
       if (filter === 'active' && commitment.status !== 'active') return false
       if (filter === 'dueSoon' && !isCommitmentDueSoon(commitment, now)) return false
       if (filter === 'overdue' && !isCommitmentOverdue(commitment, now)) return false
