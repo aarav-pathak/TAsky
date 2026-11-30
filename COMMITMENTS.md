@@ -11,11 +11,13 @@ Commitments track explicit promises made by project members—who owns what, whe
 | File | Purpose |
 | --- | --- |
 | `src/pages/CommitmentsPage.jsx` | UI page (`/commitments?project=<projectId>`): pulse summary, filters, create/edit modal, Archived access, restore action, and event history |
-| `src/lib/commitments.js` | Statuses, date serialization, pulse calculations, filtering/sorting, and event type classification |
-| `src/lib/commitmentWrites.js` | Shared Firestore transaction for retry-safe create/update saves with revision checks |
-| `firestore.rules` | Member access, schema validation, atomic commitment/event enforcement, immutable original deadlines, and archive rules |
+| `src/lib/commitments.js` | Statuses, date serialization, pulse calculations, filtering/sorting, deterministic transition IDs, and migration planning |
+| `src/lib/commitmentWrites.js` | Shared Firestore transactions for retry-safe saves, archive/restore transitions, and paginated queries |
+| `firestore.rules` | Member access, schema validation, atomic commitment/event enforcement, `isArchived` transition guards, immutable original deadlines |
+| `firestore.indexes.json` | Composite index for paginated archived commitments (`isArchived` ASC, `deletedAt` DESC) |
+| `scripts/migrate-commitments-is-archived.mjs` | Idempotent REST backfill script for `isArchived` (`--dry-run` / `--apply`) |
 | `src/lib/commitments.test.js` | Unit tests for `src/lib/commitments.js` |
-| `src/lib/commitments.rules.test.js` | Firestore Emulator tests for access rules and the production atomic-save function |
+| `src/lib/commitments.rules.test.js` | Firestore Emulator tests for access rules, atomic saves, idempotent archive/restore, and cursor pagination |
 
 ---
 
@@ -44,7 +46,8 @@ Path: `projects/{projectId}/commitments/{commitmentId}`
 | `updatedAt` | `timestamp` | Required on create/update |
 | `schemaVersion` | `number` | Must be `1` |
 | `revision` | `number` | Starts at `1`; increments on every update, archive, or restore |
-| `deletedAt` | `timestamp \| null` | Non-null hides commitment from normal ledger and pulse |
+| `isArchived` | `boolean` | Canonical archive flag (`false` active, `true` archived); required on create |
+| `deletedAt` | `timestamp \| null` | Non-null when archived; cleared on restore |
 | `deletedBy` | `string \| null` | Archiving member's user ID; cleared on restore |
 | `lastEventId` | `string` | Must match event written atomically with this change |
 
@@ -67,11 +70,12 @@ Path: `projects/{projectId}/commitments/{commitmentId}/events/{eventId}`
 
 ## How It Works
 
-### 1. Real-Time Sync
-`CommitmentsPage.jsx` subscribes via `onSnapshot` to:
-- `projects/{projectId}/commitments`
-- `tasks` where `projectId == projectId` (for task linking)
-- `projects/{projectId}/commitments/{selected.id}/events` when a commitment drawer is open (sorted newest-first)
+### 1. Real-Time Sync & On-Demand Queries
+`CommitmentsPage.jsx` minimizes Firestore read quota while keeping the active ledger live:
+- **Active commitments**: `onSnapshot` on `projects/{projectId}/commitments` filtered by `where('isArchived', '==', false)`.
+- **Archived commitments**: Loaded on demand (one-time `getDocs`, 20 per page, ordered by `deletedAt` desc) only when the **Archived** view is opened, with cursor pagination (`startAfter`).
+- **Project tasks**: Loaded once (`getDocs`, `limit(50)`) only when the create/edit modal opens (and cleared on close); the detail drawer fetches only the single linked task via `getDoc`.
+- **Event history**: Loaded on demand (`getDocs`, 50 newest events per page, ordered by `createdAt` desc) when a commitment drawer opens, with `Load older history` cursor pagination.
 
 ### 2. Pulse & Filtering (`src/lib/commitments.js`)
 - **Active**: `status === 'active'`
@@ -95,10 +99,12 @@ Path: `projects/{projectId}/commitments/{commitmentId}/events/{eventId}`
 - Firestore rules require the matching event and commitment to be written atomically. Linked task must belong to the same project.
 
 ### 4. Archive and Restore
-- Archiving sets `deletedAt` and `deletedBy`, then appends an `archived` event atomically. It keeps event history and linked tasks.
-- The **Archived** control beside the ledger filter shows archived commitments and their count. Open one to read its details and history, then choose **Restore commitment** to return it to the normal ledger.
-- Restore clears `deletedAt` and `deletedBy`, increments `revision`, and appends a `restored` event atomically.
-- Permanent commitment and event deletion are blocked by Firestore rules. Linked tasks remain untouched.
+- Archiving and restoring run via `transitionCommitmentArchiveAtomically()` in `src/lib/commitmentWrites.js` using a deterministic event ID (`commitmentTransitionEventId(commitmentId, action, expectedRevision)`).
+- Retries and concurrent identical transitions detect the existing deterministic event and return idempotently without incrementing `revision` twice or creating duplicate events; stale revisions reject with a conflict error.
+- Archiving sets `isArchived: true`, `deletedAt`, and `deletedBy`, then appends an `archived` event atomically. It keeps event history and linked tasks.
+- The **Archived** control beside the ledger filter loads archived commitments on demand (20 per page). Open one to read its details and history, then choose **Restore commitment** to return it to the normal ledger.
+- Restore sets `isArchived: false`, clears `deletedAt` and `deletedBy`, increments `revision`, and appends a `restored` event atomically.
+- Firestore rules block normal edits on archived records and block permanent commitment/event deletion. Linked tasks remain untouched.
 
 ### 5. Firestore Access
 - Only authenticated project members can read or write commitments and events.
