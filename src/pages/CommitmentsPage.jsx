@@ -5,7 +5,8 @@ import { Archive, ArrowLeft, ArrowRight, CalendarClock, CircleAlert, Link2, Plus
 import { useAuth } from '../contexts/AuthContext'
 import { db } from '../lib/firebase'
 import { useAccessibleProjects } from '../lib/firestoreQueries'
-import { assertCommitmentRevision, commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentOverdue } from '../lib/commitments'
+import { commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentOverdue } from '../lib/commitments'
+import { saveCommitmentAtomically } from '../lib/commitmentWrites'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Select } from '../components/ui/select'
 import DateTimePicker from '../components/ui/datetime-picker'
@@ -237,18 +238,14 @@ export default function CommitmentsPage() {
       }
       next.lastEventId = eventRef.id
       saveStep = 'writing commitment, event, and optional linked task'
-      await runTransaction(db, async (transaction) => {
-        const eventSnapshot = await transaction.get(eventRef)
-        if (eventSnapshot.exists()) return
-        const current = await transaction.get(ref)
-        if (editing) {
-          if (!current.exists()) throw new Error('This commitment no longer exists.')
-          assertCommitmentRevision(current.data().revision || 0, editing.revision || 0)
-        }
-        if (!editing && current.exists()) throw new Error('Commitment already exists.')
-        if (makeTask) transaction.set(operation.task, { title: form.title.trim(), description: form.description.trim(), completed: false, userId: user.uid, createdBy: user.uid, projectId, createdAt: serverTimestamp() })
-        transaction.set(ref, next, { merge: Boolean(editing) })
-        transaction.set(eventRef, { ...eventData, changeSetId: eventRef.id })
+      await saveCommitmentAtomically(db, {
+        commitmentRef: ref,
+        eventRef,
+        taskRef: makeTask ? operation.task : null,
+        taskData: makeTask ? { title: form.title.trim(), description: form.description.trim(), completed: false, userId: user.uid, createdBy: user.uid, projectId, createdAt: serverTimestamp() } : null,
+        commitmentData: next,
+        eventData: { ...eventData, changeSetId: eventRef.id },
+        expectedRevision: editing ? editing.revision || 0 : null,
       })
       operationRefs.current = null
       setEditing(null)

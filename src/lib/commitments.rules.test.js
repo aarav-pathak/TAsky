@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
-import { assertCommitmentRevision, commitmentEventId } from './commitments.js'
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { commitmentEventId } from './commitments.js'
+import { saveCommitmentAtomically } from './commitmentWrites.js'
 
 const projectId = 'evolvm-commitment-rules-test'
 const testEnv = await initializeTestEnvironment({
@@ -63,10 +64,27 @@ function createBatch(db, { project = 'project-a', id, actor = 'member', ownerId 
 
 test('project member can create commitment, history, and linked task atomically', async () => {
   const db = testEnv.authenticatedContext('member').firestore()
-  const { batch, commitmentRef, eventRef } = createBatch(db, { id: 'member-create', taskId: 'created-task', createTask: true })
-  await assertSucceeds(batch.commit())
+  const commitmentRef = doc(db, 'projects', 'project-a', 'commitments', 'member-create')
+  const eventRef = doc(collection(db, 'projects', 'project-a', 'commitments', 'member-create', 'events'))
+  const taskRef = doc(db, 'tasks', 'created-task')
+  await assertSucceeds(saveCommitmentAtomically(db, {
+    commitmentRef,
+    eventRef,
+    taskRef,
+    taskData: { title: 'Deliver project brief', description: '', completed: false, userId: 'member', createdBy: 'member', projectId: 'project-a', createdAt: serverTimestamp() },
+    commitmentData: {
+      projectId: 'project-a', title: 'Deliver project brief', description: '', status: 'active', ownerId: 'member',
+      originalDueAt: Timestamp.fromDate(new Date('2026-12-10T10:00:00Z')),
+      currentDueAt: Timestamp.fromDate(new Date('2026-12-10T10:00:00Z')),
+      linkedTaskId: taskRef.id, sourceMeetingTitle: null, evidenceQuote: null, evidenceTimestamp: null,
+      reviewRequired: false, createdBy: 'member', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      schemaVersion: 1, revision: 1, deletedAt: null, deletedBy: null, lastEventId: eventRef.id,
+    },
+    eventData: { commitmentId: 'member-create', projectId: 'project-a', type: 'created', actorId: 'member', createdAt: serverTimestamp(), changeSetId: eventRef.id },
+  }))
   assert.equal((await getDoc(commitmentRef)).data().linkedTaskId, 'created-task')
   assert.equal((await getDoc(eventRef)).data().type, 'created')
+  assert.equal((await getDoc(taskRef)).exists(), true)
   const commitment = (await getDoc(commitmentRef)).data()
   assert.equal(commitment.ownerId, 'member')
   assert.equal(commitment.currentDueAt.toMillis(), commitment.originalDueAt.toMillis())
@@ -79,12 +97,15 @@ test('retry reuses operation event and task IDs without duplicate writes', async
   const operationId = 'retry-operation-1'
   const eventRef = doc(db, 'projects', 'project-a', 'commitments', 'retry-safe', 'events', commitmentEventId(operationId))
   const taskRef = doc(db, 'tasks', `task_${operationId}`)
-  const operation = () => runTransaction(db, async (transaction) => {
-    if ((await transaction.get(eventRef)).exists()) return
-    const current = await transaction.get(commitmentRef)
-    transaction.set(taskRef, { title: 'Retry-safe task', description: '', completed: false, userId: 'member', createdBy: 'member', projectId: 'project-a', createdAt: serverTimestamp() })
-    transaction.update(commitmentRef, { linkedTaskId: taskRef.id, revision: current.data().revision + 1, updatedAt: serverTimestamp(), lastEventId: eventRef.id })
-    transaction.set(eventRef, { commitmentId: 'retry-safe', projectId: 'project-a', type: 'task_linked', actorId: 'member', createdAt: serverTimestamp(), changeSetId: eventRef.id })
+  const expectedRevision = (await getDoc(commitmentRef)).data().revision
+  const operation = () => saveCommitmentAtomically(db, {
+    commitmentRef,
+    eventRef,
+    taskRef,
+    taskData: { title: 'Retry-safe task', description: '', completed: false, userId: 'member', createdBy: 'member', projectId: 'project-a', createdAt: serverTimestamp() },
+    commitmentData: { linkedTaskId: taskRef.id, revision: expectedRevision + 1, updatedAt: serverTimestamp(), lastEventId: eventRef.id },
+    eventData: { commitmentId: 'retry-safe', projectId: 'project-a', type: 'task_linked', actorId: 'member', createdAt: serverTimestamp(), changeSetId: eventRef.id },
+    expectedRevision,
   })
   await assertSucceeds(operation())
   await assertSucceeds(operation())
@@ -103,11 +124,12 @@ test('stale editor transaction rejects after another editor saves', async () => 
   winner.set(winnerEvent, { commitmentId: 'concurrent-edit', projectId: 'project-a', type: 'status_changed', actorId: 'member', createdAt: serverTimestamp(), changeSetId: winnerEvent.id })
   await assertSucceeds(winner.commit())
   const staleEvent = doc(collection(db, 'projects', 'project-a', 'commitments', 'concurrent-edit', 'events'))
-  await assert.rejects(runTransaction(db, async (transaction) => {
-    const current = await transaction.get(commitmentRef)
-    assertCommitmentRevision(current.data().revision, expectedRevision)
-    transaction.update(commitmentRef, { status: 'blocked', revision: expectedRevision + 1, updatedAt: serverTimestamp(), lastEventId: staleEvent.id })
-    transaction.set(staleEvent, { commitmentId: 'concurrent-edit', projectId: 'project-a', type: 'status_changed', actorId: 'member', createdAt: serverTimestamp(), changeSetId: staleEvent.id })
+  await assert.rejects(saveCommitmentAtomically(db, {
+    commitmentRef,
+    eventRef: staleEvent,
+    commitmentData: { status: 'blocked', revision: expectedRevision + 1, updatedAt: serverTimestamp(), lastEventId: staleEvent.id },
+    eventData: { commitmentId: 'concurrent-edit', projectId: 'project-a', type: 'status_changed', actorId: 'member', createdAt: serverTimestamp(), changeSetId: staleEvent.id },
+    expectedRevision,
   }), /changed since you opened it/)
   assert.equal((await getDoc(commitmentRef)).data().status, 'at_risk')
   assert.equal((await getDocs(collection(db, 'projects', 'project-a', 'commitments', 'concurrent-edit', 'events'))).size, 2)
