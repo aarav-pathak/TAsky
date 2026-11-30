@@ -10,7 +10,7 @@ Commitments track explicit promises made by project members—who owns what, whe
 
 | File | Purpose |
 | --- | --- |
-| `src/pages/CommitmentsPage.jsx` | UI page (`/commitments?project=<projectId>`): pulse summary, search/filter, create/edit modal, detail drawer with history, delete confirmation |
+| `src/pages/CommitmentsPage.jsx` | UI page (`/commitments?project=<projectId>`): pulse summary, search/filter, create/edit modal, archive access, and detail drawer with history |
 | `src/lib/commitments.js` | Pure logic: status constants, date helpers, overdue/due-soon/review checks, pulse aggregation, filtering/sorting, event type classification |
 | `firestore.rules` | Access control, schema validation, atomic `lastEventId` / `changeSetId` enforcement, immutable original due dates, and delete rules |
 | `src/lib/commitments.test.js` | Unit tests for `src/lib/commitments.js` |
@@ -83,10 +83,11 @@ Path: `projects/{projectId}/commitments/{commitmentId}/events/{eventId}`
 - On edit, diffs the 10 mutable fields; if nothing changed, skips the write. Single-field changes emit a specific event type via `commitmentEventType()`; multi-field changes emit `edited` with `field: 'multiple'`.
 - Firestore rules enforce `eventMatchesAfter` + `getAfter` cross-checks so neither a commitment nor an event can be written without the other.
 
-### 4. Delete
-`removeCommitment()` reads all docs in `commitments/{id}/events` and deletes the commitment plus every event doc in one `writeBatch`:
-- Linked tasks in `tasks/{taskId}` are kept untouched.
-- Firestore rules allow `delete` on commitments for `projectMember(projectId)` and allow `delete` on events only when `!existsAfter(commitmentPath(projectId, commitmentId))` (standalone event deletion and event updates remain blocked).
+### 4. Archive and Restore
+- Archiving sets `deletedAt` and `deletedBy`, then appends an `archived` event atomically. It keeps event history and linked tasks.
+- The Archived control shows archived commitments. Open one to read its details and history, then restore it to the normal ledger.
+- Restore clears `deletedAt` and `deletedBy`, increments `revision`, and appends a `restored` event atomically.
+- Permanent commitment and event deletion are blocked by Firestore rules.
 
 ---
 

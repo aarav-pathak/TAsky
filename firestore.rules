@@ -158,7 +158,7 @@ service cloud.firestore {
             request.resource.data.keys().hasAll(['commitmentId', 'projectId', 'type', 'actorId', 'createdAt', 'changeSetId']) &&
             request.resource.data.commitmentId == commitmentId &&
             request.resource.data.projectId == projectId &&
-            request.resource.data.type in ['created', 'edited', 'owner_changed', 'due_date_changed', 'status_changed', 'task_linked', 'fulfilled', 'reopened', 'cancelled', 'superseded', 'archived'] &&
+            request.resource.data.type in ['created', 'edited', 'owner_changed', 'due_date_changed', 'status_changed', 'task_linked', 'fulfilled', 'reopened', 'cancelled', 'superseded', 'archived', 'restored'] &&
             request.resource.data.actorId == request.auth.uid &&
             request.resource.data.createdAt is timestamp &&
             (!('field' in request.resource.data) || (request.resource.data.field is string && request.resource.data.field.size() <= 80)) &&

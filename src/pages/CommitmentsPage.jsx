@@ -296,6 +296,33 @@ export default function CommitmentsPage() {
     }
   }
 
+  const restoreCommitment = async (item) => {
+    if (!item || !project || deleting) return
+    setDeleting(true)
+    setSaveError('')
+    try {
+      const commitmentRef = doc(db, 'projects', projectId, 'commitments', item.id)
+      const eventRef = doc(collection(db, 'projects', projectId, 'commitments', item.id, 'events'))
+      await runTransaction(db, async (transaction) => {
+        const current = await transaction.get(commitmentRef)
+        if (!current.exists() || !current.data().deletedAt) return
+        const revision = current.data().revision || 0
+        transaction.update(commitmentRef, { deletedAt: null, deletedBy: null, revision: revision + 1, updatedAt: serverTimestamp(), lastEventId: eventRef.id })
+        transaction.set(eventRef, { commitmentId: item.id, projectId, type: 'restored', actorId: user.uid, createdAt: serverTimestamp(), changeSetId: eventRef.id })
+      })
+      setSelected(null)
+      setFilter('all')
+      setNotice('Commitment restored.')
+    } catch (err) {
+      console.error('Commitment restore failed:', err)
+      setSaveError(err.code === 'permission-denied'
+        ? 'Firestore denied restoring this commitment. Check project membership and deployed rules.'
+        : err.message || 'Could not restore commitment.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   if (!projectId) return <main className="p-6 text-[#20201F] dark:text-[#F3F3EE]">Choose a project from the <Link className="underline" to="/dashboard">dashboard</Link>.</main>
   if (!project && projects.length) return <main className="p-6 text-[#20201F] dark:text-[#F3F3EE]">Project unavailable or access denied. <Link className="underline" to="/dashboard">Return to dashboard</Link>.</main>
   if (!project) return <main role={accessTimedOut ? 'alert' : 'status'} className="p-6 text-[#20201F] dark:text-[#F3F3EE]">{accessTimedOut ? 'Project unavailable or access denied.' : 'Loading project access…'} <Link className="underline" to="/dashboard">Return to dashboard</Link></main>
@@ -717,7 +744,16 @@ export default function CommitmentsPage() {
               <div className="mt-7 flex items-center justify-between gap-2">
                 <h3 className="font-medium">History</h3>
                 <div className="flex items-center gap-2">
-                  {!selected.deletedAt && <>
+                  {selected.deletedAt ? (
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => restoreCommitment(selected)}
+                      className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
+                    >
+                      {deleting ? 'Restoring…' : 'Restore commitment'}
+                    </button>
+                  ) : <>
                     <button
                       type="button"
                       disabled={deleting}

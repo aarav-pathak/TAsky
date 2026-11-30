@@ -132,7 +132,7 @@ test('rules reject cross-project tasks and changes to original due date', async 
   assert.deepEqual((await getDoc(commitmentRef)).data().originalDueAt, before.originalDueAt)
 })
 
-test('events cannot be rewritten or deleted alone, and commitment history cannot be deleted', async () => {
+test('archived commitment can be restored without losing its history', async () => {
   const strangerDb = testEnv.authenticatedContext('stranger').firestore()
   const memberDb = testEnv.authenticatedContext('member').firestore()
   const commitmentRef = doc(memberDb, 'projects', 'project-a', 'commitments', 'member-create')
@@ -148,4 +148,13 @@ test('events cannot be rewritten or deleted alone, and commitment history cannot
   archiveBatch.set(archiveEvent, { commitmentId: 'member-create', projectId: 'project-a', type: 'archived', actorId: 'member', createdAt: serverTimestamp(), changeSetId: archiveEvent.id })
   await assertSucceeds(archiveBatch.commit())
   assert.equal((await getDocs(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))).size, 3)
+
+  const archived = (await getDoc(commitmentRef)).data()
+  const restoreEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))
+  const restoreBatch = writeBatch(memberDb)
+  restoreBatch.update(commitmentRef, { deletedAt: null, deletedBy: null, revision: archived.revision + 1, updatedAt: serverTimestamp(), lastEventId: restoreEvent.id })
+  restoreBatch.set(restoreEvent, { commitmentId: 'member-create', projectId: 'project-a', type: 'restored', actorId: 'member', createdAt: serverTimestamp(), changeSetId: restoreEvent.id })
+  await assertSucceeds(restoreBatch.commit())
+  assert.equal((await getDoc(commitmentRef)).data().deletedAt, null)
+  assert.equal((await getDocs(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))).size, 4)
 })
