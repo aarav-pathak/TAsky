@@ -56,8 +56,9 @@ service cloud.firestore {
         (data.sourceMeetingTitle == null || (data.sourceMeetingTitle is string && data.sourceMeetingTitle.size() <= 180)) &&
         (!('sourceMeetingId' in data) || data.sourceMeetingId == null || data.sourceMeetingId is string) &&
         (!('sourceMeetingId' in data) || data.sourceMeetingId == null || (exists(meetingPath(data.sourceMeetingId)) && get(meetingPath(data.sourceMeetingId)).data.projectId == projectId)) &&
-        (data.deletedAt == null || data.deletedAt is timestamp) &&
-        (data.deletedBy == null || data.deletedBy == request.auth.uid) &&
+        data.isArchived is bool &&
+        ((data.isArchived == false && data.deletedAt == null && data.deletedBy == null) ||
+         (data.isArchived == true && data.deletedAt is timestamp && data.deletedBy == request.auth.uid)) &&
         (data.evidenceQuote == null || (data.evidenceQuote is string && data.evidenceQuote.size() <= 1000)) &&
         (data.evidenceTimestamp == null || (data.evidenceTimestamp is string && data.evidenceTimestamp.size() <= 80)) &&
         (data.linkedTaskId == null || (
@@ -70,6 +71,24 @@ service cloud.firestore {
       return eventId is string &&
         getAfter(commitmentEventPath(projectId, commitmentId, eventId)).data.commitmentId == commitmentId &&
         getAfter(commitmentEventPath(projectId, commitmentId, eventId)).data.actorId == request.auth.uid;
+    }
+
+    function commitmentWasArchived(data) {
+      return ('isArchived' in data && data.isArchived == true) || data.deletedAt != null;
+    }
+
+    function validCommitmentArchiveTransition(projectId, commitmentId, beforeData, afterData) {
+      let wasArchived = commitmentWasArchived(beforeData);
+      let nowArchived = afterData.isArchived;
+      let afterEvent = getAfter(commitmentEventPath(projectId, commitmentId, afterData.lastEventId)).data;
+      return nowArchived is bool && (
+        (nowArchived != wasArchived && (
+          (nowArchived == true && !wasArchived && afterEvent.type == 'archived' && afterData.deletedAt is timestamp && afterData.deletedBy == request.auth.uid) ||
+          (nowArchived == false && wasArchived && afterEvent.type == 'restored' && afterData.deletedAt == null && afterData.deletedBy == null)
+        )) ||
+        (nowArchived == wasArchived && !wasArchived && afterEvent.type != 'archived' && afterEvent.type != 'restored' &&
+          afterData.deletedAt == beforeData.deletedAt && afterData.deletedBy == beforeData.deletedBy)
+      );
     }
 
     function canJoinProject(projectId) {
@@ -117,12 +136,13 @@ service cloud.firestore {
             'projectId', 'title', 'description', 'status', 'ownerId',
             'originalDueAt', 'currentDueAt', 'linkedTaskId', 'sourceMeetingTitle', 'sourceMeetingId',
             'evidenceQuote', 'evidenceTimestamp', 'reviewRequired', 'createdBy', 'createdAt',
-            'updatedAt', 'schemaVersion', 'lastEventId', 'revision', 'deletedAt', 'deletedBy'
+            'updatedAt', 'schemaVersion', 'lastEventId', 'revision', 'isArchived', 'deletedAt', 'deletedBy'
           ]) &&
-          request.resource.data.keys().hasAll(['projectId', 'title', 'status', 'createdBy', 'createdAt', 'updatedAt', 'schemaVersion', 'lastEventId', 'revision', 'deletedAt', 'deletedBy']) &&
+          request.resource.data.keys().hasAll(['projectId', 'title', 'status', 'createdBy', 'createdAt', 'updatedAt', 'schemaVersion', 'lastEventId', 'revision', 'isArchived', 'deletedAt', 'deletedBy']) &&
           request.resource.data.createdBy == request.auth.uid &&
           request.resource.data.schemaVersion == 1 &&
           request.resource.data.revision == 1 &&
+          request.resource.data.isArchived == false &&
           request.resource.data.deletedAt == null && request.resource.data.deletedBy == null &&
           request.resource.data.createdAt is timestamp &&
           request.resource.data.updatedAt is timestamp &&
@@ -142,10 +162,11 @@ service cloud.firestore {
             'projectId', 'title', 'description', 'status', 'ownerId',
             'originalDueAt', 'currentDueAt', 'linkedTaskId', 'sourceMeetingTitle', 'sourceMeetingId',
             'evidenceQuote', 'evidenceTimestamp', 'reviewRequired', 'createdBy', 'createdAt',
-            'updatedAt', 'schemaVersion', 'lastEventId', 'revision', 'deletedAt', 'deletedBy'
+            'updatedAt', 'schemaVersion', 'lastEventId', 'revision', 'isArchived', 'deletedAt', 'deletedBy'
           ]) &&
           validCommitment(request.resource.data, projectId) &&
-          eventMatchesAfter(projectId, commitmentId, request.resource.data.lastEventId);
+          eventMatchesAfter(projectId, commitmentId, request.resource.data.lastEventId) &&
+          validCommitmentArchiveTransition(projectId, commitmentId, resource.data, request.resource.data);
         allow delete: if false;
 
         match /events/{eventId} {
@@ -160,14 +181,23 @@ service cloud.firestore {
             request.resource.data.projectId == projectId &&
             request.resource.data.type in ['created', 'edited', 'owner_changed', 'due_date_changed', 'status_changed', 'task_linked', 'fulfilled', 'reopened', 'cancelled', 'superseded', 'archived', 'restored'] &&
             request.resource.data.actorId == request.auth.uid &&
-            request.resource.data.createdAt is timestamp &&
+            request.resource.data.createdAt == request.time &&
             (!('field' in request.resource.data) || (request.resource.data.field is string && request.resource.data.field.size() <= 80)) &&
             (!('reason' in request.resource.data) || (request.resource.data.reason is string && request.resource.data.reason.size() <= 300)) &&
             (!('previousValue' in request.resource.data) || request.resource.data.previousValue == null || request.resource.data.previousValue is string || request.resource.data.previousValue is number || request.resource.data.previousValue is bool) &&
             (!('newValue' in request.resource.data) || request.resource.data.newValue == null || request.resource.data.newValue is string || request.resource.data.newValue is number || request.resource.data.newValue is bool) &&
             request.resource.data.changeSetId is string &&
+            request.resource.data.changeSetId == eventId &&
             getAfter(commitmentEventPath(projectId, commitmentId, request.resource.data.changeSetId)).data.commitmentId == commitmentId &&
-            getAfter(commitmentPath(projectId, commitmentId)).data.lastEventId == request.resource.data.changeSetId;
+            getAfter(commitmentPath(projectId, commitmentId)).data.lastEventId == request.resource.data.changeSetId &&
+            (request.resource.data.type != 'archived' || (
+              getAfter(commitmentPath(projectId, commitmentId)).data.isArchived == true &&
+              !commitmentWasArchived(get(commitmentPath(projectId, commitmentId)).data)
+            )) &&
+            (request.resource.data.type != 'restored' || (
+              getAfter(commitmentPath(projectId, commitmentId)).data.isArchived == false &&
+              commitmentWasArchived(get(commitmentPath(projectId, commitmentId)).data)
+            ));
           allow update: if false;
           allow delete: if projectMember(projectId) && !existsAfter(commitmentPath(projectId, commitmentId));
         }

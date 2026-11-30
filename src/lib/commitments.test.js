@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import {
   assertCommitmentRevision,
   commitmentEventId,
+  commitmentTransitionEventId,
   dateEventValue,
   filterAndSortCommitments,
   getCommitmentPulse,
+  isCommitmentArchived,
   isCommitmentDueSoon,
   isCommitmentOverdue,
   needsCommitmentReview,
+  planCommitmentArchiveMigration,
 } from './commitments.js'
 
 const now = new Date('2026-11-30T12:00:00.000Z').getTime()
@@ -81,4 +84,32 @@ test('completed filter includes fulfilled, cancelled, and superseded; missing du
   ]
   assert.equal(filterAndSortCommitments(list, 'all', '', now).at(-1).title, 'No date')
   assert.deepEqual(filterAndSortCommitments(list, 'completed', '', now).map((item) => item.title), ['Fulfilled', 'Cancelled', 'Superseded'])
+})
+
+test('transition event IDs are deterministic, bounded, and valid Firestore IDs', () => {
+  const id1 = commitmentTransitionEventId('commit-1', 'archived', 3)
+  const id2 = commitmentTransitionEventId('commit-1', 'archived', 3)
+  const restored = commitmentTransitionEventId('commit-1', 'restored', 3)
+  const nextRev = commitmentTransitionEventId('commit-1', 'archived', 4)
+  const longId = commitmentTransitionEventId('x'.repeat(2000), 'archived', 1)
+
+  assert.equal(id1, id2)
+  assert.notEqual(id1, restored)
+  assert.notEqual(id1, nextRev)
+  assert.ok(!id1.includes('/'))
+  assert.ok(longId.length < 100)
+})
+
+test('archive migration plan handles legacy active, legacy archived, and already-migrated records idempotently', () => {
+  assert.deepEqual(planCommitmentArchiveMigration({ title: 'Legacy active' }), { action: 'update', isArchived: false })
+  assert.deepEqual(planCommitmentArchiveMigration({ title: 'Legacy archived', deletedAt: new Date(now), deletedBy: 'u1' }), { action: 'update', isArchived: true })
+  assert.deepEqual(planCommitmentArchiveMigration({ isArchived: false, deletedAt: null }), { action: 'skip', isArchived: false })
+  assert.deepEqual(planCommitmentArchiveMigration({ isArchived: true, deletedAt: new Date(now) }), { action: 'skip', isArchived: true })
+})
+
+test('isCommitmentArchived respects canonical isArchived field and legacy deletedAt', () => {
+  assert.equal(isCommitmentArchived({ isArchived: true, deletedAt: null }), true)
+  assert.equal(isCommitmentArchived({ isArchived: false, deletedAt: null }), false)
+  assert.equal(isCommitmentArchived({ deletedAt: new Date(now) }), true)
+  assert.equal(isCommitmentArchived({}), false)
 })

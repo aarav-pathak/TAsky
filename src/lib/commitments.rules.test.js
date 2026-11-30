@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
-import { commitmentEventId } from './commitments.js'
-import { saveCommitmentAtomically } from './commitmentWrites.js'
+import { commitmentEventId, commitmentTransitionEventId } from './commitments.js'
+import { fetchArchivedCommitmentsPage, fetchCommitmentEventsPage, mergeUniqueById, saveCommitmentAtomically, transitionCommitmentArchiveAtomically } from './commitmentWrites.js'
 
 const projectId = 'evolvm-commitment-rules-test'
 const testEnv = await initializeTestEnvironment({
@@ -47,6 +47,7 @@ function createBatch(db, { project = 'project-a', id, actor = 'member', ownerId 
     updatedAt: serverTimestamp(),
     schemaVersion: 1,
     revision: 1,
+    isArchived: false,
     deletedAt: null,
     deletedBy: null,
     lastEventId: eventRef.id,
@@ -78,7 +79,7 @@ test('project member can create commitment, history, and linked task atomically'
       currentDueAt: Timestamp.fromDate(new Date('2026-12-10T10:00:00Z')),
       linkedTaskId: taskRef.id, sourceMeetingTitle: null, evidenceQuote: null, evidenceTimestamp: null,
       reviewRequired: false, createdBy: 'member', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-      schemaVersion: 1, revision: 1, deletedAt: null, deletedBy: null, lastEventId: eventRef.id,
+      schemaVersion: 1, revision: 1, isArchived: false, deletedAt: null, deletedBy: null, lastEventId: eventRef.id,
     },
     eventData: { commitmentId: 'member-create', projectId: 'project-a', type: 'created', actorId: 'member', createdAt: serverTimestamp(), changeSetId: eventRef.id },
   }))
@@ -228,7 +229,7 @@ test('archived commitment can be restored without losing its history', async () 
   await assertFails(deleteDoc(commitmentRef))
   const archiveEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))
   const archiveBatch = writeBatch(memberDb)
-  archiveBatch.update(commitmentRef, { deletedAt: serverTimestamp(), deletedBy: 'member', revision: (await getDoc(commitmentRef)).data().revision + 1, updatedAt: serverTimestamp(), lastEventId: archiveEvent.id })
+  archiveBatch.update(commitmentRef, { isArchived: true, deletedAt: serverTimestamp(), deletedBy: 'member', revision: (await getDoc(commitmentRef)).data().revision + 1, updatedAt: serverTimestamp(), lastEventId: archiveEvent.id })
   archiveBatch.set(archiveEvent, { commitmentId: 'member-create', projectId: 'project-a', type: 'archived', actorId: 'member', createdAt: serverTimestamp(), changeSetId: archiveEvent.id })
   await assertSucceeds(archiveBatch.commit())
   assert.equal((await getDocs(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))).size, 3)
@@ -237,9 +238,165 @@ test('archived commitment can be restored without losing its history', async () 
   const archived = (await getDoc(commitmentRef)).data()
   const restoreEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))
   const restoreBatch = writeBatch(memberDb)
-  restoreBatch.update(commitmentRef, { deletedAt: null, deletedBy: null, revision: archived.revision + 1, updatedAt: serverTimestamp(), lastEventId: restoreEvent.id })
+  restoreBatch.update(commitmentRef, { isArchived: false, deletedAt: null, deletedBy: null, revision: archived.revision + 1, updatedAt: serverTimestamp(), lastEventId: restoreEvent.id })
   restoreBatch.set(restoreEvent, { commitmentId: 'member-create', projectId: 'project-a', type: 'restored', actorId: 'member', createdAt: serverTimestamp(), changeSetId: restoreEvent.id })
   await assertSucceeds(restoreBatch.commit())
+  assert.equal((await getDoc(commitmentRef)).data().isArchived, false)
   assert.equal((await getDoc(commitmentRef)).data().deletedAt, null)
   assert.equal((await getDocs(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))).size, 4)
+})
+
+test('rules reject missing isArchived on create, arbitrary isArchived toggles, and mismatched archive/restore events', async () => {
+  const memberDb = testEnv.authenticatedContext('member').firestore()
+  const missingFlagRef = doc(memberDb, 'projects', 'project-a', 'commitments', 'missing-is-archived')
+  const missingFlagEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'missing-is-archived', 'events'))
+  const missingBatch = writeBatch(memberDb)
+  missingBatch.set(missingFlagRef, {
+    projectId: 'project-a', title: 'Missing flag', description: '', status: 'active', ownerId: 'member',
+    originalDueAt: null, currentDueAt: null, linkedTaskId: null, sourceMeetingTitle: null,
+    evidenceQuote: null, evidenceTimestamp: null, reviewRequired: false, createdBy: 'member',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(), schemaVersion: 1, revision: 1,
+    deletedAt: null, deletedBy: null, lastEventId: missingFlagEvent.id,
+  })
+  missingBatch.set(missingFlagEvent, {
+    commitmentId: 'missing-is-archived', projectId: 'project-a', type: 'created', actorId: 'member',
+    createdAt: serverTimestamp(), changeSetId: missingFlagEvent.id,
+  })
+  await assertFails(missingBatch.commit())
+
+  const { batch, commitmentRef } = createBatch(memberDb, { id: 'rule-guard' })
+  await assertSucceeds(batch.commit())
+  const rev = (await getDoc(commitmentRef)).data().revision
+
+  const badToggleEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'rule-guard', 'events'))
+  const badToggleBatch = writeBatch(memberDb)
+  badToggleBatch.update(commitmentRef, { isArchived: true, deletedAt: serverTimestamp(), deletedBy: 'member', revision: rev + 1, updatedAt: serverTimestamp(), lastEventId: badToggleEvent.id })
+  badToggleBatch.set(badToggleEvent, { commitmentId: 'rule-guard', projectId: 'project-a', type: 'edited', actorId: 'member', createdAt: serverTimestamp(), changeSetId: badToggleEvent.id })
+  await assertFails(badToggleBatch.commit())
+
+  const badArchiveEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'rule-guard', 'events'))
+  const badArchiveBatch = writeBatch(memberDb)
+  badArchiveBatch.update(commitmentRef, { title: 'Still active', revision: rev + 1, updatedAt: serverTimestamp(), lastEventId: badArchiveEvent.id })
+  badArchiveBatch.set(badArchiveEvent, { commitmentId: 'rule-guard', projectId: 'project-a', type: 'archived', actorId: 'member', createdAt: serverTimestamp(), changeSetId: badArchiveEvent.id })
+  await assertFails(badArchiveBatch.commit())
+
+  const badRestoreEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'rule-guard', 'events'))
+  const badRestoreBatch = writeBatch(memberDb)
+  badRestoreBatch.update(commitmentRef, { isArchived: false, deletedAt: null, deletedBy: null, revision: rev + 1, updatedAt: serverTimestamp(), lastEventId: badRestoreEvent.id })
+  badRestoreBatch.set(badRestoreEvent, { commitmentId: 'rule-guard', projectId: 'project-a', type: 'restored', actorId: 'member', createdAt: serverTimestamp(), changeSetId: badRestoreEvent.id })
+  await assertFails(badRestoreBatch.commit())
+})
+
+test('archive and restore transactions are idempotent on retry and reject stale/concurrent transitions', async () => {
+  const memberDb = testEnv.authenticatedContext('member').firestore()
+  const memberTwoDb = testEnv.authenticatedContext('member-two').firestore()
+  const { batch, commitmentRef } = createBatch(memberDb, { id: 'idempotent-archive', taskId: 'task-a' })
+  await assertSucceeds(batch.commit())
+
+  const archiveCall = (db) => transitionCommitmentArchiveAtomically(db, {
+    commitmentRef: doc(db, 'projects', 'project-a', 'commitments', 'idempotent-archive'),
+    actorId: db === memberDb ? 'member' : 'member-two',
+    expectedRevision: 1,
+    targetArchived: true,
+  })
+
+  const first = await assertSucceeds(archiveCall(memberDb))
+  assert.equal(first.idempotent, false)
+  assert.equal(first.eventId, commitmentTransitionEventId('idempotent-archive', 'archived', 1))
+
+  const retry = await assertSucceeds(archiveCall(memberDb))
+  assert.equal(retry.idempotent, true)
+  const concurrentSameAction = await assertSucceeds(archiveCall(memberTwoDb))
+  assert.equal(concurrentSameAction.idempotent, true)
+
+  const afterArchive = (await getDoc(commitmentRef)).data()
+  assert.equal(afterArchive.isArchived, true)
+  assert.equal(afterArchive.revision, 2)
+  assert.equal(afterArchive.status, 'active')
+  assert.equal(afterArchive.linkedTaskId, 'task-a')
+  assert.equal((await getDocs(collection(memberDb, 'projects', 'project-a', 'commitments', 'idempotent-archive', 'events'))).size, 2)
+
+  // Archived records cannot be modified via normal edits or deleted
+  const editArchivedEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'idempotent-archive', 'events'))
+  const editArchivedBatch = writeBatch(memberDb)
+  editArchivedBatch.update(commitmentRef, { title: 'Tampered while archived', revision: 3, updatedAt: serverTimestamp(), lastEventId: editArchivedEvent.id })
+  editArchivedBatch.set(editArchivedEvent, { commitmentId: 'idempotent-archive', projectId: 'project-a', type: 'edited', actorId: 'member', createdAt: serverTimestamp(), changeSetId: editArchivedEvent.id })
+  await assertFails(editArchivedBatch.commit())
+  await assertFails(deleteDoc(commitmentRef))
+
+  await assert.rejects(transitionCommitmentArchiveAtomically(memberDb, {
+    commitmentRef,
+    actorId: 'member',
+    expectedRevision: 1,
+    targetArchived: false,
+  }), /changed since you opened it/)
+
+  const restoreCall = () => transitionCommitmentArchiveAtomically(memberDb, {
+    commitmentRef,
+    actorId: 'member',
+    expectedRevision: 2,
+    targetArchived: false,
+  })
+  const firstRestore = await assertSucceeds(restoreCall())
+  assert.equal(firstRestore.idempotent, false)
+  const retryRestore = await assertSucceeds(restoreCall())
+  assert.equal(retryRestore.idempotent, true)
+
+  const afterRestore = (await getDoc(commitmentRef)).data()
+  assert.equal(afterRestore.isArchived, false)
+  assert.equal(afterRestore.deletedAt, null)
+  assert.equal(afterRestore.revision, 3)
+  assert.equal(afterRestore.linkedTaskId, 'task-a')
+  assert.equal((await getDocs(collection(memberDb, 'projects', 'project-a', 'commitments', 'idempotent-archive', 'events'))).size, 3)
+
+  await assert.rejects(archiveCall(memberDb), /changed since you opened it/)
+})
+
+test('active and archived queries partition commitments and event history paginates with cursor', async () => {
+  const memberDb = testEnv.authenticatedContext('member').firestore()
+  const activeSnap = await assertSucceeds(getDocs(query(collection(memberDb, 'projects', 'project-a', 'commitments'), where('isArchived', '==', false))))
+  assert.ok(activeSnap.docs.length > 0)
+  assert.ok(activeSnap.docs.every((d) => d.data().isArchived === false))
+
+  const { batch, commitmentRef } = createBatch(memberDb, { id: 'paged-history' })
+  await assertSucceeds(batch.commit())
+  await assertSucceeds(transitionCommitmentArchiveAtomically(memberDb, {
+    commitmentRef,
+    actorId: 'member',
+    expectedRevision: 1,
+    targetArchived: true,
+  }))
+
+  const archivedPage = await assertSucceeds(fetchArchivedCommitmentsPage(collection(memberDb, 'projects', 'project-a', 'commitments'), { pageSize: 20 }))
+  assert.ok(archivedPage.items.some((item) => item.id === 'paged-history'))
+  assert.ok(archivedPage.items.every((item) => item.isArchived === true))
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore()
+    const batchWrites = writeBatch(adminDb)
+    for (let i = 0; i < 55; i++) {
+      const evRef = doc(adminDb, 'projects', 'project-a', 'commitments', 'paged-history', 'events', `bulk_${String(i).padStart(3, '0')}`)
+      batchWrites.set(evRef, {
+        commitmentId: 'paged-history',
+        projectId: 'project-a',
+        type: 'edited',
+        actorId: 'member',
+        createdAt: Timestamp.fromMillis(1_700_000_000_000 + i * 1000),
+        changeSetId: evRef.id,
+      })
+    }
+    await batchWrites.commit()
+  })
+
+  const eventsCol = collection(memberDb, 'projects', 'project-a', 'commitments', 'paged-history', 'events')
+  const page1 = await assertSucceeds(fetchCommitmentEventsPage(eventsCol, { pageSize: 50 }))
+  assert.equal(page1.items.length, 50)
+  assert.equal(page1.hasMore, true)
+
+  const page2 = await assertSucceeds(fetchCommitmentEventsPage(eventsCol, { pageSize: 50, cursor: page1.lastDoc }))
+  assert.equal(page2.items.length, 7)
+  assert.equal(page2.hasMore, false)
+
+  const merged = mergeUniqueById(page1.items, page2.items)
+  assert.equal(merged.length, 57)
 })

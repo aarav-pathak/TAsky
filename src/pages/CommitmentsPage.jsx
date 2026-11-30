@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { collection, doc, onSnapshot, query, runTransaction, serverTimestamp, where } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
 import { Archive, ArrowLeft, ArrowRight, CalendarClock, CircleAlert, Link2, Plus, Search, Trash2, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { db } from '../lib/firebase'
 import { useAccessibleProjects } from '../lib/firestoreQueries'
-import { commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentOverdue } from '../lib/commitments'
-import { saveCommitmentAtomically } from '../lib/commitmentWrites'
+import { commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentArchived, isCommitmentOverdue } from '../lib/commitments'
+import { fetchArchivedCommitmentsPage, fetchCommitmentEventsPage, mergeUniqueById, saveCommitmentAtomically, transitionCommitmentArchiveAtomically } from '../lib/commitmentWrites'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Select } from '../components/ui/select'
 import DateTimePicker from '../components/ui/datetime-picker'
@@ -78,8 +78,21 @@ export default function CommitmentsPage() {
   }, [project])
   const ownerName = (ownerId) => members.find((member) => member.id === ownerId)?.name || 'Unassigned'
   const [commitments, setCommitments] = useState([])
+  const [archivedCommitments, setArchivedCommitments] = useState([])
+  const [archivedCursor, setArchivedCursor] = useState(null)
+  const [archivedHasMore, setArchivedHasMore] = useState(false)
+  const [archivedLoading, setArchivedLoading] = useState(false)
+  const [archivedLoadingMore, setArchivedLoadingMore] = useState(false)
+  const [archivedError, setArchivedError] = useState('')
   const [tasks, setTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(false)
+  const [selectedLinkedTaskTitle, setSelectedLinkedTaskTitle] = useState('')
   const [events, setEvents] = useState([])
+  const [eventsCursor, setEventsCursor] = useState(null)
+  const [eventsHasMore, setEventsHasMore] = useState(false)
+  const [eventsLoading, setEventsLoading] = useState(false)
+  const [eventsLoadingMore, setEventsLoadingMore] = useState(false)
+  const [eventsError, setEventsError] = useState('')
   const [loading, setLoading] = useState(true)
   const [readError, setReadError] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -129,7 +142,15 @@ export default function CommitmentsPage() {
     if (!projectId || !project) return
     setLoading(true)
     setReadError('')
-    const stopCommitments = onSnapshot(collection(db, 'projects', projectId, 'commitments'), (snapshot) => {
+    setArchivedCommitments([])
+    setArchivedCursor(null)
+    setArchivedHasMore(false)
+    setArchivedError('')
+    const activeQuery = query(
+      collection(db, 'projects', projectId, 'commitments'),
+      where('isArchived', '==', false)
+    )
+    const stopCommitments = onSnapshot(activeQuery, (snapshot) => {
       setCommitments(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })))
       setLoading(false)
     }, (err) => {
@@ -137,29 +158,162 @@ export default function CommitmentsPage() {
       setReadError('Could not load commitments. Check project access and connection.')
       setLoading(false)
     })
-    const stopTasks = onSnapshot(query(collection(db, 'tasks'), where('projectId', '==', projectId)), (snapshot) => {
-      setTasks(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })))
-    }, (err) => {
-      console.error('Project tasks listener failed:', err)
-      setReadError('Could not load project tasks. Check project access and connection.')
-    })
-    return () => { stopCommitments(); stopTasks() }
+    return () => { stopCommitments() }
   }, [projectId, project])
 
   useEffect(() => {
-    if (!projectId || !selected?.id) { setEvents([]); return }
-    return onSnapshot(collection(db, 'projects', projectId, 'commitments', selected.id, 'events'), (snapshot) => {
-      setEvents(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
-        .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)))
-    }, (err) => {
-      console.error('Commitment history listener failed:', err)
-      setReadError('Could not load commitment history.')
-    })
+    if (!projectId || !project || filter !== 'archived') return
+    let cancelled = false
+    setArchivedLoading(true)
+    setArchivedError('')
+    fetchArchivedCommitmentsPage(collection(db, 'projects', projectId, 'commitments'), { pageSize: 20 })
+      .then((page) => {
+        if (cancelled) return
+        setArchivedCommitments(page.items)
+        setArchivedCursor(page.lastDoc)
+        setArchivedHasMore(page.hasMore)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        console.error('Archived commitments load failed:', err)
+        setArchivedError('Could not load archived commitments. Check project access and connection.')
+      })
+      .finally(() => {
+        if (!cancelled) setArchivedLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [projectId, project, filter])
+
+  const loadMoreArchived = async () => {
+    if (!projectId || !archivedCursor || archivedLoadingMore) return
+    setArchivedLoadingMore(true)
+    setArchivedError('')
+    try {
+      const page = await fetchArchivedCommitmentsPage(collection(db, 'projects', projectId, 'commitments'), {
+        pageSize: 20,
+        cursor: archivedCursor,
+      })
+      setArchivedCommitments((prev) => mergeUniqueById(prev, page.items))
+      setArchivedCursor(page.lastDoc)
+      setArchivedHasMore(page.hasMore)
+    } catch (err) {
+      console.error('Archived commitments pagination failed:', err)
+      setArchivedError('Could not load more archived commitments.')
+    } finally {
+      setArchivedLoadingMore(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!projectId || !selected?.id) {
+      setEvents([])
+      setEventsCursor(null)
+      setEventsHasMore(false)
+      setEventsLoading(false)
+      setEventsError('')
+      return
+    }
+    let cancelled = false
+    setEvents([])
+    setEventsCursor(null)
+    setEventsHasMore(false)
+    setEventsLoading(true)
+    setEventsError('')
+    fetchCommitmentEventsPage(collection(db, 'projects', projectId, 'commitments', selected.id, 'events'), { pageSize: 50 })
+      .then((page) => {
+        if (cancelled) return
+        setEvents(page.items)
+        setEventsCursor(page.lastDoc)
+        setEventsHasMore(page.hasMore)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        console.error('Commitment history load failed:', err)
+        setEventsError('Could not load commitment history.')
+      })
+      .finally(() => {
+        if (!cancelled) setEventsLoading(false)
+      })
+    return () => { cancelled = true }
   }, [projectId, selected?.id])
 
+  const loadMoreEvents = async () => {
+    if (!projectId || !selected?.id || !eventsCursor || eventsLoadingMore) return
+    setEventsLoadingMore(true)
+    setEventsError('')
+    try {
+      const page = await fetchCommitmentEventsPage(collection(db, 'projects', projectId, 'commitments', selected.id, 'events'), {
+        pageSize: 50,
+        cursor: eventsCursor,
+      })
+      setEvents((prev) => mergeUniqueById(prev, page.items))
+      setEventsCursor(page.lastDoc)
+      setEventsHasMore(page.hasMore)
+    } catch (err) {
+      console.error('Commitment history pagination failed:', err)
+      setEventsError('Could not load older commitment history.')
+    } finally {
+      setEventsLoadingMore(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!formOpen || !projectId || !project) {
+      setTasks([])
+      setTasksLoading(false)
+      return
+    }
+    let cancelled = false
+    setTasksLoading(true)
+    getDocs(query(collection(db, 'tasks'), where('projectId', '==', projectId), limit(50)))
+      .then(async (snapshot) => {
+        if (cancelled) return
+        const loaded = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+        if (editing?.linkedTaskId && !loaded.some((task) => task.id === editing.linkedTaskId)) {
+          const linkedSnap = await getDoc(doc(db, 'tasks', editing.linkedTaskId))
+          if (!cancelled && linkedSnap.exists() && linkedSnap.data().projectId === projectId) {
+            loaded.unshift({ id: linkedSnap.id, ...linkedSnap.data() })
+          }
+        }
+        if (!cancelled) setTasks(loaded)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        console.error('Project tasks load failed:', err)
+      })
+      .finally(() => {
+        if (!cancelled) setTasksLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [formOpen, projectId, project, editing?.linkedTaskId])
+
+  useEffect(() => {
+    const linkedTaskId = selected?.linkedTaskId
+    if (!linkedTaskId || !projectId) {
+      setSelectedLinkedTaskTitle('')
+      return
+    }
+    let cancelled = false
+    getDoc(doc(db, 'tasks', linkedTaskId))
+      .then((snap) => {
+        if (cancelled) return
+        if (snap.exists() && snap.data().projectId === projectId) {
+          setSelectedLinkedTaskTitle(snap.data().title || 'Untitled task')
+        } else {
+          setSelectedLinkedTaskTitle('Task unavailable')
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedLinkedTaskTitle('Task unavailable')
+      })
+    return () => { cancelled = true }
+  }, [selected?.linkedTaskId, projectId])
+
   const pulse = useMemo(() => getCommitmentPulse(commitments, now), [commitments, now])
-  const archivedCount = useMemo(() => commitments.filter((item) => item.deletedAt).length, [commitments])
-  const visible = useMemo(() => filterAndSortCommitments(commitments, filter, search, now), [commitments, filter, search, now])
+  const visible = useMemo(
+    () => filterAndSortCommitments(filter === 'archived' ? archivedCommitments : commitments, filter, search, now),
+    [commitments, archivedCommitments, filter, search, now]
+  )
   const openNew = () => { operationRefs.current = null; setTaskSearch(''); setEditing(null); setForm(emptyForm()); setNotice(''); setSaveError(''); setFormOpen(true) }
   const openEdit = (item) => {
     operationRefs.current = null
@@ -205,7 +359,7 @@ export default function CommitmentsPage() {
         evidenceQuote: form.evidenceQuote.trim() || null,
         evidenceTimestamp: form.evidenceTimestamp.trim() || null,
         reviewRequired: form.reviewRequired, updatedAt: serverTimestamp(),
-        ...(editing ? { revision: (editing.revision || 0) + 1 } : { createdBy: user.uid, createdAt: serverTimestamp(), schemaVersion: 1, revision: 1, deletedAt: null, deletedBy: null }),
+        ...(editing ? { revision: (editing.revision || 0) + 1, isArchived: isCommitmentArchived(editing) } : { createdBy: user.uid, createdAt: serverTimestamp(), schemaVersion: 1, revision: 1, isArchived: false, deletedAt: null, deletedBy: null }),
       }
       let eventData
       if (!editing) {
@@ -271,22 +425,20 @@ export default function CommitmentsPage() {
     setSaveError('')
     try {
       const commitmentRef = doc(db, 'projects', projectId, 'commitments', item.id)
-      const eventRef = doc(collection(db, 'projects', projectId, 'commitments', item.id, 'events'))
-      await runTransaction(db, async (transaction) => {
-        const current = await transaction.get(commitmentRef)
-        if (!current.exists() || current.data().deletedAt) return
-        const revision = current.data().revision || 0
-        transaction.update(commitmentRef, { deletedAt: serverTimestamp(), deletedBy: user.uid, revision: revision + 1, updatedAt: serverTimestamp(), lastEventId: eventRef.id })
-        transaction.set(eventRef, { commitmentId: item.id, projectId, type: 'archived', actorId: user.uid, createdAt: serverTimestamp(), changeSetId: eventRef.id })
+      await transitionCommitmentArchiveAtomically(db, {
+        commitmentRef,
+        actorId: user.uid,
+        expectedRevision: item.revision || 0,
+        targetArchived: true,
       })
       if (selected?.id === item.id) setSelected(null)
       if (editing?.id === item.id) { setEditing(null); setFormOpen(false) }
       setNotice('Commitment archived.')
     } catch (err) {
-      console.error('Commitment delete failed:', err)
+      console.error('Commitment archive failed:', err)
       setSaveError(err.code === 'permission-denied'
-        ? 'Firestore denied deleting this commitment. Check project membership and deployed rules.'
-        : err.message || 'Could not delete commitment.')
+        ? 'Firestore denied archiving this commitment. Check project membership and deployed rules.'
+        : err.message || 'Could not archive commitment.')
     } finally {
       setDeleting(false)
       setDeleteTarget(null)
@@ -299,14 +451,13 @@ export default function CommitmentsPage() {
     setSaveError('')
     try {
       const commitmentRef = doc(db, 'projects', projectId, 'commitments', item.id)
-      const eventRef = doc(collection(db, 'projects', projectId, 'commitments', item.id, 'events'))
-      await runTransaction(db, async (transaction) => {
-        const current = await transaction.get(commitmentRef)
-        if (!current.exists() || !current.data().deletedAt) return
-        const revision = current.data().revision || 0
-        transaction.update(commitmentRef, { deletedAt: null, deletedBy: null, revision: revision + 1, updatedAt: serverTimestamp(), lastEventId: eventRef.id })
-        transaction.set(eventRef, { commitmentId: item.id, projectId, type: 'restored', actorId: user.uid, createdAt: serverTimestamp(), changeSetId: eventRef.id })
+      await transitionCommitmentArchiveAtomically(db, {
+        commitmentRef,
+        actorId: user.uid,
+        expectedRevision: item.revision || 0,
+        targetArchived: false,
       })
+      setArchivedCommitments((prev) => prev.filter((entry) => entry.id !== item.id))
       setSelected(null)
       setFilter('all')
       setNotice('Commitment restored.')
@@ -382,18 +533,22 @@ export default function CommitmentsPage() {
               >
                 <Archive size={15} strokeWidth={1.5} />
                 Archived
-                <span className="tabular-nums">{archivedCount}</span>
+                {filter === 'archived' && !archivedLoading && (
+                  <span className="tabular-nums">{archivedCommitments.length}</span>
+                )}
               </button>
             </div>
 
-            {readError && !formOpen && !selected && (
+            {(filter === 'archived' ? archivedError : readError) && !formOpen && !selected && (
               <p role="alert" className="mt-4 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-3.5 py-2.5 text-sm text-red-800 dark:text-red-200">
-                {readError}
+                {filter === 'archived' ? archivedError : readError}
               </p>
             )}
 
-            {loading ? (
-              <p className="py-12 text-center text-sm text-[#686861] dark:text-[#9A9A93]">Loading commitments…</p>
+            {(filter === 'archived' ? archivedLoading : loading) ? (
+              <p className="py-12 text-center text-sm text-[#686861] dark:text-[#9A9A93]">
+                {filter === 'archived' ? 'Loading archived commitments…' : 'Loading commitments…'}
+              </p>
             ) : visible.length === 0 ? (
               <div className="mt-3 rounded-2xl cut-box p-10 text-center">
                 <p className="text-[15px] font-medium text-[#20201F] dark:text-[#F3F3EE]">
@@ -442,6 +597,18 @@ export default function CommitmentsPage() {
                     </button>
                   )
                 })}
+                {filter === 'archived' && archivedHasMore && (
+                  <div className="pt-2 text-center">
+                    <button
+                      type="button"
+                      disabled={archivedLoadingMore}
+                      onClick={loadMoreArchived}
+                      className="h-9 rounded-lg border border-[#30242F]/15 px-4 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
+                    >
+                      {archivedLoadingMore ? 'Loading…' : 'Load more archived'}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -606,7 +773,7 @@ export default function CommitmentsPage() {
                         value={form.linkedTaskId}
                         onChange={(value) => setForm({ ...form, linkedTaskId: value })}
                         options={[
-                          { value: '', label: 'No task linked' },
+                          { value: '', label: tasksLoading ? 'Loading tasks…' : 'No task linked' },
                           ...tasks
                             .filter((task) => task.id === form.linkedTaskId || (task.title || '').toLowerCase().includes(taskSearch.trim().toLowerCase()))
                             .map((task) => ({ value: task.id, label: task.title || 'Untitled task' })),
@@ -700,7 +867,7 @@ export default function CommitmentsPage() {
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-medium text-[#686861] dark:text-[#9A9A93]">{selected.deletedAt ? 'Archived' : statusLabel(selected.status)}</p>
+                  <p className="text-xs font-medium text-[#686861] dark:text-[#9A9A93]">{isCommitmentArchived(selected) ? 'Archived' : statusLabel(selected.status)}</p>
                   <h2 className="mt-1 text-xl font-semibold">{selected.title}</h2>
                 </div>
                 <button
@@ -717,7 +884,7 @@ export default function CommitmentsPage() {
               </p>
               <dl className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-[#30242F]/10 bg-[#F7F7F4] p-3.5 text-sm dark:border-[#A1A19A]/14 dark:bg-[#151514]">
                 <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Owner</dt><dd className="mt-0.5 font-medium">{ownerName(selected.ownerId)}</dd></div>
-                <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Linked task</dt><dd className="mt-0.5 truncate font-medium">{tasks.find((task) => task.id === selected.linkedTaskId)?.title || (selected.linkedTaskId ? 'Task unavailable' : 'None')}</dd></div>
+                <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Linked task</dt><dd className="mt-0.5 truncate font-medium">{selected.linkedTaskId ? (selectedLinkedTaskTitle || 'Loading…') : 'None'}</dd></div>
                 <div className="col-span-2 border-t border-[#30242F]/10 pt-3 dark:border-[#A1A19A]/14">
                   <dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Due date history</dt>
                   <dd className="mt-2 flex min-w-0 items-center gap-3">
@@ -741,7 +908,7 @@ export default function CommitmentsPage() {
               <div className="mt-7 flex items-center justify-between gap-2">
                 <h3 className="font-medium">History</h3>
                 <div className="flex items-center gap-2">
-                  {selected.deletedAt ? (
+                  {isCommitmentArchived(selected) ? (
                     <button
                       type="button"
                       disabled={deleting}
@@ -770,31 +937,49 @@ export default function CommitmentsPage() {
                   </>}
                 </div>
               </div>
-              {(saveError || readError) && (
+              {(saveError || readError || eventsError) && (
                 <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-3.5 py-2.5 text-sm text-red-800 dark:text-red-200">
-                  {saveError || readError}
+                  {saveError || eventsError || readError}
                 </p>
               )}
-              <ol className="mt-3 space-y-3 border-l border-[#30242F]/12 pl-4 dark:border-[#A1A19A]/16">
-                {events.map((event) => (
-                  <li key={event.id} className="text-sm">
-                    <p className="font-medium">{event.type.replaceAll('_', ' ')}</p>
-                    {event.field === 'currentDueAt' ? (
-                      <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[13px] text-[#686861] dark:text-[#9A9A93]">
-                        <dt>Due date</dt><dd className="flex flex-wrap items-center gap-x-2"><time>{formatHistoryDate(event.previousValue)}</time><ArrowRight size={13} aria-hidden="true" /><time>{formatHistoryDate(event.newValue)}</time></dd>
-                      </dl>
-                    ) : event.field && (
-                      <p className="text-[#686861] dark:text-[#9A9A93]">
-                        {event.field.replace(/([A-Z])/g, ' $1').toLowerCase()}: {String(event.previousValue ?? '—')} → {String(event.newValue ?? '—')}
-                      </p>
-                    )}
-                    {event.reason && <p className="text-[#686861] dark:text-[#9A9A93]">{event.reason}</p>}
-                    <p className="mt-0.5 text-xs text-[#686861] dark:text-[#9A9A93]">
-                      {formatHistoryDate(event.createdAt) === 'No date' ? 'Just now' : formatHistoryDate(event.createdAt)}
-                    </p>
-                  </li>
-                ))}
-              </ol>
+              {eventsLoading ? (
+                <p className="mt-3 text-sm text-[#686861] dark:text-[#9A9A93]">Loading history…</p>
+              ) : events.length === 0 ? (
+                <p className="mt-3 text-sm text-[#686861] dark:text-[#9A9A93]">No history events yet.</p>
+              ) : (
+                <>
+                  <ol className="mt-3 space-y-3 border-l border-[#30242F]/12 pl-4 dark:border-[#A1A19A]/16">
+                    {events.map((event) => (
+                      <li key={event.id} className="text-sm">
+                        <p className="font-medium">{event.type.replaceAll('_', ' ')}</p>
+                        {event.field === 'currentDueAt' ? (
+                          <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[13px] text-[#686861] dark:text-[#9A9A93]">
+                            <dt>Due date</dt><dd className="flex flex-wrap items-center gap-x-2"><time>{formatHistoryDate(event.previousValue)}</time><ArrowRight size={13} aria-hidden="true" /><time>{formatHistoryDate(event.newValue)}</time></dd>
+                          </dl>
+                        ) : event.field && (
+                          <p className="text-[#686861] dark:text-[#9A9A93]">
+                            {event.field.replace(/([A-Z])/g, ' $1').toLowerCase()}: {String(event.previousValue ?? '—')} → {String(event.newValue ?? '—')}
+                          </p>
+                        )}
+                        {event.reason && <p className="text-[#686861] dark:text-[#9A9A93]">{event.reason}</p>}
+                        <p className="mt-0.5 text-xs text-[#686861] dark:text-[#9A9A93]">
+                          {formatHistoryDate(event.createdAt) === 'No date' ? 'Just now' : formatHistoryDate(event.createdAt)}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                  {eventsHasMore && (
+                    <button
+                      type="button"
+                      disabled={eventsLoadingMore}
+                      onClick={loadMoreEvents}
+                      className="mt-4 h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
+                    >
+                      {eventsLoadingMore ? 'Loading…' : 'Load older history'}
+                    </button>
+                  )}
+                </>
+              )}
             </section>
           </div>
         )}

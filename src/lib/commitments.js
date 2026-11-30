@@ -23,6 +23,37 @@ export function commitmentEventId(operationId) {
   return `op_${operationId}`
 }
 
+function stableHash64(input) {
+  let h1 = 0x811c9dc5
+  let h2 = 0x9e3779b9
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i)
+    h1 = Math.imul(h1 ^ code, 0x01000193) >>> 0
+    h2 = Math.imul(h2 ^ (code + i), 0x85ebca6b) >>> 0
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`
+}
+
+export function commitmentTransitionEventId(commitmentId, action, expectedRevision) {
+  if (action !== 'archived' && action !== 'restored') {
+    throw new Error(`Unsupported transition action: ${action}`)
+  }
+  const rev = Number.isInteger(expectedRevision) ? expectedRevision : 0
+  return `op_${action}_r${rev}_${stableHash64(`${commitmentId}\0${action}\0${rev}`)}`
+}
+
+export function isCommitmentArchived(commitment) {
+  return commitment?.isArchived === true || Boolean(commitment?.deletedAt)
+}
+
+export function planCommitmentArchiveMigration(data) {
+  const archived = Boolean(data?.deletedAt)
+  if (data?.isArchived === archived) {
+    return { action: 'skip', isArchived: archived }
+  }
+  return { action: 'update', isArchived: archived }
+}
+
 export function dateEventValue(value) {
   const millis = dateMillis(value)
   return millis === null ? null : new Date(millis).toISOString()
@@ -48,7 +79,7 @@ export function needsCommitmentReview(commitment) {
 
 export function getCommitmentPulse(commitments, now = Date.now()) {
   return commitments.reduce((pulse, commitment) => {
-    if (commitment.deletedAt) return pulse
+    if (isCommitmentArchived(commitment)) return pulse
     if (commitment.status === 'active') pulse.active++
     if (commitment.status === 'at_risk') pulse.atRisk++
     if (isCommitmentDueSoon(commitment, now)) pulse.dueSoon++
@@ -63,8 +94,9 @@ export function filterAndSortCommitments(commitments, filter, search, now = Date
   const normalizedSearch = search.trim().toLowerCase()
   return commitments
     .filter((commitment) => {
-      if (filter === 'archived') return Boolean(commitment.deletedAt)
-      if (commitment.deletedAt) return false
+      const archived = isCommitmentArchived(commitment)
+      if (filter === 'archived') return archived
+      if (archived) return false
       if (filter === 'active' && commitment.status !== 'active') return false
       if (filter === 'dueSoon' && !isCommitmentDueSoon(commitment, now)) return false
       if (filter === 'overdue' && !isCommitmentOverdue(commitment, now)) return false
