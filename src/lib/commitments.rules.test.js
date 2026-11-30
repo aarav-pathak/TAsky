@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { assertCommitmentRevision, commitmentEventId } from './commitments.js'
 
 const projectId = 'evolvm-commitment-rules-test'
 const testEnv = await initializeTestEnvironment({
@@ -13,7 +14,7 @@ const testEnv = await initializeTestEnvironment({
 before(async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore()
-    await setDoc(doc(db, 'projects', 'project-a'), { leaderId: 'leader', memberIds: ['member'] })
+    await setDoc(doc(db, 'projects', 'project-a'), { leaderId: 'leader', memberIds: ['member', 'member-two'] })
     await setDoc(doc(db, 'projects', 'project-b'), { leaderId: 'other-leader', memberIds: ['other-member'] })
     await setDoc(doc(db, 'tasks', 'task-a'), { projectId: 'project-a', userId: 'leader' })
     await setDoc(doc(db, 'tasks', 'task-b'), { projectId: 'project-b', userId: 'other-member' })
@@ -22,7 +23,7 @@ before(async () => {
 
 after(async () => testEnv.cleanup())
 
-function createBatch(db, { project = 'project-a', id, actor = 'member', taskId = null, createTask = false, noDueDate = false }) {
+function createBatch(db, { project = 'project-a', id, actor = 'member', ownerId = 'member', taskId = null, createTask = false, noDueDate = false }) {
   const commitmentRef = doc(db, 'projects', project, 'commitments', id)
   const eventRef = doc(collection(db, 'projects', project, 'commitments', id, 'events'))
   const batch = writeBatch(db)
@@ -32,7 +33,7 @@ function createBatch(db, { project = 'project-a', id, actor = 'member', taskId =
     title: 'Deliver project brief',
     description: '',
     status: 'active',
-    ownerId: 'member',
+    ownerId,
     originalDueAt: noDueDate ? null : Timestamp.fromDate(new Date('2026-12-10T10:00:00Z')),
     currentDueAt: noDueDate ? null : Timestamp.fromDate(new Date('2026-12-10T10:00:00Z')),
     linkedTaskId: taskId,
@@ -66,6 +67,50 @@ test('project member can create commitment, history, and linked task atomically'
   await assertSucceeds(batch.commit())
   assert.equal((await getDoc(commitmentRef)).data().linkedTaskId, 'created-task')
   assert.equal((await getDoc(eventRef)).data().type, 'created')
+  const commitment = (await getDoc(commitmentRef)).data()
+  assert.equal(commitment.ownerId, 'member')
+  assert.equal(commitment.currentDueAt.toMillis(), commitment.originalDueAt.toMillis())
+})
+
+test('retry reuses operation event and task IDs without duplicate writes', async () => {
+  const db = testEnv.authenticatedContext('member').firestore()
+  const { batch, commitmentRef } = createBatch(db, { id: 'retry-safe' })
+  await assertSucceeds(batch.commit())
+  const operationId = 'retry-operation-1'
+  const eventRef = doc(db, 'projects', 'project-a', 'commitments', 'retry-safe', 'events', commitmentEventId(operationId))
+  const taskRef = doc(db, 'tasks', `task_${operationId}`)
+  const operation = () => runTransaction(db, async (transaction) => {
+    if ((await transaction.get(eventRef)).exists()) return
+    const current = await transaction.get(commitmentRef)
+    transaction.set(taskRef, { title: 'Retry-safe task', description: '', completed: false, userId: 'member', createdBy: 'member', projectId: 'project-a', createdAt: serverTimestamp() })
+    transaction.update(commitmentRef, { linkedTaskId: taskRef.id, revision: current.data().revision + 1, updatedAt: serverTimestamp(), lastEventId: eventRef.id })
+    transaction.set(eventRef, { commitmentId: 'retry-safe', projectId: 'project-a', type: 'task_linked', actorId: 'member', createdAt: serverTimestamp(), changeSetId: eventRef.id })
+  })
+  await assertSucceeds(operation())
+  await assertSucceeds(operation())
+  assert.equal((await getDocs(collection(db, 'projects', 'project-a', 'commitments', 'retry-safe', 'events'))).size, 2)
+  assert.equal((await getDocs(query(collection(db, 'tasks'), where('projectId', '==', 'project-a')))).size, 3)
+})
+
+test('stale editor transaction rejects after another editor saves', async () => {
+  const db = testEnv.authenticatedContext('member').firestore()
+  const { batch, commitmentRef } = createBatch(db, { id: 'concurrent-edit' })
+  await assertSucceeds(batch.commit())
+  const expectedRevision = (await getDoc(commitmentRef)).data().revision
+  const winnerEvent = doc(collection(db, 'projects', 'project-a', 'commitments', 'concurrent-edit', 'events'))
+  const winner = writeBatch(db)
+  winner.update(commitmentRef, { status: 'at_risk', revision: expectedRevision + 1, updatedAt: serverTimestamp(), lastEventId: winnerEvent.id })
+  winner.set(winnerEvent, { commitmentId: 'concurrent-edit', projectId: 'project-a', type: 'status_changed', actorId: 'member', createdAt: serverTimestamp(), changeSetId: winnerEvent.id })
+  await assertSucceeds(winner.commit())
+  const staleEvent = doc(collection(db, 'projects', 'project-a', 'commitments', 'concurrent-edit', 'events'))
+  await assert.rejects(runTransaction(db, async (transaction) => {
+    const current = await transaction.get(commitmentRef)
+    assertCommitmentRevision(current.data().revision, expectedRevision)
+    transaction.update(commitmentRef, { status: 'blocked', revision: expectedRevision + 1, updatedAt: serverTimestamp(), lastEventId: staleEvent.id })
+    transaction.set(staleEvent, { commitmentId: 'concurrent-edit', projectId: 'project-a', type: 'status_changed', actorId: 'member', createdAt: serverTimestamp(), changeSetId: staleEvent.id })
+  }), /changed since you opened it/)
+  assert.equal((await getDoc(commitmentRef)).data().status, 'at_risk')
+  assert.equal((await getDocs(collection(db, 'projects', 'project-a', 'commitments', 'concurrent-edit', 'events'))).size, 2)
 })
 
 test('commitment created without a deadline keeps original due date null when deadline is added', async () => {
@@ -84,7 +129,10 @@ test('commitment created without a deadline keeps original due date null when de
 
 test('non-member cannot read or create project commitments and events', async () => {
   const db = testEnv.authenticatedContext('stranger').firestore()
-  await assertFails(getDoc(doc(db, 'projects', 'project-a', 'commitments', 'member-create')))
+  const commitmentRef = doc(db, 'projects', 'project-a', 'commitments', 'member-create')
+  await assertFails(getDoc(commitmentRef))
+  await assertFails(getDocs(collection(db, 'projects', 'project-a', 'commitments', 'member-create', 'events')))
+  await assertFails(updateDoc(commitmentRef, { title: 'Unauthorized edit' }))
   const { batch } = createBatch(db, { id: 'stranger-create', actor: 'stranger' })
   await assertFails(batch.commit())
 })
@@ -104,6 +152,7 @@ test('member can update commitment with linked event and preserved original due 
   batch.update(commitmentRef, {
     title: 'Deliver revised project brief',
     status: 'fulfilled',
+    ownerId: 'member-two',
     currentDueAt: Timestamp.fromDate(new Date('2026-12-11T10:00:00Z')),
     updatedAt: serverTimestamp(),
     lastEventId: eventRef.id,
@@ -114,13 +163,19 @@ test('member can update commitment with linked event and preserved original due 
     field: 'multiple', reason: 'Updated: title, status, currentDueAt', createdAt: serverTimestamp(), changeSetId: eventRef.id,
   })
   await assertSucceeds(batch.commit())
-  assert.deepEqual((await getDoc(commitmentRef)).data().originalDueAt, before.originalDueAt)
+  const after = (await getDoc(commitmentRef)).data()
+  assert.deepEqual(after.originalDueAt, before.originalDueAt)
+  assert.equal(after.ownerId, 'member-two')
+  assert.equal(after.status, 'fulfilled')
+  assert.equal((await getDoc(eventRef)).data().type, 'edited')
 })
 
 test('rules reject cross-project tasks and changes to original due date', async () => {
   const db = testEnv.authenticatedContext('member').firestore()
   const crossProject = createBatch(db, { id: 'cross-project-task', taskId: 'task-b' })
   await assertFails(crossProject.batch.commit())
+  const crossProjectOwner = createBatch(db, { id: 'cross-project-owner', ownerId: 'other-member' })
+  await assertFails(crossProjectOwner.batch.commit())
 
   const commitmentRef = doc(db, 'projects', 'project-a', 'commitments', 'member-create')
   const before = (await getDoc(commitmentRef)).data()
@@ -130,6 +185,13 @@ test('rules reject cross-project tasks and changes to original due date', async 
   batch.set(eventRef, { commitmentId: 'member-create', projectId: 'project-a', type: 'edited', actorId: 'member', createdAt: serverTimestamp(), changeSetId: eventRef.id })
   await assertFails(batch.commit())
   assert.deepEqual((await getDoc(commitmentRef)).data().originalDueAt, before.originalDueAt)
+
+  const badDateEvent = doc(collection(db, 'projects', 'project-a', 'commitments', 'member-create', 'events'))
+  const dateBatch = writeBatch(db)
+  dateBatch.update(commitmentRef, { currentDueAt: Timestamp.fromDate(new Date('2026-12-13T10:00:00Z')), updatedAt: serverTimestamp(), lastEventId: badDateEvent.id, revision: before.revision + 1 })
+  dateBatch.set(badDateEvent, { commitmentId: 'member-create', projectId: 'project-a', type: 'due_date_changed', actorId: 'member', field: 'currentDueAt', previousValue: before.currentDueAt, newValue: Timestamp.fromDate(new Date('2026-12-13T10:00:00Z')), createdAt: serverTimestamp(), changeSetId: badDateEvent.id })
+  await assertFails(dateBatch.commit())
+  assert.equal((await getDoc(commitmentRef)).data().currentDueAt.toMillis(), before.currentDueAt.toMillis())
 })
 
 test('archived commitment can be restored without losing its history', async () => {
@@ -148,6 +210,7 @@ test('archived commitment can be restored without losing its history', async () 
   archiveBatch.set(archiveEvent, { commitmentId: 'member-create', projectId: 'project-a', type: 'archived', actorId: 'member', createdAt: serverTimestamp(), changeSetId: archiveEvent.id })
   await assertSucceeds(archiveBatch.commit())
   assert.equal((await getDocs(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))).size, 3)
+  assert.equal((await getDoc(doc(memberDb, 'tasks', 'created-task'))).exists(), true)
 
   const archived = (await getDoc(commitmentRef)).data()
   const restoreEvent = doc(collection(memberDb, 'projects', 'project-a', 'commitments', 'member-create', 'events'))
