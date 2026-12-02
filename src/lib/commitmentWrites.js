@@ -1,15 +1,23 @@
-import { doc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, where } from 'firebase/firestore'
-import { assertCommitmentRevision, commitmentTransitionEventId, isCommitmentArchived } from './commitments.js'
+import { collection, doc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, where } from 'firebase/firestore'
+import { assertCommitmentRevision, commitmentTransitionEventId, isCommitmentArchived, isTaskCommitmentLinkValid } from './commitments.js'
 
 export function saveCommitmentAtomically(db, {
   commitmentRef,
   eventRef,
   taskRef,
   taskData,
+  linkedTaskRef = null,
   commitmentData,
   eventData,
   expectedRevision = null,
 }) {
+  if (linkedTaskRef && commitmentData.linkedTaskId !== linkedTaskRef.id) {
+    throw new Error('Commitment task link does not match the selected task.')
+  }
+  if (taskData && (!taskRef || commitmentData.linkedTaskId !== taskRef.id)) {
+    throw new Error('New task link does not match the task being created.')
+  }
+
   return runTransaction(db, async (transaction) => {
     if ((await transaction.get(eventRef)).exists()) return
 
@@ -22,10 +30,40 @@ export function saveCommitmentAtomically(db, {
       throw new Error('Commitment already exists.')
     }
 
+    const linkedTaskSnapshot = linkedTaskRef ? await transaction.get(linkedTaskRef) : null
+    const projectId = commitmentData.projectId || (current.exists() ? current.data().projectId : null)
+    if (linkedTaskRef && !linkedTaskSnapshot.exists()) {
+      throw new Error('Linked task no longer exists.')
+    }
+    if (linkedTaskSnapshot && linkedTaskSnapshot.data().projectId !== projectId) {
+      throw new Error('Linked task must belong to this project.')
+    }
+    if (taskData && taskData.projectId !== projectId) {
+      throw new Error('New task must belong to this project.')
+    }
+
     if (taskData) transaction.set(taskRef, taskData)
     transaction.set(commitmentRef, commitmentData, { merge: isUpdate })
     transaction.set(eventRef, eventData)
   })
+}
+
+export async function fetchTaskCommitment(db, task) {
+  if (!task?.id || !task.projectId) return { status: 'unavailable' }
+
+  const taskLinks = await getDocs(query(
+    collection(db, 'projects', task.projectId, 'commitments'),
+    where('linkedTaskId', '==', task.id),
+    limit(2)
+  ))
+  if (taskLinks.empty) return { status: 'unlinked' }
+  if (taskLinks.size !== 1) return { status: 'unavailable' }
+
+  const linkedDoc = taskLinks.docs[0]
+  const commitment = { id: linkedDoc.id, ...linkedDoc.data() }
+  return isTaskCommitmentLinkValid(task, commitment)
+    ? { status: 'linked', commitment }
+    : { status: 'unavailable' }
 }
 
 export function transitionCommitmentArchiveAtomically(db, {

@@ -4,8 +4,9 @@ import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimes
 import { Archive, ArrowLeft, ArrowRight, CalendarClock, CircleAlert, Link2, Plus, Search, Trash2, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { db } from '../lib/firebase'
+import { useUserProfiles } from '../hooks/useUserProfiles'
 import { useAccessibleProjects } from '../lib/firestoreQueries'
-import { commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentArchived, isCommitmentOverdue } from '../lib/commitments'
+import { buildProjectMembers, commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentArchived, isCommitmentOverdue } from '../lib/commitments'
 import { fetchArchivedCommitmentsPage, fetchCommitmentEventsPage, mergeUniqueById, saveCommitmentAtomically, transitionCommitmentArchiveAtomically } from '../lib/commitmentWrites'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Select } from '../components/ui/select'
@@ -65,18 +66,21 @@ const textareaClass =
 export default function CommitmentsPage() {
   const { user } = useAuth()
   const projects = useAccessibleProjects(db, user)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const projectId = searchParams.get('project')
+  const commitmentParam = searchParams.get('commitment')
   const project = projects.find((item) => item.id === projectId)
-  const members = useMemo(() => {
-    const profiles = new Map((project?.members || []).filter((member) => member.uid).map((member) => [member.uid, member]))
+  const memberIds = useMemo(() => {
     const ids = [project?.leaderId, ...(project?.memberIds || [])]
-    return [...new Set(ids.filter((id) => id && !id.startsWith('pending_')))].map((id) => {
-      const member = profiles.get(id)
-      return { id, name: member?.displayName || member?.name || member?.email || id }
-    })
+    return [...new Set(ids.filter((id) => id && !id.startsWith('pending_')))]
   }, [project])
-  const ownerName = (ownerId) => members.find((member) => member.id === ownerId)?.name || 'Unassigned'
+  const { byUid } = useUserProfiles(memberIds, Boolean(project))
+  const members = useMemo(() => buildProjectMembers(project, byUid), [project, byUid])
+  const ownerDisplay = (ownerId) => {
+    if (!ownerId) return 'Unassigned'
+    const member = members.find((item) => item.id === ownerId)
+    return member ? member.name : 'Member unavailable'
+  }
   const [commitments, setCommitments] = useState([])
   const [archivedCommitments, setArchivedCommitments] = useState([])
   const [archivedCursor, setArchivedCursor] = useState(null)
@@ -87,6 +91,7 @@ export default function CommitmentsPage() {
   const [tasks, setTasks] = useState([])
   const [tasksLoading, setTasksLoading] = useState(false)
   const [selectedLinkedTaskTitle, setSelectedLinkedTaskTitle] = useState('')
+  const [sourceMeetingAccessible, setSourceMeetingAccessible] = useState(null)
   const [events, setEvents] = useState([])
   const [eventsCursor, setEventsCursor] = useState(null)
   const [eventsHasMore, setEventsHasMore] = useState(false)
@@ -112,6 +117,8 @@ export default function CommitmentsPage() {
   const [notice, setNotice] = useState('')
   const [now, setNow] = useState(Date.now)
   const [accessTimedOut, setAccessTimedOut] = useState(false)
+  const [commitmentLinkError, setCommitmentLinkError] = useState('')
+  const linkedCommitmentRef = useRef(null)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000)
@@ -288,6 +295,56 @@ export default function CommitmentsPage() {
   }, [formOpen, projectId, project, editing?.linkedTaskId])
 
   useEffect(() => {
+    if (!commitmentParam) {
+      linkedCommitmentRef.current = null
+      return
+    }
+    if (!projectId || !project) return
+    const requestKey = `${projectId}/${commitmentParam}`
+    if (linkedCommitmentRef.current === requestKey) return
+    linkedCommitmentRef.current = requestKey
+
+    let cancelled = false
+    const clearDeepLink = () => {
+      const next = new URLSearchParams(searchParams)
+      next.delete('commitment')
+      setSearchParams(next, { replace: true })
+    }
+    const match = commitments.find((item) => item.id === commitmentParam)
+    if (match) {
+      setSelected(match)
+      setCommitmentLinkError('')
+      clearDeepLink()
+      return () => {
+      cancelled = true
+      linkedCommitmentRef.current = null
+    }
+    }
+
+    getDoc(doc(db, 'projects', projectId, 'commitments', commitmentParam))
+      .then((snapshot) => {
+        if (cancelled) return
+        if (!snapshot.exists() || snapshot.data().projectId !== projectId) {
+          throw new Error('Commitment unavailable.')
+        }
+        setSelected({ id: snapshot.id, ...snapshot.data() })
+        setCommitmentLinkError('')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        console.error('Linked commitment load failed:', err)
+        setCommitmentLinkError('Commitment unavailable or access denied.')
+      })
+      .finally(() => {
+        if (!cancelled) clearDeepLink()
+      })
+    return () => {
+      cancelled = true
+      linkedCommitmentRef.current = null
+    }
+  }, [commitmentParam, commitments, projectId, project, searchParams, setSearchParams])
+
+  useEffect(() => {
     const linkedTaskId = selected?.linkedTaskId
     if (!linkedTaskId || !projectId) {
       setSelectedLinkedTaskTitle('')
@@ -309,6 +366,26 @@ export default function CommitmentsPage() {
     return () => { cancelled = true }
   }, [selected?.linkedTaskId, projectId])
 
+  useEffect(() => {
+    const sourceMeetingId = selected?.sourceMeetingId
+    if (!sourceMeetingId || !projectId) {
+      setSourceMeetingAccessible(null)
+      return
+    }
+
+    let cancelled = false
+    setSourceMeetingAccessible(null)
+    getDoc(doc(db, 'meetings', sourceMeetingId))
+      .then((snapshot) => {
+        if (cancelled) return
+        setSourceMeetingAccessible(snapshot.exists() && snapshot.data().projectId === projectId)
+      })
+      .catch(() => {
+        if (!cancelled) setSourceMeetingAccessible(false)
+      })
+    return () => { cancelled = true }
+  }, [selected?.sourceMeetingId, projectId])
+
   const pulse = useMemo(() => getCommitmentPulse(commitments, now), [commitments, now])
   const visible = useMemo(
     () => filterAndSortCommitments(filter === 'archived' ? archivedCommitments : commitments, filter, search, now),
@@ -323,7 +400,7 @@ export default function CommitmentsPage() {
     setEditing(item)
     setForm({
       title: item.title || '', description: item.description || '', status: item.status || 'active', ownerId: item.ownerId || '',
-      currentDueAt: dateInputValue(item.currentDueAt), linkedTaskId: item.linkedTaskId || '', sourceMeetingTitle: item.sourceMeetingTitle || '',
+      currentDueAt: dateInputValue(item.currentDueAt), linkedTaskId: item.linkedTaskId || '', sourceMeetingTitle: item.sourceMeetingId ? '' : item.sourceMeetingTitle || '',
       evidenceQuote: item.evidenceQuote || '', evidenceTimestamp: item.evidenceTimestamp || '', reviewRequired: item.reviewRequired === true, createTask: false,
     })
     setSelected(null)
@@ -348,6 +425,11 @@ export default function CommitmentsPage() {
       const eventRef = doc(db, 'projects', projectId, 'commitments', ref.id, 'events', commitmentEventId(operation.id))
       const dueAt = form.currentDueAt ? new Date(form.currentDueAt) : null
       const owner = members.find((member) => member.id === form.ownerId)
+      const selectedTask = form.linkedTaskId ? tasks.find((task) => task.id === form.linkedTaskId) : null
+      if (!makeTask && form.linkedTaskId) {
+        if (!selectedTask) throw new Error('Linked task is unavailable. Reload the task list and try again.')
+        if (selectedTask.projectId !== projectId) throw new Error('Linked task must belong to this project.')
+      }
       const linkedTaskId = makeTask ? operation.task.id : (form.linkedTaskId || null)
       const next = {
         projectId, title: form.title.trim(), description: form.description.trim(), status: form.status,
@@ -397,6 +479,7 @@ export default function CommitmentsPage() {
         eventRef,
         taskRef: makeTask ? operation.task : null,
         taskData: makeTask ? { title: form.title.trim(), description: form.description.trim(), completed: false, userId: user.uid, createdBy: user.uid, projectId, createdAt: serverTimestamp() } : null,
+        linkedTaskRef: !makeTask && form.linkedTaskId ? doc(db, 'tasks', form.linkedTaskId) : null,
         commitmentData: next,
         eventData: { ...eventData, changeSetId: eventRef.id },
         expectedRevision: editing ? editing.revision || 0 : null,
@@ -483,6 +566,11 @@ export default function CommitmentsPage() {
           <div><p className="text-xs text-[#686861] dark:text-[#A1A19A]">{project.title}</p><h1 className="mt-1 text-2xl font-semibold">Commitments</h1><p className="mt-1 text-sm text-[#686861] dark:text-[#A1A19A]">Promises, owners, due dates, and their change history</p></div>
           <button type="button" onClick={openNew} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#5E3A5C] px-3.5 text-sm font-medium text-white transition-colors hover:bg-[#7A4D78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A1A19A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141415]"><Plus size={16} /> New commitment</button>
         </header>
+        {commitmentLinkError && (
+          <p role="alert" className="mt-4 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-3.5 py-2.5 text-sm text-red-800 dark:text-red-200">
+            {commitmentLinkError}
+          </p>
+        )}
 
         <section
           className="mt-6 grid grid-cols-2 divide-y divide-[#30242F]/8 overflow-hidden rounded-2xl cut-box sm:grid-cols-5 sm:divide-x sm:divide-y-0 dark:divide-[#A1A19A]/10"
@@ -581,7 +669,7 @@ export default function CommitmentsPage() {
                         </span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#686861] dark:text-[#9A9A93]">
-                        <span>{ownerName(item.ownerId)}</span>
+                        <span>{ownerDisplay(item.ownerId)}</span>
                         <span className="inline-flex items-center gap-1">
                           <CalendarClock size={13} strokeWidth={1.5} />
                           {displayDate(item.currentDueAt)}
@@ -592,7 +680,8 @@ export default function CommitmentsPage() {
                             Task linked
                           </span>
                         )}
-                        {item.sourceMeetingTitle && <span>Source: {item.sourceMeetingTitle}</span>}
+                        {item.sourceMeetingId && <span>Source meeting linked</span>}
+                        {!item.sourceMeetingId && item.sourceMeetingTitle && <span>Source: {item.sourceMeetingTitle}</span>}
                       </div>
                     </button>
                   )
@@ -789,6 +878,11 @@ export default function CommitmentsPage() {
                     </p>
                   </div>
 
+                  {editing?.sourceMeetingId ? (
+                  <p className="text-[13px] text-[#686861] dark:text-[#9A9A93]">
+                    The source meeting is linked by its record ID
+                  </p>
+                  ) : (
                   <label className={labelClass}>
                     Meeting title
                     <input
@@ -799,6 +893,7 @@ export default function CommitmentsPage() {
                       className={fieldClass}
                     />
                   </label>
+                  )}
 
                   <label className={labelClass}>
                     Timestamp
@@ -883,8 +978,27 @@ export default function CommitmentsPage() {
                 {selected.description || 'No description provided.'}
               </p>
               <dl className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-[#30242F]/10 bg-[#F7F7F4] p-3.5 text-sm dark:border-[#A1A19A]/14 dark:bg-[#151514]">
-                <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Owner</dt><dd className="mt-0.5 font-medium">{ownerName(selected.ownerId)}</dd></div>
-                <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Linked task</dt><dd className="mt-0.5 truncate font-medium">{selected.linkedTaskId ? (selectedLinkedTaskTitle || 'Loading…') : 'None'}</dd></div>
+                <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Owner</dt><dd className="mt-0.5 font-medium">{ownerDisplay(selected.ownerId)}</dd></div>
+                <div>
+                  <dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Linked task</dt>
+                  <dd className="mt-0.5 truncate font-medium">
+                    {selected.linkedTaskId ? (
+                      selectedLinkedTaskTitle && selectedLinkedTaskTitle !== 'Task unavailable' ? (
+                        <span className="flex flex-col items-start gap-1">
+                          <Link
+                            to={`/dashboard?project=${projectId}&task=${selected.linkedTaskId}`}
+                            className="text-[#5E3A5C] hover:underline dark:text-[#D2D2CC]"
+                          >
+                            View task
+                          </Link>
+                          <span className="max-w-full truncate text-xs text-[#686861] dark:text-[#9A9A93]">{selectedLinkedTaskTitle}</span>
+                        </span>
+                      ) : (
+                        selectedLinkedTaskTitle || 'Loading…'
+                      )
+                    ) : 'None'}
+                  </dd>
+                </div>
                 <div className="col-span-2 border-t border-[#30242F]/10 pt-3 dark:border-[#A1A19A]/14">
                   <dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Due date history</dt>
                   <dd className="mt-2 flex min-w-0 items-center gap-3">
@@ -894,14 +1008,33 @@ export default function CommitmentsPage() {
                   </dd>
                 </div>
               </dl>
-              {selected.sourceMeetingTitle && (
+              {(selected.sourceMeetingTitle || selected.sourceMeetingId || selected.evidenceQuote) && (
                 <div className="mt-5 rounded-xl border border-[#30242F]/10 p-3.5 text-sm dark:border-[#A1A19A]/14">
-                  <p className="font-medium">
-                    {selected.sourceMeetingTitle}
-                    {selected.evidenceTimestamp ? ` · ${selected.evidenceTimestamp}` : ''}
-                  </p>
+                  {(selected.sourceMeetingTitle || selected.sourceMeetingId) && (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                      {selected.sourceMeetingId ? (
+                        <Link
+                          to="/meetings"
+                          state={{ openMeetingId: selected.sourceMeetingId, openMeetingProjectId: projectId }}
+                          className="text-[#5E3A5C] hover:underline dark:text-[#D2D2CC]"
+                        >
+                          View source meeting
+                        </Link>
+                      ) : (
+                        selected.sourceMeetingTitle
+                      )}
+                      {selected.evidenceTimestamp ? ` · ${selected.evidenceTimestamp}` : ''}
+                    </div>
+                  )}
                   {selected.evidenceQuote && (
-                    <p className="mt-2 text-[#686861] dark:text-[#9A9A93]">“{selected.evidenceQuote}”</p>
+                    (!selected.sourceMeetingId || sourceMeetingAccessible === true) && (
+                      <p className="mt-2 text-[#686861] dark:text-[#9A9A93]">“{selected.evidenceQuote}”</p>
+                    )
+                  )}
+                  {selected.sourceMeetingId && sourceMeetingAccessible === false && (
+                    <p className="mt-2 text-xs text-[#686861] dark:text-[#9A9A93]">
+                      Source details are unavailable or access denied.
+                    </p>
                   )}
                 </div>
               )}

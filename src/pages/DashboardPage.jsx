@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { useUserProfiles } from '../hooks/useUserProfiles'
+import { fetchTaskCommitment } from '../lib/commitmentWrites'
 import { Check, Trash2, ArrowLeft, Plus, Link2, MoreHorizontal, ChevronDown, ChevronUp, Share2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { Button } from '../components/ui/button'
@@ -91,6 +92,7 @@ export default function DashboardPage() {
   const [projects, setProjects] = useUserScopedList(user?.uid)
   const projectIdsKey = projects.map((project) => project.id).sort().join(',')
   const [tasks, setTasks] = useUserScopedList(user?.uid)
+  const [taskCommitmentLinks, setTaskCommitmentLinks] = useState({})
   const tasksByProject = useMemo(() => {
     const grouped = new Map()
     for (const task of tasks) {
@@ -109,8 +111,14 @@ export default function DashboardPage() {
   }, [])
   const [searchParams] = useSearchParams()
   const projectParam = searchParams.get('project')
+  const highlightedTaskId = searchParams.get('task')
   const [prevProjectParam, setPrevProjectParam] = useState(projectParam)
   const [selectedProjectId, setSelectedProjectId] = useState(() => projectParam || null)
+  const selectedProjectTaskIds = JSON.stringify(tasks
+    .filter((task) => task.projectId === selectedProjectId)
+    .map((task) => task.id)
+    .sort()
+  )
 
   if (projectParam !== prevProjectParam) {
     setPrevProjectParam(projectParam)
@@ -134,6 +142,36 @@ export default function DashboardPage() {
   const [confirmAction, setConfirmAction] = useState(null)
   const menuRef = useRef(null)
   const toastTimerRef = useRef(null)
+
+  useEffect(() => {
+    if (!highlightedTaskId) return
+    const el = document.getElementById(`task-${highlightedTaskId}`)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [highlightedTaskId, tasks.length])
+
+  useEffect(() => {
+    if (!selectedProjectId) {
+      setTaskCommitmentLinks({})
+      return
+    }
+
+    let cancelled = false
+    setTaskCommitmentLinks({})
+    const taskIds = JSON.parse(selectedProjectTaskIds)
+    Promise.all(taskIds.map(async (taskId) => {
+      try {
+        const result = await fetchTaskCommitment(db, { id: taskId, projectId: selectedProjectId })
+        return [taskId, result]
+      } catch (error) {
+        console.error(`Task commitment lookup failed for ${taskId}:`, error)
+        return [taskId, { status: 'unavailable' }]
+      }
+    })).then((entries) => {
+      if (!cancelled) setTaskCommitmentLinks(Object.fromEntries(entries))
+    })
+
+    return () => { cancelled = true }
+  }, [selectedProjectId, selectedProjectTaskIds])
 
   const showToast = (message, type = 'info') => {
     setToast({ message, type })
@@ -825,8 +863,10 @@ export default function DashboardPage() {
                   projectTasks.map((task) => (
                     <div
                       key={task.id}
+                      id={`task-${task.id}`}
                       className={cn(
                         'border px-3.5 py-2.5 rounded-2xl flex items-center gap-3 group transition-colors duration-150',
+                        highlightedTaskId === task.id && 'ring-2 ring-[#5E3A5C] dark:ring-[#A1A19A]',
                         task.completed
                           ? 'bg-black/[0.025] dark:bg-white/[0.025] border-black/[0.04] dark:border-white/[0.04] opacity-55'
                           : 'bg-white/70 dark:bg-[#151514]/65 border-black/[0.06] dark:border-white/[0.07] hover:border-[#5E3A5C]/35'
@@ -873,6 +913,21 @@ export default function DashboardPage() {
                             <> · {task.completed ? 'Checked' : 'Unchecked'} by {resolveUser({ uid: task.updatedBy })?.displayName || task.updatedByName || 'Unknown'}</>
                           )}
                         </span>
+                        {taskCommitmentLinks[task.id]?.status === 'linked' ? (
+                          <Link
+                            to={`/commitments?project=${encodeURIComponent(task.projectId)}&commitment=${encodeURIComponent(taskCommitmentLinks[task.id].commitment.id)}`}
+                            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#5E3A5C] hover:underline dark:text-[#D2D2CC]"
+                          >
+                            <Link2 size={13} strokeWidth={1.5} />
+                            View commitment
+                          </Link>
+                        ) : taskCommitmentLinks[task.id]?.status === 'unavailable' ? (
+                          <span className="mt-2 block text-xs text-[#686861] dark:text-[#9A9A93]">Commitment unavailable</span>
+                        ) : taskCommitmentLinks[task.id]?.status === 'unlinked' ? (
+                          <span className="mt-2 block text-xs text-[#686861] dark:text-[#9A9A93]">No commitment linked</span>
+                        ) : (
+                          <span className="mt-2 block text-xs text-[#686861] dark:text-[#9A9A93]">Checking commitment link…</span>
+                        )}
                       </div>
 
                       {(isLeader || task.userId === user.uid) && (

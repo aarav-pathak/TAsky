@@ -42,6 +42,16 @@ export function commitmentTransitionEventId(commitmentId, action, expectedRevisi
   return `op_${action}_r${rev}_${stableHash64(`${commitmentId}\0${action}\0${rev}`)}`
 }
 
+export function buildProjectMembers(project, profilesByUid = {}) {
+  const profiles = new Map((project?.members || []).filter((m) => m.uid).map((m) => [m.uid, m]))
+  const ids = [project?.leaderId, ...(project?.memberIds || [])]
+  return [...new Set(ids.filter((id) => id && !id.startsWith('pending_')))].map((id) => {
+    const member = profiles.get(id)
+    const pub = profilesByUid[id]
+    return { id, name: pub?.displayName || member?.displayName || member?.name || member?.email || id }
+  })
+}
+
 export function isCommitmentArchived(commitment) {
   return commitment?.isArchived === true || Boolean(commitment?.deletedAt)
 }
@@ -77,6 +87,16 @@ export function needsCommitmentReview(commitment) {
   return commitment.reviewRequired === true || !commitment.ownerId || dateMillis(commitment.currentDueAt) === null
 }
 
+export function isTaskCommitmentLinkValid(task, commitment) {
+  return Boolean(
+    task?.id &&
+    task.projectId &&
+    commitment?.id &&
+    task.projectId === commitment.projectId &&
+    commitment.linkedTaskId === task.id
+  )
+}
+
 export function getCommitmentPulse(commitments, now = Date.now()) {
   return commitments.reduce((pulse, commitment) => {
     if (isCommitmentArchived(commitment)) return pulse
@@ -103,7 +123,12 @@ export function filterAndSortCommitments(commitments, filter, search, now = Date
       if (filter === 'blocked' && commitment.status !== 'blocked') return false
       if (filter === 'completed' && !terminalStatuses.has(commitment.status)) return false
       if (!normalizedSearch) return true
-      return [commitment.title, commitment.description, commitment.sourceMeetingTitle, commitment.evidenceQuote]
+      return [
+        commitment.title,
+        commitment.description,
+        commitment.sourceMeetingId ? null : commitment.sourceMeetingTitle,
+        commitment.sourceMeetingId ? null : commitment.evidenceQuote,
+      ]
         .some((value) => String(value || '').toLowerCase().includes(normalizedSearch))
     })
     .sort((a, b) => {

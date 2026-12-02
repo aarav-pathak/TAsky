@@ -43,6 +43,19 @@ service cloud.firestore {
       return /databases/$(database)/documents/meetings/$(meetingId);
     }
 
+    function validSourceMeetingReference(data, projectId) {
+      return !('sourceMeetingId' in data) || data.sourceMeetingId == null || (
+        exists(meetingPath(data.sourceMeetingId)) &&
+        get(meetingPath(data.sourceMeetingId)).data.projectId == projectId &&
+        (get(meetingPath(data.sourceMeetingId)).data.visibility == 'project' ||
+         get(meetingPath(data.sourceMeetingId)).data.userId == request.auth.uid)
+      );
+    }
+
+    function sourceMeetingId(data) {
+      return ('sourceMeetingId' in data) ? data.sourceMeetingId : null;
+    }
+
     function validCommitment(data, projectId) {
       return data.projectId == projectId &&
         data.title is string && data.title.size() > 0 && data.title.size() <= 180 &&
@@ -55,7 +68,10 @@ service cloud.firestore {
         (data.currentDueAt == null || data.currentDueAt is timestamp) &&
         (data.sourceMeetingTitle == null || (data.sourceMeetingTitle is string && data.sourceMeetingTitle.size() <= 180)) &&
         (!('sourceMeetingId' in data) || data.sourceMeetingId == null || data.sourceMeetingId is string) &&
-        (!('sourceMeetingId' in data) || data.sourceMeetingId == null || (exists(meetingPath(data.sourceMeetingId)) && get(meetingPath(data.sourceMeetingId)).data.projectId == projectId)) &&
+        (!('sourceMeetingId' in data) || data.sourceMeetingId == null || (
+          exists(meetingPath(data.sourceMeetingId)) &&
+          get(meetingPath(data.sourceMeetingId)).data.projectId == projectId
+        )) &&
         data.isArchived is bool &&
         ((data.isArchived == false && data.deletedAt == null && data.deletedBy == null) ||
          (data.isArchived == true && data.deletedAt is timestamp && data.deletedBy == request.auth.uid)) &&
@@ -148,6 +164,7 @@ service cloud.firestore {
           request.resource.data.updatedAt is timestamp &&
           request.resource.data.lastEventId is string &&
           validCommitment(request.resource.data, projectId) &&
+          validSourceMeetingReference(request.resource.data, projectId) &&
           eventMatchesAfter(projectId, commitmentId, request.resource.data.lastEventId);
         allow update: if projectMember(projectId) &&
           request.resource.data.createdBy == resource.data.createdBy &&
@@ -165,6 +182,8 @@ service cloud.firestore {
             'updatedAt', 'schemaVersion', 'lastEventId', 'revision', 'isArchived', 'deletedAt', 'deletedBy'
           ]) &&
           validCommitment(request.resource.data, projectId) &&
+          (sourceMeetingId(request.resource.data) == sourceMeetingId(resource.data) ||
+           validSourceMeetingReference(request.resource.data, projectId)) &&
           eventMatchesAfter(projectId, commitmentId, request.resource.data.lastEventId) &&
           validCommitmentArchiveTransition(projectId, commitmentId, resource.data, request.resource.data);
         allow delete: if false;
@@ -225,25 +244,81 @@ service cloud.firestore {
       );
       allow delete: if signedIn() && (
         resource.data.userId == request.auth.uid ||
-        (resource.data.projectId != null && projectLeader(resource.data.projectId))
+        (resource.data.visibility == 'project' &&
+         resource.data.projectId != null &&
+         projectLeader(resource.data.projectId))
       );
     }
 
+    function canAccessExistingMeeting(meetingId) {
+      let m = get(meetingPath(meetingId)).data;
+      return m.userId == request.auth.uid ||
+        (m.visibility == 'project' && m.projectId != null && projectMember(m.projectId));
+    }
+
+    function canAccessMeeting(meetingId) {
+      return signedIn() && exists(meetingPath(meetingId)) && canAccessExistingMeeting(meetingId);
+    }
+
+    function validExtraction(data, meetingId) {
+      let m = get(meetingPath(meetingId)).data;
+      return data.meetingReviewId == meetingId &&
+        data.projectId == m.projectId &&
+        data.schemaVersion == 1 &&
+        data.status in ['processing', 'completed', 'failed'] &&
+        data.sourceTextHash is string && data.sourceTextHash.size() > 0 && data.sourceTextHash.size() <= 128 &&
+        data.decisions is list && data.decisions.size() <= 50 &&
+        data.proposedCommitments is list && data.proposedCommitments.size() <= 50 &&
+        data.openQuestions is list && data.openQuestions.size() <= 50 &&
+        data.followUps is list && data.followUps.size() <= 50;
+    }
+
     match /meetings/{meetingId} {
-      allow get: if signedIn();
+      allow get: if canAccessMeeting(meetingId);
       allow list: if signedIn() && (
         resource.data.userId == request.auth.uid ||
-        (resource.data.projectId != null && projectMember(resource.data.projectId))
+        (resource.data.visibility == 'project' &&
+         resource.data.projectId != null &&
+         projectMember(resource.data.projectId))
       );
-      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if signedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.visibility in ['private', 'project'] &&
+        (request.resource.data.visibility == 'private' ||
+         (request.resource.data.projectId != null && projectMember(request.resource.data.projectId)));
       allow update: if signedIn() && (
         resource.data.userId == request.auth.uid ||
-        (resource.data.projectId != null && projectMember(resource.data.projectId))
-      );
+        (resource.data.visibility == 'project' &&
+         resource.data.projectId != null &&
+         projectMember(resource.data.projectId))
+      ) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.projectId == resource.data.projectId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 50000));
       allow delete: if signedIn() && (
         resource.data.userId == request.auth.uid ||
-        (resource.data.projectId != null && projectLeader(resource.data.projectId))
+        (resource.data.visibility == 'project' &&
+         resource.data.projectId != null &&
+         projectLeader(resource.data.projectId))
       );
+
+      match /extractions/{extractionId} {
+        allow get, list: if canAccessMeeting(meetingId);
+        allow create: if canAccessMeeting(meetingId) &&
+          request.resource.data.createdBy == request.auth.uid &&
+          request.resource.data.createdAt is timestamp &&
+          request.resource.data.updatedAt is timestamp &&
+          validExtraction(request.resource.data, meetingId);
+        allow update: if canAccessMeeting(meetingId) &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.projectId == resource.data.projectId &&
+          request.resource.data.meetingReviewId == resource.data.meetingReviewId &&
+          request.resource.data.updatedAt is timestamp &&
+          validExtraction(request.resource.data, meetingId);
+        allow delete: if false;
+      }
     }
 
     match /notes/{noteId} {

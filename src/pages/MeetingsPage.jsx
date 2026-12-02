@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { GoogleAuthProvider, linkWithPopup, reauthenticateWithPopup } from 'firebase/auth'
 import { db } from '../lib/firebase'
 import { scopedQueries, subscribeToQueries, useAccessibleProjects, useUserScopedList } from '../lib/firestoreQueries'
@@ -8,6 +9,7 @@ import {
   serverTimestamp,
   deleteDoc,
   doc,
+  getDoc,
 } from 'firebase/firestore'
 import { useAuth } from '../contexts/AuthContext'
 import { Button } from '../components/ui/button'
@@ -15,6 +17,7 @@ import { Select } from '../components/ui/select'
 import { Video, Link as LinkIcon, Calendar, Trash2, ExternalLink } from 'lucide-react'
 import DateTimePicker from '../components/ui/datetime-picker'
 import ConfirmModal from '../components/ui/ConfirmModal'
+import MeetingOutcomeReviewDrawer from '../components/MeetingOutcomeReviewDrawer'
 import { NotchCard } from '../design'
 
 function formatMeetingDate(dateStr) {
@@ -57,6 +60,49 @@ export default function MeetingsPage() {
   const [googleEventMeta, setGoogleEventMeta] = useState('')
   const [googleMeetUrl, setGoogleMeetUrl] = useState('')
   const [confirmAction, setConfirmAction] = useState(null)
+  const [reviewingMeeting, setReviewingMeeting] = useState(null)
+  const [openMeetingError, setOpenMeetingError] = useState('')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const handledMeetingIdRef = useRef(null)
+
+  useEffect(() => {
+    const openMeetingId = location.state?.openMeetingId
+    if (!openMeetingId) {
+      handledMeetingIdRef.current = null
+      return
+    }
+    if (!userId || handledMeetingIdRef.current === openMeetingId) return
+
+    handledMeetingIdRef.current = openMeetingId
+    let cancelled = false
+    setOpenMeetingError('')
+    getDoc(doc(db, 'meetings', openMeetingId))
+      .then((snapshot) => {
+        if (cancelled) return
+        if (!snapshot.exists()) throw new Error('Meeting unavailable.')
+        const meeting = { id: snapshot.id, ...snapshot.data() }
+        const expectedProjectId = location.state?.openMeetingProjectId
+        const canOpen = meeting.userId === userId || meeting.visibility === 'project'
+        const isExpectedProject = !expectedProjectId || meeting.projectId === expectedProjectId
+        if (!canOpen || !isExpectedProject) throw new Error('Meeting unavailable.')
+        setReviewingMeeting(meeting)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        console.error('Source meeting load failed:', error)
+        setOpenMeetingError('Source meeting unavailable or access denied.')
+      })
+      .finally(() => {
+        if (!cancelled) {
+          navigate(`${location.pathname}${location.search}`, { replace: true, state: {} })
+        }
+      })
+    return () => {
+      cancelled = true
+      handledMeetingIdRef.current = null
+    }
+  }, [location.pathname, location.search, location.state?.openMeetingId, location.state?.openMeetingProjectId, navigate, userId])
 
   useEffect(() => {
     if (!userId) return
@@ -113,7 +159,7 @@ export default function MeetingsPage() {
   const projectIds = new Set(projects.map((p) => p.id))
   const visibleMeetings = meetings.filter((m) => {
     if (m.userId === user?.uid) return true
-    if (m.projectId && projectIds.has(m.projectId)) return true
+    if (m.visibility === 'project' && m.projectId && projectIds.has(m.projectId)) return true
     return false
   })
 
@@ -317,6 +363,11 @@ export default function MeetingsPage() {
       <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#20201F] dark:text-[#F3F3EE]">
         Meetings
       </h1>
+      {openMeetingError && (
+        <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/[0.06] px-3 py-2.5 text-[13px] text-red-700 dark:text-red-200">
+          {openMeetingError}
+        </p>
+      )}
 
       {/* Schedule Form */}
       <NotchCard
@@ -548,9 +599,18 @@ export default function MeetingsPage() {
                     <Video size={14} strokeWidth={1.5} />
                     <span>{platform || 'Meeting link'}</span>
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[11px] font-mono-tabular">
-                    {meeting.visibility === 'project' ? 'Project' : 'Private'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setOpenMeetingError(''); setReviewingMeeting(meeting) }}
+                      className="text-[12px] font-medium text-[#5E3A5C] hover:underline dark:text-[#D2D2CC] cursor-pointer"
+                    >
+                      Review outcomes
+                    </button>
+                    <span className="px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[11px] font-mono-tabular">
+                      {meeting.visibility === 'project' ? 'Project' : 'Private'}
+                    </span>
+                  </div>
                 </div>
               </NotchCard>
             )
@@ -566,6 +626,15 @@ export default function MeetingsPage() {
         onConfirm={confirmAction?.onConfirm}
         destructive={confirmAction?.destructive}
       />
+
+      {reviewingMeeting && (
+        <MeetingOutcomeReviewDrawer
+          meeting={visibleMeetings.find((m) => m.id === reviewingMeeting.id) || reviewingMeeting}
+          project={projects.find((p) => p.id === reviewingMeeting.projectId) || null}
+          user={user}
+          onClose={() => setReviewingMeeting(null)}
+        />
+      )}
     </div>
   )
 }

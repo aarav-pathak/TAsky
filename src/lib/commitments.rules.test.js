@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { commitmentEventId, commitmentTransitionEventId } from './commitments.js'
-import { fetchArchivedCommitmentsPage, fetchCommitmentEventsPage, mergeUniqueById, saveCommitmentAtomically, transitionCommitmentArchiveAtomically } from './commitmentWrites.js'
+import { fetchArchivedCommitmentsPage, fetchCommitmentEventsPage, fetchTaskCommitment, mergeUniqueById, saveCommitmentAtomically, transitionCommitmentArchiveAtomically } from './commitmentWrites.js'
 
 const projectId = 'evolvm-commitment-rules-test'
 const testEnv = await initializeTestEnvironment({
@@ -164,6 +164,123 @@ test('project member can read the same commitment and task collections used by t
   const db = testEnv.authenticatedContext('member').firestore()
   await assertSucceeds(getDocs(collection(db, 'projects', 'project-a', 'commitments')))
   await assertSucceeds(getDocs(query(collection(db, 'tasks'), where('projectId', '==', 'project-a'))))
+})
+
+test('task commitment lookup uses the existing commitment pointer and leaves unlinked task schema unchanged', async () => {
+  const db = testEnv.authenticatedContext('member').firestore()
+  const taskRef = doc(db, 'tasks', 'reverse-link-task')
+  await assertSucceeds(setDoc(taskRef, {
+    title: 'Review the release plan',
+    description: '',
+    completed: false,
+    userId: 'member',
+    createdBy: 'member',
+    projectId: 'project-a',
+    createdAt: serverTimestamp(),
+  }))
+
+  const task = { id: taskRef.id, projectId: 'project-a' }
+  assert.deepEqual(await fetchTaskCommitment(db, task), { status: 'unlinked' })
+
+  const { batch, commitmentRef } = createBatch(db, { id: 'reverse-link-commitment' })
+  await assertSucceeds(batch.commit())
+  const before = (await getDoc(commitmentRef)).data()
+  const eventRef = doc(collection(db, 'projects', 'project-a', 'commitments', commitmentRef.id, 'events'))
+  await assertSucceeds(saveCommitmentAtomically(db, {
+    commitmentRef,
+    eventRef,
+    linkedTaskRef: taskRef,
+    commitmentData: {
+      projectId: 'project-a',
+      linkedTaskId: taskRef.id,
+      revision: before.revision + 1,
+      updatedAt: serverTimestamp(),
+      lastEventId: eventRef.id,
+    },
+    eventData: {
+      commitmentId: commitmentRef.id,
+      projectId: 'project-a',
+      type: 'task_linked',
+      actorId: 'member',
+      field: 'linkedTaskId',
+      previousValue: null,
+      newValue: taskRef.id,
+      createdAt: serverTimestamp(),
+      changeSetId: eventRef.id,
+    },
+    expectedRevision: before.revision,
+  }))
+
+  const result = await fetchTaskCommitment(db, task)
+  assert.equal(result.status, 'linked')
+  assert.equal(result.commitment.id, commitmentRef.id)
+  assert.equal(result.commitment.linkedTaskId, taskRef.id)
+  assert.equal((await getDoc(taskRef)).data().commitmentId, undefined)
+  assert.equal((await getDoc(taskRef)).data().userId, 'member')
+  assert.equal((await getDoc(taskRef)).data().createdBy, 'member')
+
+  const { batch: crossBatch, commitmentRef: crossCommitmentRef } = createBatch(db, { id: 'transaction-cross-project' })
+  await assertSucceeds(crossBatch.commit())
+  const crossBefore = (await getDoc(crossCommitmentRef)).data()
+  const crossEventRef = doc(collection(db, 'projects', 'project-a', 'commitments', crossCommitmentRef.id, 'events'))
+  await assert.rejects(saveCommitmentAtomically(db, {
+    commitmentRef: crossCommitmentRef,
+    eventRef: crossEventRef,
+    linkedTaskRef: doc(db, 'tasks', 'task-b'),
+    commitmentData: {
+      projectId: 'project-a',
+      linkedTaskId: 'task-b',
+      revision: crossBefore.revision + 1,
+      updatedAt: serverTimestamp(),
+      lastEventId: crossEventRef.id,
+    },
+    eventData: {
+      commitmentId: crossCommitmentRef.id,
+      projectId: 'project-a',
+      type: 'task_linked',
+      actorId: 'member',
+      createdAt: serverTimestamp(),
+      changeSetId: crossEventRef.id,
+    },
+    expectedRevision: crossBefore.revision,
+  }), /Linked task must belong to this project/)
+  assert.equal((await getDoc(crossCommitmentRef)).data().linkedTaskId, null)
+
+  const missingTaskEventRef = doc(collection(db, 'projects', 'project-a', 'commitments', crossCommitmentRef.id, 'events'))
+  await assert.rejects(saveCommitmentAtomically(db, {
+    commitmentRef: crossCommitmentRef,
+    eventRef: missingTaskEventRef,
+    linkedTaskRef: doc(db, 'tasks', 'deleted-task'),
+    commitmentData: {
+      projectId: 'project-a',
+      linkedTaskId: 'deleted-task',
+      revision: crossBefore.revision + 1,
+      updatedAt: serverTimestamp(),
+      lastEventId: missingTaskEventRef.id,
+    },
+    eventData: {
+      commitmentId: crossCommitmentRef.id,
+      projectId: 'project-a',
+      type: 'task_linked',
+      actorId: 'member',
+      createdAt: serverTimestamp(),
+      changeSetId: missingTaskEventRef.id,
+    },
+    expectedRevision: crossBefore.revision,
+  }), /Linked task no longer exists/)
+  assert.equal((await getDoc(crossCommitmentRef)).data().linkedTaskId, null)
+})
+
+test('task commitment lookup fails safely for inaccessible or ambiguous records', async () => {
+  const strangerDb = testEnv.authenticatedContext('stranger').firestore()
+  await assert.rejects(fetchTaskCommitment(strangerDb, { id: 'task-a', projectId: 'project-a' }))
+
+  const memberDb = testEnv.authenticatedContext('member').firestore()
+  const { batch: firstBatch } = createBatch(memberDb, { id: 'duplicate-task-link-a', taskId: 'task-a' })
+  const { batch: secondBatch } = createBatch(memberDb, { id: 'duplicate-task-link-b', taskId: 'task-a' })
+  await assertSucceeds(firstBatch.commit())
+  await assertSucceeds(secondBatch.commit())
+  assert.deepEqual(await fetchTaskCommitment(memberDb, { id: 'task-a', projectId: 'project-a' }), { status: 'unavailable' })
 })
 
 test('member can update commitment with linked event and preserved original due date', async () => {

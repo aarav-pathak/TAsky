@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "test:commitments": "node --test src/lib/commitments.test.js",
-    "test:rules": "node --test src/lib/commitments.rules.test.js",
+    "test:meetings": "node --test src/lib/meetingOutcomeExtraction.test.js",
+    "test:rules": "node --test src/lib/commitments.rules.test.js src/lib/meetingOutcomeWrites.rules.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

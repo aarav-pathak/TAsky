@@ -1,12 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { resolveOwnerForCommitment } from './meetingOutcomeExtraction.js'
 import {
   assertCommitmentRevision,
+  buildProjectMembers,
   commitmentEventId,
   commitmentTransitionEventId,
   dateEventValue,
   filterAndSortCommitments,
   getCommitmentPulse,
+  isTaskCommitmentLinkValid,
   isCommitmentArchived,
   isCommitmentDueSoon,
   isCommitmentOverdue,
@@ -112,4 +115,99 @@ test('isCommitmentArchived respects canonical isArchived field and legacy delete
   assert.equal(isCommitmentArchived({ isArchived: false, deletedAt: null }), false)
   assert.equal(isCommitmentArchived({ deletedAt: new Date(now) }), true)
   assert.equal(isCommitmentArchived({}), false)
+})
+
+
+// --- Phase B: Owner resolution unit tests ---
+const projectMembers = [
+  { id: 'uid-alice', name: 'Alice', displayName: 'Alice Smith' },
+  { id: 'uid-bob',   name: 'Bob',   displayName: 'Bob Jones' },
+]
+
+test('resolves exact display-name match to member UID', () => {
+  const result = resolveOwnerForCommitment({ ownerName: 'Alice' }, projectMembers)
+  assert.deepEqual(result, { status: 'matched', uid: 'uid-alice' })
+})
+
+test('resolution is case-insensitive and trims whitespace', () => {
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: '  alice  ' }, projectMembers), { status: 'matched', uid: 'uid-alice' })
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: 'ALICE' },     projectMembers), { status: 'matched', uid: 'uid-alice' })
+})
+
+test('returns unresolved when name is not in members list', () => {
+  const result = resolveOwnerForCommitment({ ownerName: 'Priya' }, projectMembers)
+  assert.deepEqual(result, { status: 'unresolved', uid: null })
+})
+
+test('returns ambiguous when two members share the same first name', () => {
+  const ambiguous = [
+    { id: 'uid-alice-a', name: 'Alice' },
+    { id: 'uid-alice-b', name: 'Alice' },
+  ]
+  const result = resolveOwnerForCommitment({ ownerName: 'Alice' }, ambiguous)
+  assert.deepEqual(result, { status: 'ambiguous', uid: null })
+})
+
+test('returns none when item has no ownerName and no ownerId', () => {
+  assert.deepEqual(resolveOwnerForCommitment({},                        projectMembers), { status: 'none', uid: null })
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: '' },         projectMembers), { status: 'none', uid: null })
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: null },       projectMembers), { status: 'none', uid: null })
+})
+
+test('returns matched directly when ownerId is already set and member exists', () => {
+  const result = resolveOwnerForCommitment({ ownerId: 'uid-bob', ownerName: 'Bob' }, projectMembers)
+  assert.deepEqual(result, { status: 'matched', uid: 'uid-bob' })
+})
+
+test('returns invalid when stored ownerId is not in the members array', () => {
+  const result = resolveOwnerForCommitment({ ownerId: 'uid-removed' }, projectMembers)
+  assert.deepEqual(result, { status: 'invalid', uid: 'uid-removed' })
+})
+
+test('wrong-project member (empty members list) returns unresolved, never matched', () => {
+  const result = resolveOwnerForCommitment({ ownerName: 'Alice' }, [])
+  assert.deepEqual(result, { status: 'unresolved', uid: null })
+})
+
+test('resolution does not mutate the extraction item', () => {
+  const item = { ownerName: 'Alice', ownerId: null }
+  resolveOwnerForCommitment(item, projectMembers)
+  assert.equal(item.ownerId, null)  // unchanged
+})
+
+// --- Explicitly unassigned state ---
+test('returns unassigned when ownerExplicitlyUnassigned is true and ownerId is null', () => {
+  const result = resolveOwnerForCommitment({ ownerExplicitlyUnassigned: true }, projectMembers)
+  assert.deepEqual(result, { status: 'unassigned', uid: null })
+})
+
+test('explicitly unassigned is distinct from no owner stated (none)', () => {
+  const none = resolveOwnerForCommitment({}, projectMembers)
+  const unassigned = resolveOwnerForCommitment({ ownerExplicitlyUnassigned: true }, projectMembers)
+  assert.notEqual(none.status, unassigned.status)
+  assert.equal(none.status, 'none')
+  assert.equal(unassigned.status, 'unassigned')
+})
+
+test('stored ownerId wins over ownerExplicitlyUnassigned when uid is in members', () => {
+  const result = resolveOwnerForCommitment({ ownerId: 'uid-alice', ownerExplicitlyUnassigned: true }, projectMembers)
+  assert.deepEqual(result, { status: 'matched', uid: 'uid-alice' })
+})
+
+test('buildProjectMembers hydrates displayName from public profiles map', () => {
+  const proj = { leaderId: 'uid-lead', memberIds: ['uid-alice'], members: [{ uid: 'uid-alice', email: 'alice@e.com' }] }
+  const byUid = { 'uid-alice': { displayName: 'Alice Smith' }, 'uid-lead': { displayName: 'Lead User' } }
+  const result = buildProjectMembers(proj, byUid)
+  assert.equal(result.find((m) => m.id === 'uid-alice')?.name, 'Alice Smith')
+  assert.equal(result.find((m) => m.id === 'uid-lead')?.name, 'Lead User')
+})
+
+test('task-to-commitment lookup requires matching stable IDs and project IDs', () => {
+  const task = { id: 'task-1', projectId: 'project-a' }
+  const commitment = { id: 'commitment-1', projectId: 'project-a', linkedTaskId: 'task-1' }
+
+  assert.equal(isTaskCommitmentLinkValid(task, commitment), true)
+  assert.equal(isTaskCommitmentLinkValid({ ...task, projectId: 'project-b' }, commitment), false)
+  assert.equal(isTaskCommitmentLinkValid(task, { ...commitment, linkedTaskId: 'task-2' }), false)
+  assert.equal(isTaskCommitmentLinkValid(task, { ...commitment, id: '' }), false)
 })
