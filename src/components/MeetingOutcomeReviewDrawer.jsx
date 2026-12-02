@@ -340,7 +340,6 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
       }
 
       setExtraction(outcome.extraction)
-      setNotice(outcome.notice)
     } catch (err) {
       if (!isStale() && err?.name !== 'AbortError') {
         setError(err?.message || 'Outcome extraction failed.')
