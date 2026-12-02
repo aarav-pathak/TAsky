@@ -60,6 +60,7 @@ export async function executeExtractionWorkflow({
   meetingRef,
   meeting,
   notes,
+  persistedNotes = null,
   notesVersion = 0,
   userId,
   members = [],
@@ -90,7 +91,15 @@ export async function executeExtractionWorkflow({
   let nextNotesVersion = notesVersion
   let notesSaved = false
 
-  if (notes !== (meeting.notes || '')) {
+  const baselineNotes = persistedNotes !== null ? persistedNotes : (meeting.notes || '')
+  if (notes !== baselineNotes) {
+    if (notes.length > 50_000) {
+      return {
+        status: 'validation_error',
+        error: 'Edited meeting notes exceed 50,000 characters. Trim notes before saving.',
+        canFallback: false,
+      }
+    }
     await saveMeetingNotesFn(db, {
       meetingRef,
       notes,

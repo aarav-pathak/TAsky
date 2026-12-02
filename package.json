@@ -8,9 +8,9 @@
     "build": "vite build",
     "lint": "eslint .",
     "test:commitments": "node --test src/lib/commitments.test.js",
-    "test:meetings": "node --test src/lib/meetingOutcomeExtraction.test.js src/lib/geminiExtractionClient.test.js",
+    "test:meetings": "node --test src/lib/meetingOutcomeExtraction.test.js src/lib/geminiExtractionClient.test.js src/lib/googleMeetClient.test.js",
     "test:worker": "node --test worker/test/*.test.js",
-    "test:rules": "node --test src/lib/commitments.rules.test.js src/lib/meetingOutcomeWrites.rules.test.js",
+    "test:rules": "node --test src/lib/commitments.rules.test.js src/lib/meetingOutcomeWrites.rules.test.js src/lib/googleMeetImport.rules.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

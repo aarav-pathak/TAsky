@@ -12,7 +12,8 @@ import {
   isExtractionOutdated,
   validateNotesForExtraction,
 } from '../lib/meetingExtractionWorkflow'
-import { hashSourceText, resolveOwnerForCommitment, toLocalDateInputValue } from '../lib/meetingOutcomeExtraction'
+import { hashSourceText, MAX_TRANSCRIPT_CHARS, resolveOwnerForCommitment, toLocalDateInputValue } from '../lib/meetingOutcomeExtraction'
+import { loadFullMeetingTranscript } from '../lib/googleMeetImport'
 import {
   approveProposedCommitment,
   fetchLatestMeetingExtraction,
@@ -144,6 +145,7 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
   const [savingNotes, setSavingNotes] = useState(false)
   const [extraction, setExtraction] = useState(null)
   const [loadingExtraction, setLoadingExtraction] = useState(true)
+  const [loadingTranscript, setLoadingTranscript] = useState(false)
   const [extracting, setExtracting] = useState(false)
   const [busyItemId, setBusyItemId] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
@@ -158,6 +160,7 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
   const activeRequestIdRef = useRef(0)
   const activeMeetingIdRef = useRef(meeting?.id || null)
   const latestNotesRef = useRef(notes)
+  const loadedTranscriptRef = useRef(meeting?.notes || '')
 
   const workerUrl = getExtractionWorkerUrl()
   const workerConfigured = Boolean(workerUrl)
@@ -200,6 +203,7 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
     abortControllerRef.current = null
     activeRequestIdRef.current += 1
     latestNotesRef.current = meeting.notes || ''
+    loadedTranscriptRef.current = meeting.notes || ''
     setNotes(meeting.notes || '')
     setNotesVersion(meeting.notesVersion || 0)
     setLoadingExtraction(true)
@@ -221,6 +225,28 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
       .finally(() => {
         if (!cancelled) setLoadingExtraction(false)
       })
+    if (meeting.transcriptChunkCount > 0) {
+      setLoadingTranscript(true)
+      loadFullMeetingTranscript(db, meeting)
+        .then((fullText) => {
+          if (cancelled || !fullText) return
+          if (latestNotesRef.current === (meeting.notes || '')) {
+            loadedTranscriptRef.current = fullText
+            latestNotesRef.current = fullText
+            setNotes(fullText)
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setError((prev) => prev || 'Could not load full transcript chunks; showing saved preview.')
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingTranscript(false)
+        })
+    } else {
+      setLoadingTranscript(false)
+    }
     return () => {
       cancelled = true
       abortControllerRef.current?.abort()
@@ -309,6 +335,7 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
         meetingRef: doc(db, 'meetings', meeting.id),
         meeting,
         notes,
+        persistedNotes: loadedTranscriptRef.current,
         notesVersion,
         userId: user.uid,
         members,
@@ -539,9 +566,14 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
                 Meeting notes / transcript
               </label>
               <span className="font-mono-tabular text-xs text-[#686861] dark:text-[#9A9A93]">
-                {notes.length.toLocaleString()} / 50,000 chars
+                {notes.length.toLocaleString()} / {MAX_TRANSCRIPT_CHARS.toLocaleString()} chars
               </span>
             </div>
+            {meeting.transcriptTruncated && (
+              <p role="status" className="mt-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.07] px-3 py-2 text-[12px] text-amber-800 dark:text-amber-200">
+                This imported Google Meet transcript reached a safety/pagination limit and may be incomplete.
+              </p>
+            )}
             <textarea
               id="meeting-notes-input"
               rows={6}
@@ -565,7 +597,7 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
               </button>
               <button
                 type="button"
-                disabled={extracting || !notes.trim()}
+                disabled={extracting || loadingTranscript || !notes.trim()}
                 onClick={() => handleTriggerExtract(workerConfigured ? 'gemini' : 'local-fallback')}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#5E3A5C] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#7A4D78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] disabled:opacity-50 dark:focus-visible:ring-[#A1A19A] cursor-pointer"
               >

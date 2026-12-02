@@ -5,15 +5,26 @@ compatibility_date = "2025-12-01"
 [vars]
 FIREBASE_PROJECT_ID = "taskmanager-1f579"
 GEMINI_MODEL = "gemini-3.5-flash-lite"
-ALLOW_DEV_ORIGINS = "true"
+GOOGLE_OAUTH_CLIENT_ID = "637387980387-77s8m2s6l95o2d2hajk6thgqpsgkemof.apps.googleusercontent.com"
+ALLOW_DEV_ORIGINS = "false"
 ENVIRONMENT = "production"
 # Optional comma-separated extra origins:
 # ALLOWED_ORIGINS = "https://evolvm.tech,https://www.evolvm.tech"
 
+[[kv_namespaces]]
+binding = "GOOGLE_OAUTH_KV"
+id = "5ac43b1ca0604ccf8476b45e0609e923"
+
 # Local development overrides go in worker/.dev.vars (gitignored):
 #   GEMINI_API_KEY=...
+#   GOOGLE_OAUTH_CLIENT_ID=...
+#   GOOGLE_OAUTH_CLIENT_SECRET=...
+#   OAUTH_TOKEN_ENCRYPTION_KEY=...
 #   ALLOW_DEV_ORIGINS=true
 #   ENVIRONMENT=development
 #
-# Production secret (manual CLI step, NEVER commit):
+# Production secrets (manual CLI step, NEVER commit):
 #   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put GOOGLE_OAUTH_CLIENT_ID
+#   npx wrangler secret put GOOGLE_OAUTH_CLIENT_SECRET
+#   npx wrangler secret put OAUTH_TOKEN_ENCRYPTION_KEY

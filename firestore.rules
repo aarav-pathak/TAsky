@@ -260,6 +260,14 @@ service cloud.firestore {
       return signedIn() && exists(meetingPath(meetingId)) && canAccessExistingMeeting(meetingId);
     }
 
+    function canAccessMeetingAfter(meetingId) {
+      let m = getAfter(meetingPath(meetingId)).data;
+      return signedIn() && existsAfter(meetingPath(meetingId)) && (
+        m.userId == request.auth.uid ||
+        (m.visibility == 'project' && m.projectId != null && projectMember(m.projectId))
+      );
+    }
+
     function validExtraction(data, meetingId) {
       let m = get(meetingPath(meetingId)).data;
       return data.meetingReviewId == meetingId &&
@@ -273,8 +281,25 @@ service cloud.firestore {
         data.followUps is list && data.followUps.size() <= 50;
     }
 
+    function validGoogleMeetImportCreate(data) {
+      return !('sourceProvider' in data) || data.sourceProvider == null || (
+        data.sourceProvider == 'google_meet' &&
+        data.visibility == 'project' &&
+        data.projectId is string && data.projectId.size() > 0 &&
+        projectMember(data.projectId) &&
+        data.importedBy == request.auth.uid &&
+        data.importedAt is timestamp &&
+        data.sourceConferenceRecord is string &&
+        data.sourceConferenceRecord.size() > 0 &&
+        data.sourceConferenceRecord.size() <= 200 &&
+        data.sourceTranscriptName is string &&
+        data.sourceTranscriptName.size() > 0 &&
+        data.sourceTranscriptName.size() <= 250
+      );
+    }
+
     match /meetings/{meetingId} {
-      allow get: if canAccessMeeting(meetingId);
+      allow get: if signedIn() && (resource == null || canAccessExistingMeeting(meetingId));
       allow list: if signedIn() && (
         resource.data.userId == request.auth.uid ||
         (resource.data.visibility == 'project' &&
@@ -285,7 +310,9 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.visibility in ['private', 'project'] &&
         (request.resource.data.visibility == 'private' ||
-         (request.resource.data.projectId != null && projectMember(request.resource.data.projectId)));
+         (request.resource.data.projectId != null && projectMember(request.resource.data.projectId))) &&
+        (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 50000)) &&
+        validGoogleMeetImportCreate(request.resource.data);
       allow update: if signedIn() && (
         resource.data.userId == request.auth.uid ||
         (resource.data.visibility == 'project' &&
@@ -295,6 +322,9 @@ service cloud.firestore {
         request.resource.data.userId == resource.data.userId &&
         request.resource.data.projectId == resource.data.projectId &&
         request.resource.data.createdAt == resource.data.createdAt &&
+        (!('sourceProvider' in resource.data) || request.resource.data.sourceProvider == resource.data.sourceProvider) &&
+        (!('sourceConferenceRecord' in resource.data) || request.resource.data.sourceConferenceRecord == resource.data.sourceConferenceRecord) &&
+        (!('sourceTranscriptName' in resource.data) || request.resource.data.sourceTranscriptName == resource.data.sourceTranscriptName) &&
         (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 50000));
       allow delete: if signedIn() && (
         resource.data.userId == request.auth.uid ||
@@ -318,6 +348,28 @@ service cloud.firestore {
           request.resource.data.updatedAt is timestamp &&
           validExtraction(request.resource.data, meetingId);
         allow delete: if false;
+      }
+
+      match /transcriptChunks/{chunkId} {
+        allow get, list: if canAccessMeeting(meetingId);
+        allow create, update: if canAccessMeetingAfter(meetingId) &&
+          request.resource.data.keys().hasOnly([
+            'meetingId', 'projectId', 'chunkIndex', 'entries', 'entryCount', 'createdBy', 'createdAt'
+          ]) &&
+          request.resource.data.keys().hasAll([
+            'meetingId', 'projectId', 'chunkIndex', 'entries', 'entryCount', 'createdBy', 'createdAt'
+          ]) &&
+          request.resource.data.meetingId == meetingId &&
+          request.resource.data.projectId == getAfter(meetingPath(meetingId)).data.projectId &&
+          request.resource.data.chunkIndex is int &&
+          request.resource.data.chunkIndex >= 0 &&
+          request.resource.data.entries is list &&
+          request.resource.data.entries.size() <= 200 &&
+          request.resource.data.entryCount is int &&
+          request.resource.data.entryCount == request.resource.data.entries.size() &&
+          request.resource.data.createdBy == request.auth.uid &&
+          request.resource.data.createdAt is timestamp;
+        allow delete: if canAccessMeetingAfter(meetingId);
       }
     }
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createWorkerHandler } from '../src/index.js'
+import { buildAllowedOrigins, createWorkerHandler } from '../src/index.js'
 import { createSlidingWindowRateLimiter } from '../src/rateLimit.js'
 import { MAX_TRANSCRIPT_CHARS, validateAndGroundExtraction } from '../src/validation.js'
 
@@ -636,9 +636,9 @@ test('enforces disallowed POST origin, raw 128 KiB body cap, UTF-8 byte title cl
   assert.equal(badOriginRes.status, 403)
   assert.equal(badOriginRes.headers.get('access-control-allow-origin'), null)
 
-  // Raw body > 128 KiB with sourceText <= 50,000 chars (3-byte UTF-8) -> 413
+  // Raw body > 512 KiB with sourceText <= 200,000 chars (3-byte UTF-8) -> 413
   const oversizedRawRes = await handler(
-    makeRequest({ meetingId: 'mtg-1', sourceText: '中'.repeat(45_000) }, { token }),
+    makeRequest({ meetingId: 'mtg-1', sourceText: '中'.repeat(180_000) }, { token }),
     env
   )
   assert.equal(oversizedRawRes.status, 413)
@@ -886,4 +886,25 @@ test('validates owner matching, relative/ambiguous deadlines, suggestion-as-evid
   )
   assert.equal(noDateGrounded.proposedCommitments[0].dueAt, null)
   assert.equal(noDateGrounded.proposedCommitments[0].reviewStatus, 'needs_clarification')
+})
+
+test('separates local and production CORS origins and reports missing config clearly', async () => {
+  const prodOrigins = buildAllowedOrigins({ ALLOW_DEV_ORIGINS: 'false', ENVIRONMENT: 'production' })
+  assert.equal(prodOrigins.has('https://evolvm.tech'), true)
+  assert.equal(prodOrigins.has('http://localhost:5173'), false)
+  assert.equal(prodOrigins.has('http://127.0.0.1:5173'), false)
+
+  const devOrigins = buildAllowedOrigins({ ALLOW_DEV_ORIGINS: 'true', ENVIRONMENT: 'development' })
+  assert.equal(devOrigins.has('http://localhost:5173'), true)
+
+  const handler = createWorkerHandler({ fetchImpl: createMockFetch() })
+  const token = await signTestJwt({ sub: 'uid-alice', user_id: 'uid-alice' })
+  const missingExtractRes = await handler(
+    makeRequest({ meetingId: 'mtg-1', sourceText: 'Notes' }, { token }),
+    { FIREBASE_PROJECT_ID: PROJECT_ID, ENVIRONMENT: 'development', ALLOW_DEV_ORIGINS: 'true' }
+  )
+  assert.equal(missingExtractRes.status, 500)
+  const missingExtractJson = await missingExtractRes.json()
+  assert.equal(missingExtractJson.error.code, 'SERVER_CONFIG_ERROR')
+  assert.match(missingExtractJson.error.message, /GEMINI_API_KEY/)
 })

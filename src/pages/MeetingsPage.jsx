@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { Button } from '../components/ui/button'
 import { Select } from '../components/ui/select'
-import { Video, Link as LinkIcon, Calendar, Trash2, ExternalLink } from 'lucide-react'
+import { Video, Link as LinkIcon, Calendar, Trash2, ExternalLink, Download } from 'lucide-react'
 import DateTimePicker from '../components/ui/datetime-picker'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import MeetingOutcomeReviewDrawer from '../components/MeetingOutcomeReviewDrawer'
@@ -361,13 +361,24 @@ export default function MeetingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#20201F] dark:text-[#F3F3EE]">
-          Meetings
-        </h1>
-        <p className="mt-1 text-sm text-[#686861] dark:text-[#9A9A93]">
-          Schedule project or private meetings and review extracted outcomes
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#20201F] dark:text-[#F3F3EE]">
+            Meetings
+          </h1>
+          <p className="mt-1 text-sm text-[#686861] dark:text-[#9A9A93]">
+            Schedule project or private meetings and review extracted outcomes
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => navigate('/meetings/import')}
+          className="h-9 px-3.5 text-[13px] gap-1.5"
+        >
+          <Download size={14} strokeWidth={1.6} />
+          Import from Google Meet
+        </Button>
       </header>
       {openMeetingError && (
         <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/[0.06] px-3 py-2.5 text-[13px] text-red-700 dark:text-red-200">

@@ -13,6 +13,7 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage'))
 const NotesPage = lazy(() => import('./pages/NotesPage'))
 const TeamPage = lazy(() => import('./pages/TeamPage'))
 const MeetingsPage = lazy(() => import('./pages/MeetingsPage'))
+const GoogleMeetImportPage = lazy(() => import('./pages/GoogleMeetImportPage'))
 const CommitmentsPage = lazy(() => import('./pages/CommitmentsPage'))
 const JoinPage = lazy(() => import('./pages/JoinPage'))
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
@@ -45,6 +46,7 @@ export default function App() {
                 <Route path="/notes" element={<NotesPage />} />
                 <Route path="/team" element={<TeamPage />} />
                 <Route path="/meetings" element={<MeetingsPage />} />
+                <Route path="/meetings/import" element={<GoogleMeetImportPage />} />
                 <Route path="/commitments" element={<CommitmentsPage />} />
                 <Route path="/join/:code" element={<JoinPage />} />
                 <Route path="/notifications" element={<NotificationsPage />} />

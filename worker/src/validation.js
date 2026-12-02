@@ -1,5 +1,5 @@
-export const MAX_REQUEST_BYTES = 131_072
-export const MAX_TRANSCRIPT_CHARS = 50_000
+export const MAX_REQUEST_BYTES = 524_288
+export const MAX_TRANSCRIPT_CHARS = 200_000
 export const MAX_OUTCOMES_PER_CATEGORY = 50
 
 const CONFIDENCE_LEVELS = new Set(['high', 'medium', 'low'])

@@ -1,5 +1,5 @@
 export const EXTRACTION_SCHEMA_VERSION = 1
-export const MAX_TRANSCRIPT_CHARS = 50_000
+export const MAX_TRANSCRIPT_CHARS = 200_000
 export const MAX_OUTCOMES_PER_CATEGORY = 50
 
 export const REVIEW_STATUSES = [

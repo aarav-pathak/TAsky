@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import worker from './src/index.js'
+import { createMemoryKv } from './src/googleOAuth.js'
 
 async function loadDevVars(path) {
   try {
@@ -25,15 +26,35 @@ async function loadDevVars(path) {
 }
 
 const fileVars = await loadDevVars(new URL('./.dev.vars', import.meta.url))
+const devKv = createMemoryKv()
 const env = {
   FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID || fileVars.FIREBASE_PROJECT_ID || 'taskmanager-1f579',
   GEMINI_MODEL: process.env.GEMINI_MODEL || fileVars.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || fileVars.GEMINI_API_KEY || '',
+  GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID || fileVars.GOOGLE_OAUTH_CLIENT_ID || '',
+  GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET || fileVars.GOOGLE_OAUTH_CLIENT_SECRET || '',
+  GOOGLE_OAUTH_REDIRECT_URI: process.env.GOOGLE_OAUTH_REDIRECT_URI || fileVars.GOOGLE_OAUTH_REDIRECT_URI || '',
+  OAUTH_TOKEN_ENCRYPTION_KEY: process.env.OAUTH_TOKEN_ENCRYPTION_KEY || fileVars.OAUTH_TOKEN_ENCRYPTION_KEY || '',
+  GOOGLE_OAUTH_KV: devKv,
   ALLOW_DEV_ORIGINS: process.env.ALLOW_DEV_ORIGINS || fileVars.ALLOW_DEV_ORIGINS || 'true',
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || fileVars.ALLOWED_ORIGINS || '',
   ALLOW_FIREBASE_EMULATOR: process.env.ALLOW_FIREBASE_EMULATOR || fileVars.ALLOW_FIREBASE_EMULATOR || 'false',
   FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST || fileVars.FIRESTORE_EMULATOR_HOST || '',
   ENVIRONMENT: process.env.ENVIRONMENT || fileVars.ENVIRONMENT || 'development',
+}
+
+const REQUIRED_DEV_VARS = [
+  'GEMINI_API_KEY',
+  'GOOGLE_OAUTH_CLIENT_ID',
+  'GOOGLE_OAUTH_CLIENT_SECRET',
+  'OAUTH_TOKEN_ENCRYPTION_KEY',
+]
+const missingDevVars = REQUIRED_DEV_VARS.filter((key) => !env[key])
+if (missingDevVars.length > 0) {
+  console.warn(
+    `[evolvm-worker] Missing local config in worker/.dev.vars: ${missingDevVars.join(', ')}. ` +
+    'Affected endpoints will return SERVER_CONFIG_ERROR until configured.'
+  )
 }
 
 const port = Number(process.env.PORT || 8787)
