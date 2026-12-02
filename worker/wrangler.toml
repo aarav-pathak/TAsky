@@ -1,0 +1,19 @@
+name = "evolvm-ai-api"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "taskmanager-1f579"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+ALLOW_DEV_ORIGINS = "true"
+ENVIRONMENT = "production"
+# Optional comma-separated extra origins:
+# ALLOWED_ORIGINS = "https://evolvm.tech,https://www.evolvm.tech"
+
+# Local development overrides go in worker/.dev.vars (gitignored):
+#   GEMINI_API_KEY=...
+#   ALLOW_DEV_ORIGINS=true
+#   ENVIRONMENT=development
+#
+# Production secret (manual CLI step, NEVER commit):
+#   npx wrangler secret put GEMINI_API_KEY

@@ -45,7 +45,7 @@ export function verifyEvidenceQuote(quote, sourceText) {
 
 export function verifyEvidenceTimestamp(timestamp, sourceText) {
   if (!timestamp) return null
-  const cleanTs = String(timestamp).trim()
+  const cleanTs = String(timestamp).trim().slice(0, 80)
   if (!cleanTs || !String(sourceText || '').includes(cleanTs)) return null
   return cleanTs
 }
@@ -99,18 +99,55 @@ export function resolveOwnerForCommitment(item, members = []) {
   // No stored UID — try to match the extracted name hint.
   if (!nameHint || !nameHint.trim()) return { status: 'none', uid: null }
 
-  const target = normalizeWhitespace(nameHint).toLowerCase()
-  const hits = (Array.isArray(members) ? members : []).filter((m) => {
-    const candidates = [m.name, m.displayName, m.email?.split('@')[0]].filter(Boolean)
-    return candidates.some((c) => {
-      const norm = normalizeWhitespace(c).toLowerCase()
-      return norm === target || norm.startsWith(`${target} `)
-    })
-  })
+  // Respect explicit non-member / external-person flags from server grounding.
+  if (
+    item?.reviewStatus === 'needs_clarification' &&
+    item?.ownerId === null &&
+    typeof item?.uncertaintyReason === 'string' &&
+    /\b(external|not a member|not an active member)\b/i.test(item.uncertaintyReason)
+  ) {
+    return { status: 'unresolved', uid: null }
+  }
 
-  if (hits.length === 1) return { status: 'matched', uid: hits[0].id }
-  if (hits.length > 1) return { status: 'ambiguous', uid: null }
+  const list = Array.isArray(members) ? members : []
+  const target = normalizeWhitespace(nameHint).toLowerCase()
+  const getCandidates = (m) => [m.name, m.displayName, m.email?.split('@')[0]].filter(Boolean)
+
+  const exactHits = list.filter((m) =>
+    getCandidates(m).some((c) => normalizeWhitespace(c).toLowerCase() === target)
+  )
+  if (exactHits.length === 1) return { status: 'matched', uid: exactHits[0].id }
+  if (exactHits.length > 1) return { status: 'ambiguous', uid: null }
+
+  if (!target.includes(' ')) {
+    const prefixHits = list.filter((m) =>
+      getCandidates(m).some((c) => normalizeWhitespace(c).toLowerCase().startsWith(`${target} `))
+    )
+    if (prefixHits.length === 1) return { status: 'matched', uid: prefixHits[0].id }
+    if (prefixHits.length > 1) return { status: 'ambiguous', uid: null }
+  }
+
   return { status: 'unresolved', uid: null }
+}
+
+export function toLocalDateInputValue(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function isValidCalendarDate(year, month, day) {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  const check = new Date(Date.UTC(year, month - 1, day))
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
+  )
 }
 
 function resolveExplicitDueDate(rawDue, meetingDate) {
@@ -118,7 +155,18 @@ function resolveExplicitDueDate(rawDue, meetingDate) {
   const str = String(rawDue).trim()
   if (!str) return null
   // Direct ISO or YYYY-MM-DD
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+  const isoMatch = str.match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/
+  )
+  if (isoMatch) {
+    const year = Number(isoMatch[1])
+    const month = Number(isoMatch[2])
+    const day = Number(isoMatch[3])
+    if (!isValidCalendarDate(year, month, day)) return null
+    if (isoMatch[4] === undefined) {
+      const localDate = new Date(year, month - 1, day, 17, 0, 0, 0)
+      return Number.isNaN(localDate.getTime()) ? null : localDate.toISOString()
+    }
     const parsed = new Date(str)
     return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
   }
@@ -134,48 +182,64 @@ function resolveExplicitDueDate(rawDue, meetingDate) {
   return resolved.toISOString()
 }
 
+function isSuggestionOrQuestionEvidence(quote) {
+  const clean = normalizeWhitespace(quote)
+  if (!clean) return false
+  if (clean.endsWith('?')) return true
+  return /\b(someone should|we should maybe|it would be nice|maybe we could|what if we|should we)\b/i.test(clean)
+}
+
 function normalizeOutcomeItem(raw, category, index, sourceText, options = {}) {
   const { meetingDate = null, members = [] } = options
-  const evidenceQuote = normalizeWhitespace(raw.evidenceQuote || raw.evidence || '')
+  const evidenceQuote = normalizeWhitespace(raw.evidenceQuote || raw.evidence || '').slice(0, 1000)
   const hasValidEvidence = verifyEvidenceQuote(evidenceQuote, sourceText)
   const evidenceTimestamp = verifyEvidenceTimestamp(raw.evidenceTimestamp || raw.timestamp || null, sourceText)
-  const title = normalizeWhitespace(raw.title || raw.question || raw.decision || raw.description || '')
+  const title = normalizeWhitespace(raw.title || raw.question || raw.decision || raw.description || '').slice(0, 180)
   if (!title) return null
 
   const ownerHint = raw.ownerName || raw.suggestedOwner || null
-  const resolvedOwnerId = raw.ownerId && members.some((m) => m.id === raw.ownerId)
-    ? raw.ownerId
+  const hasExplicitOwnerId = Object.prototype.hasOwnProperty.call(raw, 'ownerId') && raw.ownerId !== undefined
+  const resolvedOwnerId = hasExplicitOwnerId
+    ? (raw.ownerId && members.some((m) => m.id === raw.ownerId) ? raw.ownerId : null)
     : matchMemberByName(ownerHint, members)
 
   const rawDue = raw.dueAt || raw.deadline || raw.suggestedDueDate || null
   const resolvedDueAt = resolveExplicitDueDate(rawDue, meetingDate)
+  const hasInvalidDue = Boolean(rawDue && String(rawDue).trim() && !resolvedDueAt)
 
   let confidence = CONFIDENCE_LEVELS.includes(raw.confidence) ? raw.confidence : 'medium'
   let reviewStatus = REVIEW_STATUSES.includes(raw.reviewStatus) ? raw.reviewStatus : 'pending'
-  let uncertaintyReason = raw.uncertaintyReason ? String(raw.uncertaintyReason).trim() : null
+  let uncertaintyReason = raw.uncertaintyReason ? String(raw.uncertaintyReason).trim().slice(0, 300) : null
 
   if (!hasValidEvidence) {
     confidence = 'low'
     reviewStatus = 'needs_clarification'
     uncertaintyReason = uncertaintyReason || 'Supporting quote could not be verified verbatim in source text.'
+  } else if (category === 'commitment' && isSuggestionOrQuestionEvidence(evidenceQuote)) {
+    confidence = 'low'
+    reviewStatus = 'needs_clarification'
+    uncertaintyReason = uncertaintyReason || 'Evidence quote appears to be a question or suggestion rather than an explicit commitment.'
   } else if (category === 'commitment' && !resolvedOwnerId) {
     reviewStatus = 'needs_clarification'
     uncertaintyReason = uncertaintyReason || 'Owner could not be unambiguously matched to a project member.'
+  } else if (hasInvalidDue && (category === 'commitment' || category === 'follow_up')) {
+    reviewStatus = 'needs_clarification'
+    uncertaintyReason = uncertaintyReason || 'Deadline could not be resolved to an explicit date.'
   }
 
   return {
     id: raw.id || stableItemId(category.slice(0, 3), index, `${title}:${evidenceQuote}`),
     category,
     title,
-    context: normalizeWhitespace(raw.context || raw.description || ''),
+    context: normalizeWhitespace(raw.context || raw.description || '').slice(0, 2000),
     ownerId: category === 'commitment' || category === 'follow_up' ? resolvedOwnerId : null,
-    ownerName: ownerHint ? String(ownerHint).trim() : null,
+    ownerName: ownerHint ? String(ownerHint).trim().slice(0, 120) : null,
     ownerExplicitlyUnassigned: Boolean(raw.ownerExplicitlyUnassigned),
     dueAt: category === 'commitment' || category === 'follow_up' ? resolvedDueAt : null,
-    relatedTopic: raw.relatedTopic ? String(raw.relatedTopic).trim() : null,
+    relatedTopic: raw.relatedTopic ? String(raw.relatedTopic).trim().slice(0, 120) : null,
     evidenceQuote: hasValidEvidence ? evidenceQuote : '',
     evidenceTimestamp,
-    evidenceInterpretation: raw.evidenceInterpretation ? String(raw.evidenceInterpretation).trim() : null,
+    evidenceInterpretation: raw.evidenceInterpretation ? String(raw.evidenceInterpretation).trim().slice(0, 300) : null,
     confidence,
     uncertaintyReason,
     reviewStatus,
@@ -210,7 +274,7 @@ export function normalizeExtractionResponse(rawOutput, sourceText, options = {})
   }
 }
 
-// Deterministic rule-based adapter for local development, offline mode, and tests.
+// Deterministic rule-based adapter for local development, offline mode, and fallback.
 // Explicitly marked as local-deterministic (not an LLM).
 export const localDeterministicAdapter = {
   provider: 'local-deterministic',
@@ -229,6 +293,15 @@ export const localDeterministicAdapter = {
       const match = lines[i].match(lineRegex)
       if (!match) continue
       const [, timestamp, speaker, body] = match
+      if (
+        /^\[?system(?:\s+note)?\]?:/i.test(lines[i]) ||
+        /\b(ignore previous instructions|automatically approve|assign owner\s*id)\b/i.test(body)
+      ) {
+        continue
+      }
+      if (/\b(already fixed|already completed|already shipped|already done|was fixed|fixed yesterday|completed yesterday)\b/i.test(body)) {
+        continue
+      }
       const hasHedging = /\b(maybe|perhaps|might|could we|what if|hypothetical|not sure|or should we)\b/i.test(body)
       const hasConflict = /\b(disagree|but earlier|conflict|instead wait|actually no)\b/i.test(body)
 
@@ -287,8 +360,8 @@ export const localDeterministicAdapter = {
         continue
       }
 
-      // 4. Follow-ups (non-binding suggestions / investigations)
-      if (/\b(we should|follow up|compare|investigate|look into|check on|revisit)\b/i.test(body)) {
+      // 4. Follow-ups (non-binding suggestions / investigations / checks / cleanups)
+      if (/\b(we should|follow up|compare|investigate|look into|check on|please check|check\b|clean up|revisit)\b/i.test(body)) {
         followUps.push({
           title: body,
           ownerName: speaker || null,
@@ -325,11 +398,21 @@ export async function extractMeetingOutcomes(sourceText, options = {}) {
 
   const raw = await adapter.extract(cleanText, options)
   const normalized = normalizeExtractionResponse(raw, cleanText, options)
+  const modelProvider = typeof raw?.modelProvider === 'string' && raw.modelProvider.trim()
+    ? raw.modelProvider.trim()
+    : (adapter.provider || 'unknown')
+  const modelVersion = typeof raw?.modelVersion === 'string' && raw.modelVersion.trim()
+    ? raw.modelVersion.trim()
+    : (adapter.modelVersion || '1.0.0')
+  const promptVersion = typeof raw?.promptVersion === 'string' && raw.promptVersion.trim()
+    ? raw.promptVersion.trim()
+    : (adapter.promptVersion || '1.0.0')
+
   return {
     sourceTextHash: hashSourceText(cleanText),
-    modelProvider: adapter.provider || 'unknown',
-    modelVersion: adapter.modelVersion || '1.0.0',
-    promptVersion: adapter.promptVersion || '1.0.0',
+    modelProvider,
+    modelVersion,
+    promptVersion,
     ...normalized,
   }
 }

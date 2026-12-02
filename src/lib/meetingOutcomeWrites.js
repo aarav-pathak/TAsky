@@ -9,6 +9,16 @@ import {
 } from './meetingOutcomeExtraction.js'
 
 const CATEGORY_KEYS = ['decisions', 'proposedCommitments', 'openQuestions', 'followUps']
+const STALE_PROCESSING_MS = 2 * 60_000
+
+function isStaleProcessing(existing) {
+  const updated = existing?.updatedAt
+  const millis = typeof updated?.toMillis === 'function'
+    ? updated.toMillis()
+    : (updated ? new Date(updated).getTime() : NaN)
+  if (Number.isNaN(millis)) return false
+  return Date.now() - millis > STALE_PROCESSING_MS
+}
 
 function mergePreservedReviews(freshList, existingList = []) {
   const existingById = new Map(existingList.map((item) => [item.id, item]))
@@ -63,28 +73,31 @@ export async function runMeetingExtraction(db, {
   members = [],
   adapter,
   force = false,
+  signal = undefined,
 }) {
   const cleanText = String(sourceText || '').trim()
   const sourceTextHash = hashSourceText(cleanText)
   const extractionId = extractionDocId(sourceTextHash)
   const extractionRef = doc(meetingRef, 'extractions', extractionId)
+  const targetProvider = adapter?.provider || 'local-deterministic'
 
   const existingSnap = await getDoc(extractionRef)
   const existing = existingSnap.exists() ? existingSnap.data() : null
-  if (existing?.status === 'processing') {
+  if (existing?.status === 'processing' && !isStaleProcessing(existing)) {
     throw new Error('Outcome extraction is already running for these notes.')
   }
-  if (existing?.status === 'completed' && !force) {
+  if (existing?.status === 'completed' && !force && existing?.modelProvider === targetProvider) {
     return { id: extractionRef.id, ...existing, reused: true }
   }
 
+  const hasPriorCompleted = existing?.status === 'completed'
   const baseDoc = {
     projectId: meeting.projectId || null,
     meetingReviewId: meeting.id,
     sourceTextHash,
     sourceTextVersion: meeting.notesVersion || 1,
-    status: 'processing',
-    modelProvider: adapter?.provider || 'local-deterministic',
+    status: hasPriorCompleted ? 'completed' : 'processing',
+    modelProvider: targetProvider,
     modelVersion: adapter?.modelVersion || '1.0.0',
     promptVersion: adapter?.promptVersion || '2.0.0',
     errorMessage: null,
@@ -97,38 +110,56 @@ export async function runMeetingExtraction(db, {
     updatedAt: serverTimestamp(),
     schemaVersion: EXTRACTION_SCHEMA_VERSION,
   }
-  await setDoc(extractionRef, baseDoc)
+
+  // Only write an upfront 'processing' record when there is no prior completed extraction
+  // so a failed or aborted AI re-extraction never clobbers previous reviewed outcomes.
+  if (!hasPriorCompleted) {
+    await setDoc(extractionRef, baseDoc)
+  }
 
   try {
     const result = await extractMeetingOutcomes(cleanText, {
       adapter,
       meetingDate: meeting.dateTime || null,
       members,
+      signal,
     })
 
+    const shouldPreserve = Boolean(existing && (force || existing.modelProvider !== result.modelProvider))
     const merged = {
-      decisions: force && existing ? mergePreservedReviews(result.decisions, existing.decisions) : result.decisions,
-      proposedCommitments: force && existing ? mergePreservedReviews(result.proposedCommitments, existing.proposedCommitments) : result.proposedCommitments,
-      openQuestions: force && existing ? mergePreservedReviews(result.openQuestions, existing.openQuestions) : result.openQuestions,
-      followUps: force && existing ? mergePreservedReviews(result.followUps, existing.followUps) : result.followUps,
+      decisions: shouldPreserve ? mergePreservedReviews(result.decisions, existing.decisions) : result.decisions,
+      proposedCommitments: shouldPreserve ? mergePreservedReviews(result.proposedCommitments, existing.proposedCommitments) : result.proposedCommitments,
+      openQuestions: shouldPreserve ? mergePreservedReviews(result.openQuestions, existing.openQuestions) : result.openQuestions,
+      followUps: shouldPreserve ? mergePreservedReviews(result.followUps, existing.followUps) : result.followUps,
     }
 
     const completedPatch = {
       ...merged,
       status: 'completed',
+      errorMessage: null,
       modelProvider: result.modelProvider,
       modelVersion: result.modelVersion,
       promptVersion: result.promptVersion,
       updatedAt: serverTimestamp(),
     }
-    await updateDoc(extractionRef, completedPatch)
+
+    if (hasPriorCompleted) {
+      await setDoc(extractionRef, { ...baseDoc, ...completedPatch })
+    } else {
+      await updateDoc(extractionRef, completedPatch)
+    }
+
     return { id: extractionRef.id, ...baseDoc, ...completedPatch, reused: false }
   } catch (err) {
-    await updateDoc(extractionRef, {
-      status: 'failed',
-      errorMessage: err?.message || 'Outcome extraction failed.',
-      updatedAt: serverTimestamp(),
-    }).catch(() => {})
+    if (!hasPriorCompleted) {
+      await updateDoc(extractionRef, {
+        status: 'failed',
+        errorMessage: err?.name === 'AbortError'
+          ? 'Extraction cancelled before completion.'
+          : (err?.message || 'Outcome extraction failed.'),
+        updatedAt: serverTimestamp(),
+      }).catch(() => {})
+    }
     throw err
   }
 }

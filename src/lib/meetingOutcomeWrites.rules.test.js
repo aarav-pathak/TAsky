@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
-import { hashSourceText } from './meetingOutcomeExtraction.js'
+import { extractionDocId, hashSourceText } from './meetingOutcomeExtraction.js'
 import {
   approveProposedCommitment,
   fetchLatestMeetingExtraction,
@@ -278,4 +278,129 @@ test('approving a private meeting outcome does not copy meeting title or evidenc
   assert.equal(commitment.sourceMeetingTitle, null)
   assert.equal(commitment.evidenceQuote, null)
   assert.equal(commitment.evidenceTimestamp, null)
+})
+
+test('runMeetingExtraction preserves prior completed outcomes on adapter failure and supports Gemini provider switch without auto-approval', async () => {
+  const db = testEnv.authenticatedContext('member').firestore()
+  const meetingRef = doc(db, 'meetings', 'mtg-1')
+  const meeting = { id: 'mtg-1', ...(await getDoc(meetingRef)).data() }
+  const notes = '[10:10] Alice: I will publish the API docs by Friday.'
+
+  // Initial local extraction
+  const localDoc = await assertSucceeds(runMeetingExtraction(db, {
+    meetingRef,
+    meeting,
+    sourceText: notes,
+    userId: 'member',
+    members,
+  }))
+  assert.equal(localDoc.modelProvider, 'local-deterministic')
+
+  // Failing Gemini extraction does NOT clobber prior completed doc
+  await assert.rejects(
+    runMeetingExtraction(db, {
+      meetingRef,
+      meeting,
+      sourceText: notes,
+      userId: 'member',
+      members,
+      adapter: {
+        provider: 'gemini',
+        modelVersion: 'gemini-3.5-flash-lite',
+        promptVersion: 'gemini-1.0.0',
+        async extract() {
+          throw new Error('Quota reached')
+        },
+      },
+    }),
+    /Quota reached/
+  )
+  const stillCompleted = await fetchLatestMeetingExtraction(db, 'mtg-1')
+  assert.equal(stillCompleted.status, 'completed')
+  assert.equal(stillCompleted.modelProvider, 'local-deterministic')
+
+  // Successful Gemini extraction replaces provider on same notes without auto-approving commitments
+  const beforeCommitments = (await getDocs(collection(db, 'projects', 'project-a', 'commitments'))).size
+  const geminiDoc = await assertSucceeds(runMeetingExtraction(db, {
+    meetingRef,
+    meeting,
+    sourceText: notes,
+    userId: 'member',
+    members,
+    adapter: {
+      provider: 'gemini',
+      modelVersion: 'gemini-3.5-flash-lite',
+      promptVersion: 'gemini-1.0.0',
+      async extract() {
+        return {
+          modelProvider: 'gemini',
+          modelVersion: 'gemini-3.5-flash-lite',
+          promptVersion: 'gemini-1.0.0',
+          decisions: [],
+          proposedCommitments: [
+            {
+              title: 'Publish API documentation',
+              context: 'Agreed during sync.',
+              ownerName: 'Alice',
+              ownerId: 'member',
+              dueAt: '2026-12-04',
+              evidenceQuote: '[10:10] Alice: I will publish the API docs by Friday.',
+              evidenceTimestamp: '10:10',
+              confidence: 'high',
+              uncertaintyReason: null,
+            },
+          ],
+          openQuestions: [],
+          followUps: [],
+        }
+      },
+    },
+  }))
+  assert.equal(geminiDoc.modelProvider, 'gemini')
+  assert.equal(geminiDoc.reused, false)
+  assert.equal((await getDocs(collection(db, 'projects', 'project-a', 'commitments'))).size, beforeCommitments)
+})
+
+test('REGRESSION: aborting a first-time extraction transitions doc out of processing so retry is not locked', async () => {
+  const db = testEnv.authenticatedContext('member').firestore()
+  const meetingRef = doc(db, 'meetings', 'mtg-1')
+  const meeting = { id: 'mtg-1', ...(await getDoc(meetingRef)).data() }
+  const notes = '[10:15] Alice: I will verify abort cleanup by Friday.'
+  const extId = extractionDocId(hashSourceText(notes))
+  const extractionRef = doc(db, 'meetings', 'mtg-1', 'extractions', extId)
+
+  await assert.rejects(
+    runMeetingExtraction(db, {
+      meetingRef,
+      meeting,
+      sourceText: notes,
+      userId: 'member',
+      members,
+      adapter: {
+        provider: 'gemini',
+        modelVersion: 'gemini-3.5-flash-lite',
+        promptVersion: 'gemini-1.0.0',
+        async extract() {
+          const err = new Error('Request aborted')
+          err.name = 'AbortError'
+          throw err
+        },
+      },
+    }),
+    (err) => err?.name === 'AbortError'
+  )
+
+  const afterAbort = (await getDoc(extractionRef)).data()
+  assert.equal(afterAbort.status, 'failed')
+  assert.equal(afterAbort.errorMessage, 'Extraction cancelled before completion.')
+
+  const retried = await assertSucceeds(runMeetingExtraction(db, {
+    meetingRef,
+    meeting,
+    sourceText: notes,
+    userId: 'member',
+    members,
+  }))
+  assert.equal(retried.status, 'completed')
+  assert.equal(retried.proposedCommitments.length, 1)
 })

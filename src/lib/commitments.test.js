@@ -199,7 +199,36 @@ test('buildProjectMembers hydrates displayName from public profiles map', () => 
   const byUid = { 'uid-alice': { displayName: 'Alice Smith' }, 'uid-lead': { displayName: 'Lead User' } }
   const result = buildProjectMembers(proj, byUid)
   assert.equal(result.find((m) => m.id === 'uid-alice')?.name, 'Alice Smith')
+  assert.equal(result.find((m) => m.id === 'uid-alice')?.email, 'alice@e.com')
   assert.equal(result.find((m) => m.id === 'uid-lead')?.name, 'Lead User')
+})
+
+test('resolves first-name and email-prefix matches when unambiguous and rejects duplicates/admin', () => {
+  const hydrated = buildProjectMembers(
+    {
+      leaderId: 'uid-alice',
+      memberIds: ['uid-bob', 'uid-no-profile'],
+      members: [
+        { uid: 'uid-alice', email: 'alice@evolvm.tech' },
+        { uid: 'uid-bob', email: 'bob@evolvm.tech' },
+        { uid: 'uid-no-profile', email: 'zack@evolvm.tech' },
+      ],
+    },
+    {
+      'uid-alice': { displayName: 'Alice Chen' },
+      'uid-bob': { displayName: 'Bob Patel' },
+    }
+  )
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: 'bob' }, hydrated), { status: 'matched', uid: 'uid-bob' })
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: 'ALICE' }, hydrated), { status: 'matched', uid: 'uid-alice' })
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: 'Zack' }, hydrated), { status: 'matched', uid: 'uid-no-profile' })
+  assert.deepEqual(resolveOwnerForCommitment({ ownerId: 'admin', ownerName: 'admin' }, hydrated), { status: 'invalid', uid: 'admin' })
+
+  const dupes = [
+    { id: 'uid-a1', name: 'Alice Chen' },
+    { id: 'uid-a2', name: 'Alice Wong' },
+  ]
+  assert.deepEqual(resolveOwnerForCommitment({ ownerName: 'Alice' }, dupes), { status: 'ambiguous', uid: null })
 })
 
 test('task-to-commitment lookup requires matching stable IDs and project IDs', () => {

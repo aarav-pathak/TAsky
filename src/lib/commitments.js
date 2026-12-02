@@ -48,7 +48,14 @@ export function buildProjectMembers(project, profilesByUid = {}) {
   return [...new Set(ids.filter((id) => id && !id.startsWith('pending_')))].map((id) => {
     const member = profiles.get(id)
     const pub = profilesByUid[id]
-    return { id, name: pub?.displayName || member?.displayName || member?.name || member?.email || id }
+    const displayName = pub?.displayName || member?.displayName || member?.name || null
+    const email = member?.email || pub?.email || null
+    return {
+      id,
+      name: displayName || email || id,
+      displayName,
+      email,
+    }
   })
 }
 
