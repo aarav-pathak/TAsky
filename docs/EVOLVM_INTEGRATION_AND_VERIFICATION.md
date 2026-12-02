@@ -353,7 +353,14 @@ npm run build
 
 ### 2026-12-02
 
-**Fixes & verification:**
+**Fixes & polish:**
 - `src/pages/MeetingsPage.jsx` & `src/pages/CommitmentsPage.jsx`: reset `handledMeetingIdRef` / `linkedCommitmentRef` in effect cleanup so React StrictMode double-mount does not cancel `View source meeting` or `?commitment=` deep-link fetches.
-- `src/components/MeetingOutcomeReviewDrawer.jsx`: display `project?.name || meeting.projectName` before falling back to `Project meeting` / `Private meeting` in the drawer header.
-- Verified all automated suites (`test:commitments` 24/24, `test:meetings` 5/5, `test:rules` 19/19, `lint`, `build`) and all browser smoke checks A–L against local Firebase Auth + Firestore emulators (`demo-tasky`).
+- `src/pages/CommitmentsPage.jsx`: preserve `editing.sourceMeetingTitle` when editing a commitment with `sourceMeetingId` (previously cleared `sourceMeetingTitle` to `null`); added `Needs review` badge + status dot on list cards and detail drawer, sticky drawer header, `break-words` wrapping on long text/evidence/dates, and 5-cell mobile pulse grid alignment.
+- `src/components/MeetingOutcomeReviewDrawer.jsx`: display `project?.title || project?.name || meeting.projectName`; reload extraction/reset editor only on `meeting?.id` change so background `onSnapshot` updates do not wipe unsaved notes or error state; added `Escape` key close, sticky drawer header, status dots, `break-words` wrapping, and accessible `<label>`s + focus rings on inline Edit fields.
+- `src/hooks/useUserProfiles.js`: return `loading` state until initial `public_profiles` snapshot batch settles so Review Drawer and Ledger show `Resolving member…` / `Loading member…` instead of flashing `Member unavailable`.
+- `src/pages/MeetingsPage.jsx`: added page subtitle, selected-card ring when reviewing outcomes, `flex-wrap` footer with bordered `Review outcomes` button, and surfaced meeting delete errors.
+- `src/pages/DashboardPage.jsx`: added `scroll-mt-20` and a temporary 3.5s highlight on `?task=` navigation; removed noisy `Checking commitment link…` text on initial load.
+
+**Verification:**
+- Automated: `test:commitments` (24/24), `test:meetings` (5/5), `test:rules` (19/19 against Firestore emulator), `npm run lint`, `npm run build` all passed.
+- Browser & viewports: Verified full workflow (Meetings → Review Drawer → Save/Extract → Owner states → Approve → Ledger → Refresh → Edit/Link Task → Dashboard → View Commitment → Source Meeting → Manual Create/Search/Archive/Restore) and zero horizontal overflow (`scrollWidth === innerWidth`) at `1440×900`, `1280×800`, `1024×768`, and `390×844` against local Auth + Firestore emulators (`demo-tasky`).

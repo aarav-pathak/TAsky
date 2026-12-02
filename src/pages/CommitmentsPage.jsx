@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { db } from '../lib/firebase'
 import { useUserProfiles } from '../hooks/useUserProfiles'
 import { useAccessibleProjects } from '../lib/firestoreQueries'
-import { buildProjectMembers, commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentArchived, isCommitmentOverdue } from '../lib/commitments'
+import { buildProjectMembers, commitmentEventId, commitmentEventType, COMMITMENT_STATUSES, dateEventValue, filterAndSortCommitments, getCommitmentPulse, isCommitmentArchived, isCommitmentOverdue, needsCommitmentReview } from '../lib/commitments'
 import { fetchArchivedCommitmentsPage, fetchCommitmentEventsPage, mergeUniqueById, saveCommitmentAtomically, transitionCommitmentArchiveAtomically } from '../lib/commitmentWrites'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Select } from '../components/ui/select'
@@ -74,10 +74,11 @@ export default function CommitmentsPage() {
     const ids = [project?.leaderId, ...(project?.memberIds || [])]
     return [...new Set(ids.filter((id) => id && !id.startsWith('pending_')))]
   }, [project])
-  const { byUid } = useUserProfiles(memberIds, Boolean(project))
+  const { byUid, loading: profilesLoading } = useUserProfiles(memberIds, Boolean(project))
   const members = useMemo(() => buildProjectMembers(project, byUid), [project, byUid])
   const ownerDisplay = (ownerId) => {
     if (!ownerId) return 'Unassigned'
+    if (profilesLoading) return 'Loading member…'
     const member = members.find((item) => item.id === ownerId)
     return member ? member.name : 'Member unavailable'
   }
@@ -436,7 +437,7 @@ export default function CommitmentsPage() {
         ownerId: owner?.id || null,
         originalDueAt: editing ? editing.originalDueAt ?? null : dueAt,
         currentDueAt: dueAt, linkedTaskId,
-        sourceMeetingTitle: form.sourceMeetingTitle.trim() || null,
+        sourceMeetingTitle: editing?.sourceMeetingId ? editing.sourceMeetingTitle || null : form.sourceMeetingTitle.trim() || null,
         sourceMeetingId: editing?.sourceMeetingId || null,
         evidenceQuote: form.evidenceQuote.trim() || null,
         evidenceTimestamp: form.evidenceTimestamp.trim() || null,
@@ -573,7 +574,7 @@ export default function CommitmentsPage() {
         )}
 
         <section
-          className="mt-6 grid grid-cols-2 divide-y divide-[#30242F]/8 overflow-hidden rounded-2xl cut-box sm:grid-cols-5 sm:divide-x sm:divide-y-0 dark:divide-[#A1A19A]/10"
+          className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#30242F]/10 bg-[#30242F]/10 sm:grid-cols-5 dark:border-[#A1A19A]/14 dark:bg-[#A1A19A]/14"
           aria-label="Project pulse"
         >
           {[
@@ -582,10 +583,10 @@ export default function CommitmentsPage() {
             ['Due soon', pulse.dueSoon, pulse.dueSoon > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-[#20201F] dark:text-[#F3F3EE]', 'bg-amber-500'],
             ['Overdue', pulse.overdue, pulse.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-[#20201F] dark:text-[#F3F3EE]', 'bg-red-500'],
             ['Blocked', pulse.blocked, pulse.blocked > 0 ? 'text-red-600 dark:text-red-400' : 'text-[#20201F] dark:text-[#F3F3EE]', 'bg-red-500'],
-          ].map(([label, count, color, dot]) => (
-            <div key={label} className="px-4 py-3.5">
+          ].map(([label, count, color, dot], index) => (
+            <div key={label} className={`bg-white px-4 py-3.5 dark:bg-[#20201F] ${index === 4 ? 'col-span-2 sm:col-span-1' : ''}`}>
               <div className="flex items-center gap-2 text-xs text-[#686861] dark:text-[#9A9A93]">
-                {count > 0 && <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />}
+                {count > 0 && <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden="true" />}
                 <span>{label}</span>
               </div>
               <p className={`mt-1 text-2xl font-medium tabular-nums ${color}`}>{count}</p>
@@ -650,33 +651,44 @@ export default function CommitmentsPage() {
               <div className="mt-3 space-y-2">
                 {visible.map((item) => {
                   const overdue = isCommitmentOverdue(item, now)
+                  const reviewNeeded = !isCommitmentArchived(item) && !['fulfilled', 'cancelled', 'superseded'].includes(item.status) && needsCommitmentReview(item)
+                  const isSelected = selected?.id === item.id
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => { setSelected(item); setEditing(null) }}
-                      className="w-full rounded-2xl cut-box p-4 text-left transition-colors hover:border-[#5E3A5C]/40 dark:hover:border-[#A1A19A]/35"
+                      className={`w-full rounded-2xl cut-box p-4 text-left transition-colors hover:border-[#5E3A5C]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] dark:hover:border-[#A1A19A]/35 dark:focus-visible:ring-[#A1A19A] cursor-pointer ${isSelected ? 'border-[#5E3A5C]/55 dark:border-[#A1A19A]/45' : ''}`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{item.title}</p>
-                          <p className="mt-1 line-clamp-2 text-sm text-[#686861] dark:text-[#9A9A93]">
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 break-words font-medium">{item.title}</p>
+                          <p className="mt-1 line-clamp-2 break-words text-sm text-[#686861] dark:text-[#9A9A93]">
                             {item.description || 'No description'}
                           </p>
                         </div>
-                        <span className={`rounded-full px-2.5 py-1 text-xs ${statusStyle(item.status, overdue)}`}>
-                          {statusLabel(item.status)}{overdue ? ' · Overdue' : ''}
-                        </span>
+                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                          {reviewNeeded && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                              <CircleAlert size={11} aria-hidden="true" />
+                              Needs review
+                            </span>
+                          )}
+                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle(item.status, overdue)}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${statusDot(overdue ? 'blocked' : item.status)}`} aria-hidden="true" />
+                            {statusLabel(item.status)}{overdue ? ' · Overdue' : ''}
+                          </span>
+                        </div>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#686861] dark:text-[#9A9A93]">
                         <span>{ownerDisplay(item.ownerId)}</span>
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarClock size={13} strokeWidth={1.5} />
+                        <span className="inline-flex items-center gap-1 font-mono-tabular">
+                          <CalendarClock size={13} strokeWidth={1.5} aria-hidden="true" />
                           {displayDate(item.currentDueAt)}
                         </span>
                         {item.linkedTaskId && (
                           <span className="inline-flex items-center gap-1">
-                            <Link2 size={13} strokeWidth={1.5} />
+                            <Link2 size={13} strokeWidth={1.5} aria-hidden="true" />
                             Task linked
                           </span>
                         )}
@@ -958,161 +970,175 @@ export default function CommitmentsPage() {
               aria-modal="true"
               aria-label="Commitment details"
               onClick={(event) => event.stopPropagation()}
-              className="h-full w-full max-w-xl overflow-y-auto border-l border-[#30242F]/12 bg-white p-5 text-[#20201F] dark:border-[#A1A19A]/16 dark:bg-[#20201F] dark:text-[#F3F3EE] sm:p-7"
+              className="flex h-full w-full max-w-xl flex-col overflow-hidden border-l border-[#30242F]/12 bg-white text-[#20201F] dark:border-[#A1A19A]/16 dark:bg-[#20201F] dark:text-[#F3F3EE]"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-medium text-[#686861] dark:text-[#9A9A93]">{isCommitmentArchived(selected) ? 'Archived' : statusLabel(selected.status)}</p>
-                  <h2 className="mt-1 text-xl font-semibold">{selected.title}</h2>
+              <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#30242F]/10 px-5 py-4 dark:border-[#A1A19A]/14 sm:px-7">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${isCommitmentArchived(selected) ? 'bg-black/5 text-[#686861] dark:bg-white/10 dark:text-[#9A9A93]' : statusStyle(selected.status, isCommitmentOverdue(selected, now))}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${isCommitmentArchived(selected) ? 'bg-[#737373]' : statusDot(isCommitmentOverdue(selected, now) ? 'blocked' : selected.status)}`} aria-hidden="true" />
+                      {isCommitmentArchived(selected) ? 'Archived' : statusLabel(selected.status)}
+                    </span>
+                    {!isCommitmentArchived(selected) && needsCommitmentReview(selected) && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                        <CircleAlert size={11} aria-hidden="true" />
+                        Needs review
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-1.5 break-words text-xl font-semibold">{selected.title}</h2>
                 </div>
                 <button
                   type="button"
                   aria-label="Close"
                   onClick={() => setSelected(null)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#686861] transition-colors hover:bg-[#30242F]/[0.06] hover:text-[#20201F] dark:text-[#9A9A93] dark:hover:bg-[#A1A19A]/[0.08] dark:hover:text-[#F3F3EE]"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#686861] transition-colors hover:bg-[#30242F]/[0.06] hover:text-[#20201F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] dark:text-[#9A9A93] dark:hover:bg-[#A1A19A]/[0.08] dark:hover:text-[#F3F3EE] dark:focus-visible:ring-[#A1A19A] cursor-pointer"
                 >
                   <X size={16} strokeWidth={1.5} />
                 </button>
               </div>
-              <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">
-                {selected.description || 'No description provided.'}
-              </p>
-              <dl className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-[#30242F]/10 bg-[#F7F7F4] p-3.5 text-sm dark:border-[#A1A19A]/14 dark:bg-[#151514]">
-                <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Owner</dt><dd className="mt-0.5 font-medium">{ownerDisplay(selected.ownerId)}</dd></div>
-                <div>
-                  <dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Linked task</dt>
-                  <dd className="mt-0.5 truncate font-medium">
-                    {selected.linkedTaskId ? (
-                      selectedLinkedTaskTitle && selectedLinkedTaskTitle !== 'Task unavailable' ? (
-                        <span className="flex flex-col items-start gap-1">
-                          <Link
-                            to={`/dashboard?project=${projectId}&task=${selected.linkedTaskId}`}
-                            className="text-[#5E3A5C] hover:underline dark:text-[#D2D2CC]"
-                          >
-                            View task
-                          </Link>
-                          <span className="max-w-full truncate text-xs text-[#686861] dark:text-[#9A9A93]">{selectedLinkedTaskTitle}</span>
-                        </span>
-                      ) : (
-                        selectedLinkedTaskTitle || 'Loading…'
-                      )
-                    ) : 'None'}
-                  </dd>
-                </div>
-                <div className="col-span-2 border-t border-[#30242F]/10 pt-3 dark:border-[#A1A19A]/14">
-                  <dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Due date history</dt>
-                  <dd className="mt-2 flex min-w-0 items-center gap-3">
-                    <span className="min-w-0 flex-1"><span className="block text-[11px] text-[#686861] dark:text-[#9A9A93]">Original</span><span className="block truncate text-[13px] font-medium">{displayDate(selected.originalDueAt)}</span></span>
-                    <ArrowRight size={15} aria-hidden="true" className="shrink-0 text-[#686861] dark:text-[#9A9A93]" />
-                    <span className="min-w-0 flex-1"><span className="block text-[11px] text-[#686861] dark:text-[#9A9A93]">Current</span><span className="block truncate text-[13px] font-medium">{displayDate(selected.currentDueAt)}</span></span>
-                  </dd>
-                </div>
-              </dl>
-              {(selected.sourceMeetingTitle || selected.sourceMeetingId || selected.evidenceQuote) && (
-                <div className="mt-5 rounded-xl border border-[#30242F]/10 p-3.5 text-sm dark:border-[#A1A19A]/14">
-                  {(selected.sourceMeetingTitle || selected.sourceMeetingId) && (
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-                      {selected.sourceMeetingId ? (
-                        <Link
-                          to="/meetings"
-                          state={{ openMeetingId: selected.sourceMeetingId, openMeetingProjectId: projectId }}
-                          className="text-[#5E3A5C] hover:underline dark:text-[#D2D2CC]"
-                        >
-                          View source meeting
-                        </Link>
-                      ) : (
-                        selected.sourceMeetingTitle
-                      )}
-                      {selected.evidenceTimestamp ? ` · ${selected.evidenceTimestamp}` : ''}
-                    </div>
-                  )}
-                  {selected.evidenceQuote && (
-                    (!selected.sourceMeetingId || sourceMeetingAccessible === true) && (
-                      <p className="mt-2 text-[#686861] dark:text-[#9A9A93]">“{selected.evidenceQuote}”</p>
-                    )
-                  )}
-                  {selected.sourceMeetingId && sourceMeetingAccessible === false && (
-                    <p className="mt-2 text-xs text-[#686861] dark:text-[#9A9A93]">
-                      Source details are unavailable or access denied.
-                    </p>
-                  )}
-                </div>
-              )}
-              <div className="mt-7 flex items-center justify-between gap-2">
-                <h3 className="font-medium">History</h3>
-                <div className="flex items-center gap-2">
-                  {isCommitmentArchived(selected) ? (
-                    <button
-                      type="button"
-                      disabled={deleting}
-                      onClick={() => restoreCommitment(selected)}
-                      className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
-                    >
-                      {deleting ? 'Restoring…' : 'Restore commitment'}
-                    </button>
-                  ) : <>
-                    <button
-                      type="button"
-                      disabled={deleting}
-                      onClick={() => { setSaveError(''); setDeleteTarget(selected) }}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/25 px-3 text-[13px] font-medium text-red-700 transition-colors hover:bg-red-500/[0.06] disabled:opacity-50 dark:border-red-400/25 dark:text-red-300 dark:hover:bg-red-500/[0.1]"
-                    >
-                      <Trash2 size={14} strokeWidth={1.5} />
-                      Archive
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(selected)}
-                      className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
-                    >
-                      Edit commitment
-                    </button>
-                  </>}
-                </div>
-              </div>
-              {(saveError || readError || eventsError) && (
-                <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-3.5 py-2.5 text-sm text-red-800 dark:text-red-200">
-                  {saveError || eventsError || readError}
+
+              <div className="flex-1 overflow-y-auto p-5 sm:p-7">
+                <p className="break-words whitespace-pre-wrap text-sm leading-relaxed">
+                  {selected.description || 'No description provided.'}
                 </p>
-              )}
-              {eventsLoading ? (
-                <p className="mt-3 text-sm text-[#686861] dark:text-[#9A9A93]">Loading history…</p>
-              ) : events.length === 0 ? (
-                <p className="mt-3 text-sm text-[#686861] dark:text-[#9A9A93]">No history events yet.</p>
-              ) : (
-                <>
-                  <ol className="mt-3 space-y-3 border-l border-[#30242F]/12 pl-4 dark:border-[#A1A19A]/16">
-                    {events.map((event) => (
-                      <li key={event.id} className="text-sm">
-                        <p className="font-medium">{event.type.replaceAll('_', ' ')}</p>
-                        {event.field === 'currentDueAt' ? (
-                          <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[13px] text-[#686861] dark:text-[#9A9A93]">
-                            <dt>Due date</dt><dd className="flex flex-wrap items-center gap-x-2"><time>{formatHistoryDate(event.previousValue)}</time><ArrowRight size={13} aria-hidden="true" /><time>{formatHistoryDate(event.newValue)}</time></dd>
-                          </dl>
-                        ) : event.field && (
-                          <p className="text-[#686861] dark:text-[#9A9A93]">
-                            {event.field.replace(/([A-Z])/g, ' $1').toLowerCase()}: {String(event.previousValue ?? '—')} → {String(event.newValue ?? '—')}
-                          </p>
+                <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-[#30242F]/10 bg-[#F7F7F4] p-3.5 text-sm sm:grid-cols-2 dark:border-[#A1A19A]/14 dark:bg-[#151514]">
+                  <div><dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Owner</dt><dd className="mt-0.5 font-medium">{ownerDisplay(selected.ownerId)}</dd></div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Linked task</dt>
+                    <dd className="mt-0.5 font-medium">
+                      {selected.linkedTaskId ? (
+                        selectedLinkedTaskTitle && selectedLinkedTaskTitle !== 'Task unavailable' ? (
+                          <span className="flex flex-col items-start gap-1">
+                            <Link
+                              to={`/dashboard?project=${projectId}&task=${selected.linkedTaskId}`}
+                              className="text-[#5E3A5C] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] rounded dark:text-[#D2D2CC] dark:focus-visible:ring-[#A1A19A]"
+                            >
+                              View task
+                            </Link>
+                            <span className="max-w-full break-words text-xs text-[#686861] dark:text-[#9A9A93]">{selectedLinkedTaskTitle}</span>
+                          </span>
+                        ) : (
+                          selectedLinkedTaskTitle || 'Loading…'
+                        )
+                      ) : 'None'}
+                    </dd>
+                  </div>
+                  <div className="border-t border-[#30242F]/10 pt-3 sm:col-span-2 dark:border-[#A1A19A]/14">
+                    <dt className="text-xs text-[#686861] dark:text-[#9A9A93]">Due date history</dt>
+                    <dd className="mt-2 flex min-w-0 flex-wrap items-center gap-3">
+                      <span className="min-w-0 flex-1"><span className="block text-[11px] text-[#686861] dark:text-[#9A9A93]">Original</span><span className="block font-mono-tabular text-[13px] font-medium">{displayDate(selected.originalDueAt)}</span></span>
+                      <ArrowRight size={15} aria-hidden="true" className="shrink-0 text-[#686861] dark:text-[#9A9A93]" />
+                      <span className="min-w-0 flex-1"><span className="block text-[11px] text-[#686861] dark:text-[#9A9A93]">Current</span><span className="block font-mono-tabular text-[13px] font-medium">{displayDate(selected.currentDueAt)}</span></span>
+                    </dd>
+                  </div>
+                </dl>
+                {(selected.sourceMeetingTitle || selected.sourceMeetingId || selected.evidenceQuote) && (
+                  <div className="mt-5 rounded-xl border border-[#30242F]/10 p-3.5 text-sm dark:border-[#A1A19A]/14">
+                    {(selected.sourceMeetingTitle || selected.sourceMeetingId) && (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                        {selected.sourceMeetingId ? (
+                          <Link
+                            to="/meetings"
+                            state={{ openMeetingId: selected.sourceMeetingId, openMeetingProjectId: projectId }}
+                            className="text-[#5E3A5C] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] rounded dark:text-[#D2D2CC] dark:focus-visible:ring-[#A1A19A]"
+                          >
+                            View source meeting
+                          </Link>
+                        ) : (
+                          <span className="break-words">{selected.sourceMeetingTitle}</span>
                         )}
-                        {event.reason && <p className="text-[#686861] dark:text-[#9A9A93]">{event.reason}</p>}
-                        <p className="mt-0.5 text-xs text-[#686861] dark:text-[#9A9A93]">
-                          {formatHistoryDate(event.createdAt) === 'No date' ? 'Just now' : formatHistoryDate(event.createdAt)}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                  {eventsHasMore && (
-                    <button
-                      type="button"
-                      disabled={eventsLoadingMore}
-                      onClick={loadMoreEvents}
-                      className="mt-4 h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06]"
-                    >
-                      {eventsLoadingMore ? 'Loading…' : 'Load older history'}
-                    </button>
-                  )}
-                </>
-              )}
+                        {selected.evidenceTimestamp ? ` · ${selected.evidenceTimestamp}` : ''}
+                      </div>
+                    )}
+                    {selected.evidenceQuote && (
+                      (!selected.sourceMeetingId || sourceMeetingAccessible === true) && (
+                        <p className="mt-2 break-words text-[#686861] dark:text-[#9A9A93]">“{selected.evidenceQuote}”</p>
+                      )
+                    )}
+                    {selected.sourceMeetingId && sourceMeetingAccessible === false && (
+                      <p className="mt-2 text-xs text-[#686861] dark:text-[#9A9A93]">
+                        Source details are unavailable or access denied.
+                      </p>
+                    )}
+                  </div>
+                )}
+                <div className="mt-7 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-medium">History</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isCommitmentArchived(selected) ? (
+                      <button
+                        type="button"
+                        disabled={deleting}
+                        onClick={() => restoreCommitment(selected)}
+                        className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06] dark:focus-visible:ring-[#A1A19A] cursor-pointer"
+                      >
+                        {deleting ? 'Restoring…' : 'Restore commitment'}
+                      </button>
+                    ) : <>
+                      <button
+                        type="button"
+                        disabled={deleting}
+                        onClick={() => { setSaveError(''); setDeleteTarget(selected) }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-red-500/25 px-3 text-[13px] font-medium text-red-700 transition-colors hover:bg-red-500/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-50 dark:border-red-400/25 dark:text-red-300 dark:hover:bg-red-500/[0.1] cursor-pointer"
+                      >
+                        <Trash2 size={14} strokeWidth={1.5} />
+                        Archive
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(selected)}
+                        className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06] dark:focus-visible:ring-[#A1A19A] cursor-pointer"
+                      >
+                        Edit commitment
+                      </button>
+                    </>}
+                  </div>
+                </div>
+                {(saveError || readError || eventsError) && (
+                  <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-3.5 py-2.5 text-sm text-red-800 dark:text-red-200">
+                    {saveError || eventsError || readError}
+                  </p>
+                )}
+                {eventsLoading ? (
+                  <p className="mt-3 text-sm text-[#686861] dark:text-[#9A9A93]">Loading history…</p>
+                ) : events.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#686861] dark:text-[#9A9A93]">No history events yet.</p>
+                ) : (
+                  <>
+                    <ol className="mt-3 space-y-3 border-l border-[#30242F]/12 pl-4 dark:border-[#A1A19A]/16">
+                      {events.map((event) => (
+                        <li key={event.id} className="text-sm">
+                          <p className="font-medium capitalize">{event.type.replaceAll('_', ' ')}</p>
+                          {event.field === 'currentDueAt' ? (
+                            <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-[13px] text-[#686861] dark:text-[#9A9A93]">
+                              <dt>Due date</dt><dd className="flex flex-wrap items-center gap-x-2"><time>{formatHistoryDate(event.previousValue)}</time><ArrowRight size={13} aria-hidden="true" /><time>{formatHistoryDate(event.newValue)}</time></dd>
+                            </dl>
+                          ) : event.field && (
+                            <p className="break-words text-[#686861] dark:text-[#9A9A93]">
+                              {event.field.replace(/([A-Z])/g, ' $1').toLowerCase()}: {String(event.previousValue ?? '—')} → {String(event.newValue ?? '—')}
+                            </p>
+                          )}
+                          {event.reason && <p className="break-words text-[#686861] dark:text-[#9A9A93]">{event.reason}</p>}
+                          <p className="mt-0.5 text-xs text-[#686861] dark:text-[#9A9A93]">
+                            {formatHistoryDate(event.createdAt) === 'No date' ? 'Just now' : formatHistoryDate(event.createdAt)}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                    {eventsHasMore && (
+                      <button
+                        type="button"
+                        disabled={eventsLoadingMore}
+                        onClick={loadMoreEvents}
+                        className="mt-4 h-8 rounded-lg border border-[#30242F]/15 px-3 text-[13px] font-medium transition-colors hover:bg-[#30242F]/[0.04] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-[#A1A19A]/[0.06] cursor-pointer"
+                      >
+                        {eventsLoadingMore ? 'Loading…' : 'Load older history'}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
             </section>
           </div>
         )}

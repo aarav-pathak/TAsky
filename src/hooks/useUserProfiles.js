@@ -15,24 +15,35 @@ const chunks = (items, size = 30) => {
  */
 export function useUserProfiles(memberIds = [], enabled = true) {
   const [byUid, setByUid] = useState({})
+  const [loadedKey, setLoadedKey] = useState('')
   const idsKey = useMemo(() => [...new Set(memberIds)].sort().join(','), [memberIds])
 
   useEffect(() => {
-    if (!enabled || !db) return
-    const ids = idsKey ? idsKey.split(',') : []
-    const unsubscribes = chunks(ids).map((group) =>
+    if (!enabled || !db || !idsKey) return
+    const ids = idsKey.split(',')
+    const groups = chunks(ids)
+    const settled = new Set()
+    const unsubscribes = groups.map((group, idx) =>
       onSnapshot(query(collection(db, 'public_profiles'), where(documentId(), 'in', group), limit(group.length)),
         (snapshot) => {
           setByUid((current) => Object.assign(
             Object.fromEntries(Object.entries(current).filter(([uid]) => ids.includes(uid))),
             Object.fromEntries(snapshot.docs.map((profile) => [profile.id, { uid: profile.id, ...profile.data() }]))
           ))
+          settled.add(idx)
+          if (settled.size === groups.length) setLoadedKey(idsKey)
         },
-        (error) => console.error('Failed to sync teammate profiles:', error)
+        (error) => {
+          console.error('Failed to sync teammate profiles:', error)
+          settled.add(idx)
+          if (settled.size === groups.length) setLoadedKey(idsKey)
+        }
       )
     )
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
   }, [enabled, idsKey])
+
+  const loading = Boolean(enabled && db && idsKey && loadedKey !== idsKey)
 
   const resolveUser = (member) => {
     if (!member) return null
@@ -45,5 +56,5 @@ export function useUserProfiles(memberIds = [], enabled = true) {
     }
   }
 
-  return { byUid, resolveUser }
+  return { byUid, resolveUser, loading }
 }

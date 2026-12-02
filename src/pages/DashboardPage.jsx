@@ -112,6 +112,7 @@ export default function DashboardPage() {
   const [searchParams] = useSearchParams()
   const projectParam = searchParams.get('project')
   const highlightedTaskId = searchParams.get('task')
+  const [flashTaskId, setFlashTaskId] = useState(null)
   const [prevProjectParam, setPrevProjectParam] = useState(projectParam)
   const [selectedProjectId, setSelectedProjectId] = useState(() => projectParam || null)
   const selectedProjectTaskIds = JSON.stringify(tasks
@@ -144,9 +145,16 @@ export default function DashboardPage() {
   const toastTimerRef = useRef(null)
 
   useEffect(() => {
-    if (!highlightedTaskId) return
+    if (!highlightedTaskId) {
+      setFlashTaskId(null)
+      return
+    }
     const el = document.getElementById(`task-${highlightedTaskId}`)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setFlashTaskId(highlightedTaskId)
+    const timer = setTimeout(() => setFlashTaskId((curr) => (curr === highlightedTaskId ? null : curr)), 3500)
+    return () => clearTimeout(timer)
   }, [highlightedTaskId, tasks.length])
 
   useEffect(() => {
@@ -865,8 +873,8 @@ export default function DashboardPage() {
                       key={task.id}
                       id={`task-${task.id}`}
                       className={cn(
-                        'border px-3.5 py-2.5 rounded-2xl flex items-center gap-3 group transition-colors duration-150',
-                        highlightedTaskId === task.id && 'ring-2 ring-[#5E3A5C] dark:ring-[#A1A19A]',
+                        'scroll-mt-20 border px-3.5 py-2.5 rounded-2xl flex items-center gap-3 group transition-colors duration-300',
+                        flashTaskId === task.id && 'ring-2 ring-[#5E3A5C]/70 bg-[#5E3A5C]/[0.04] dark:ring-[#A1A19A]/70 dark:bg-[#A1A19A]/[0.06]',
                         task.completed
                           ? 'bg-black/[0.025] dark:bg-white/[0.025] border-black/[0.04] dark:border-white/[0.04] opacity-55'
                           : 'bg-white/70 dark:bg-[#151514]/65 border-black/[0.06] dark:border-white/[0.07] hover:border-[#5E3A5C]/35'
@@ -916,18 +924,16 @@ export default function DashboardPage() {
                         {taskCommitmentLinks[task.id]?.status === 'linked' ? (
                           <Link
                             to={`/commitments?project=${encodeURIComponent(task.projectId)}&commitment=${encodeURIComponent(taskCommitmentLinks[task.id].commitment.id)}`}
-                            className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#5E3A5C] hover:underline dark:text-[#D2D2CC]"
+                            className="mt-2 inline-flex items-center gap-1.5 rounded text-xs font-medium text-[#5E3A5C] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] dark:text-[#D2D2CC] dark:focus-visible:ring-[#A1A19A]"
                           >
-                            <Link2 size={13} strokeWidth={1.5} />
+                            <Link2 size={13} strokeWidth={1.5} aria-hidden="true" />
                             View commitment
                           </Link>
                         ) : taskCommitmentLinks[task.id]?.status === 'unavailable' ? (
                           <span className="mt-2 block text-xs text-[#686861] dark:text-[#9A9A93]">Commitment unavailable</span>
                         ) : taskCommitmentLinks[task.id]?.status === 'unlinked' ? (
-                          <span className="mt-2 block text-xs text-[#686861] dark:text-[#9A9A93]">No commitment linked</span>
-                        ) : (
-                          <span className="mt-2 block text-xs text-[#686861] dark:text-[#9A9A93]">Checking commitment link…</span>
-                        )}
+                          <span className="mt-2 block text-xs text-[#686861]/80 dark:text-[#9A9A93]/80">No commitment linked</span>
+                        ) : null}
                       </div>
 
                       {(isLeader || task.userId === user.uid) && (

@@ -39,12 +39,27 @@ const STATUS_LABEL = {
   needs_clarification: 'Needs clarification',
 }
 
+const STATUS_DOT = {
+  pending: 'bg-[#737373]',
+  approved: 'bg-green-600 dark:bg-green-400',
+  rejected: 'bg-[#737373]',
+  edited: 'bg-[#5E3A5C] dark:bg-[#A1A19A]',
+  needs_clarification: 'bg-amber-600 dark:bg-amber-400',
+}
+
 const fieldClass =
-  'h-9 w-full rounded-lg border border-[#30242F]/12 bg-[#F7F7F4] px-3 text-[13px] text-[#20201F] outline-none focus-visible:border-[#5E3A5C] dark:border-[#A1A19A]/15 dark:bg-[#292926] dark:text-[#F3F3EE]'
+  'h-9 w-full rounded-lg border border-[#30242F]/12 bg-[#F7F7F4] px-3 text-[13px] text-[#20201F] outline-none focus-visible:border-[#5E3A5C] focus-visible:ring-2 focus-visible:ring-[#5E3A5C]/20 dark:border-[#A1A19A]/15 dark:bg-[#292926] dark:text-[#F3F3EE] dark:focus-visible:border-[#A1A19A] dark:focus-visible:ring-[#A1A19A]/25'
 
 /** Render a compact, colour-coded owner state pill. */
-function OwnerStatePill({ ownerState, ownerName }) {
+function OwnerStatePill({ ownerState, ownerName, profilesLoading }) {
   const { status } = ownerState
+  if (profilesLoading && (ownerState.uid || ownerState.extractedName) && status !== 'matched') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-black/5 px-2 py-0.5 text-[11px] text-[#686861] dark:bg-white/10 dark:text-[#9A9A93]">
+        Resolving member…
+      </span>
+    )
+  }
   if (status === 'matched') {
     const displayName = ownerName || ownerState.uid
     return (
@@ -112,8 +127,19 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
     const ids = [project?.leaderId, ...(project?.memberIds || [])]
     return [...new Set(ids.filter((id) => id && !id.startsWith('pending_')))]
   }, [project])
-  const { byUid } = useUserProfiles(memberIds, Boolean(project))
+  const { byUid, loading: profilesLoading } = useUserProfiles(memberIds, Boolean(project))
   const members = useMemo(() => buildProjectMembers(project, byUid), [project, byUid])
+
+  useEffect(() => {
+    if (!meeting?.id) return
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !confirmReextract) {
+        onClose?.()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [meeting?.id, confirmReextract, onClose])
 
   /**
    * Resolve owner state for an item and attach the display name.
@@ -147,7 +173,9 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
         if (!cancelled) setLoadingExtraction(false)
       })
     return () => { cancelled = true }
-  }, [meeting?.id, meeting?.notes, meeting?.notesVersion])
+    // Reset editor and reload extraction only when switching to a different meeting.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meeting?.id])
 
   if (!meeting) return null
 
@@ -373,70 +401,71 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
         aria-modal="true"
         aria-label="Meeting outcome review"
         onClick={(e) => e.stopPropagation()}
-        className="h-full w-full max-w-2xl overflow-y-auto border-l border-[#30242F]/12 bg-white p-5 text-[#20201F] dark:border-[#A1A19A]/16 dark:bg-[#20201F] dark:text-[#F3F3EE] sm:p-7"
+        className="flex h-full w-full max-w-2xl flex-col overflow-hidden border-l border-[#30242F]/12 bg-white text-[#20201F] dark:border-[#A1A19A]/16 dark:bg-[#20201F] dark:text-[#F3F3EE]"
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium text-[#686861] dark:text-[#9A9A93]">
-              {project?.name || meeting.projectName || (meeting.visibility === 'project' ? 'Project meeting' : 'Private meeting')} · Local rule-based extraction
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#30242F]/10 px-5 py-4 dark:border-[#A1A19A]/14 sm:px-7">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-[#686861] dark:text-[#9A9A93]">
+              {project?.title || project?.name || meeting.projectName || (meeting.visibility === 'project' ? 'Project meeting' : 'Private meeting')} · Local rule-based extraction
             </p>
-            <h2 className="mt-1 text-xl font-semibold">{meeting.title}</h2>
+            <h2 className="mt-1 break-words text-xl font-semibold">{meeting.title}</h2>
           </div>
           <button
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#686861] hover:bg-black/5 dark:text-[#9A9A93] dark:hover:bg-white/10"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#686861] transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] dark:text-[#9A9A93] dark:hover:bg-white/10 dark:focus-visible:ring-[#A1A19A] cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="mt-5">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="meeting-notes-input" className="text-[13px] font-medium">
-              Meeting notes / transcript
-            </label>
-            <span className="text-xs text-[#686861] dark:text-[#9A9A93]">
-              {notes.length.toLocaleString()} / 50,000 chars
-            </span>
-          </div>
-          <textarea
-            id="meeting-notes-input"
-            rows={6}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Paste transcript lines or notes (e.g. [10:15] Alice: I will ship the auth module by Friday.)"
-            className="mt-1.5 w-full rounded-xl border border-[#30242F]/12 bg-[#F7F7F4] p-3 text-[13px] text-[#20201F] outline-none focus-visible:border-[#5E3A5C] dark:border-[#A1A19A]/15 dark:bg-[#151514] dark:text-[#F3F3EE]"
-          />
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={savingNotes}
-              onClick={handleSaveNotes}
-              className="h-9 rounded-lg border border-[#30242F]/15 px-3.5 text-[13px] font-medium hover:bg-black/[0.04] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-white/[0.06]"
-            >
-              {savingNotes ? 'Saving…' : 'Save notes'}
-            </button>
-            <button
-              type="button"
-              disabled={extracting || !notes.trim()}
-              onClick={handleTriggerExtract}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#5E3A5C] px-3.5 text-[13px] font-medium text-white hover:bg-[#7A4D78] disabled:opacity-50"
-            >
-              <RefreshCw size={14} className={extracting ? 'animate-spin' : ''} />
-              {extracting ? 'Extracting…' : extraction ? 'Re-extract outcomes' : 'Extract outcomes'}
-            </button>
-            {meeting.projectId && (
-              <Link
-                to={`/commitments?project=${meeting.projectId}`}
-                className="ml-auto text-[13px] font-medium text-[#5E3A5C] underline dark:text-[#D2D2CC]"
+        <div className="flex-1 overflow-y-auto p-5 sm:p-7">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="meeting-notes-input" className="text-[13px] font-medium">
+                Meeting notes / transcript
+              </label>
+              <span className="font-mono-tabular text-xs text-[#686861] dark:text-[#9A9A93]">
+                {notes.length.toLocaleString()} / 50,000 chars
+              </span>
+            </div>
+            <textarea
+              id="meeting-notes-input"
+              rows={6}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Paste transcript lines or notes (e.g. [10:15] Alice: I will ship the auth module by Friday.)"
+              className="mt-1.5 w-full rounded-xl border border-[#30242F]/12 bg-[#F7F7F4] p-3 text-[13px] text-[#20201F] outline-none transition-colors focus-visible:border-[#5E3A5C] focus-visible:ring-2 focus-visible:ring-[#5E3A5C]/20 dark:border-[#A1A19A]/15 dark:bg-[#151514] dark:text-[#F3F3EE] dark:focus-visible:border-[#A1A19A] dark:focus-visible:ring-[#A1A19A]/25"
+            />
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={savingNotes}
+                onClick={handleSaveNotes}
+                className="h-9 rounded-lg border border-[#30242F]/15 px-3.5 text-[13px] font-medium transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] disabled:opacity-50 dark:border-[#A1A19A]/20 dark:hover:bg-white/[0.06] dark:focus-visible:ring-[#A1A19A] cursor-pointer"
               >
-                Open Commitment Ledger
-              </Link>
-            )}
+                {savingNotes ? 'Saving…' : 'Save notes'}
+              </button>
+              <button
+                type="button"
+                disabled={extracting || !notes.trim()}
+                onClick={handleTriggerExtract}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#5E3A5C] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[#7A4D78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] disabled:opacity-50 dark:focus-visible:ring-[#A1A19A] cursor-pointer"
+              >
+                <RefreshCw size={14} className={extracting ? 'animate-spin' : ''} />
+                {extracting ? 'Extracting…' : extraction ? 'Re-extract outcomes' : 'Extract outcomes'}
+              </button>
+              {meeting.projectId && (
+                <Link
+                  to={`/commitments?project=${meeting.projectId}`}
+                  className="ml-auto text-[13px] font-medium text-[#5E3A5C] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] rounded dark:text-[#D2D2CC] dark:focus-visible:ring-[#A1A19A]"
+                >
+                  Open Commitment Ledger
+                </Link>
+              )}
+            </div>
           </div>
-        </div>
 
         {isOutdated && (
           <p className="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-800 dark:text-amber-200">
@@ -506,26 +535,27 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
                             className="rounded-xl border border-[#30242F]/12 bg-[#F7F7F4]/70 p-3.5 dark:border-[#A1A19A]/15 dark:bg-[#151514]"
                           >
                             <div className="flex flex-wrap items-start justify-between gap-2">
-                              <p className="text-sm font-medium">{item.title}</p>
-                              <div className="flex items-center gap-1.5">
+                              <p className="min-w-0 flex-1 break-words text-sm font-medium">{item.title}</p>
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                                 <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] capitalize dark:bg-white/10">
                                   {item.confidence}
                                 </span>
-                                <span className={`rounded-full px-2 py-0.5 text-[11px] ${STATUS_BADGE[item.reviewStatus] || STATUS_BADGE.pending}`}>
+                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] ${STATUS_BADGE[item.reviewStatus] || STATUS_BADGE.pending}`}>
+                                  <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[item.reviewStatus] || STATUS_DOT.pending}`} aria-hidden="true" />
                                   {STATUS_LABEL[item.reviewStatus] || item.reviewStatus}
                                 </span>
                               </div>
                             </div>
 
                             {item.context && (
-                              <p className="mt-1 text-xs text-[#686861] dark:text-[#9A9A93]">{item.context}</p>
+                              <p className="mt-1 break-words text-xs text-[#686861] dark:text-[#9A9A93]">{item.context}</p>
                             )}
 
                             {(sec.key === 'proposedCommitments' || sec.key === 'followUps') && (
                               <div className="mt-1.5 text-xs text-[#525252] dark:text-[#A1A19A]">
                                 <span className="flex flex-wrap items-center gap-1.5">
                                   <span>Owner:</span>
-                                  <OwnerStatePill ownerState={iState} ownerName={iState?.displayName} />
+                                  <OwnerStatePill ownerState={iState} ownerName={iState?.displayName} profilesLoading={profilesLoading} />
                                   <span>· Due:</span>
                                   <strong>{item.dueAt ? new Date(item.dueAt).toLocaleDateString() : 'None'}</strong>
                                 </span>
@@ -574,58 +604,78 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
                             )}
 
                             {item.evidenceQuote && (
-                              <blockquote className="mt-2 border-l-2 border-[#5E3A5C]/40 pl-2.5 text-xs italic text-[#686861] dark:border-[#A1A19A]/40 dark:text-[#9A9A93]">
+                              <blockquote className="mt-2 break-words border-l-2 border-[#5E3A5C]/40 pl-2.5 text-xs italic text-[#686861] dark:border-[#A1A19A]/40 dark:text-[#9A9A93]">
                                 “{item.evidenceQuote}”
                                 {item.evidenceTimestamp ? ` (${item.evidenceTimestamp})` : ''}
                               </blockquote>
                             )}
 
                             {item.uncertaintyReason && (
-                              <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">
+                              <p className="mt-1.5 break-words text-xs text-amber-700 dark:text-amber-300">
                                 {item.uncertaintyReason}
                               </p>
                             )}
 
                             {isEditingThis ? (
-                              <form onSubmit={handleSaveEdit} className="mt-3 space-y-2 border-t border-black/10 pt-3 dark:border-white/10">
-                                <input
-                                  required
-                                  value={editingItem.title}
-                                  onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
-                                  className={fieldClass}
-                                  placeholder="Title"
-                                />
-                                <input
-                                  value={editingItem.context}
-                                  onChange={(e) => setEditingItem({ ...editingItem, context: e.target.value })}
-                                  className={fieldClass}
-                                  placeholder="Context"
-                                />
+                              <form onSubmit={handleSaveEdit} className="mt-3 space-y-2.5 border-t border-black/10 pt-3 dark:border-white/10">
+                                <label className="grid gap-1 text-xs font-medium text-[#525252] dark:text-[#A1A19A]">
+                                  <span>Title</span>
+                                  <input
+                                    required
+                                    value={editingItem.title}
+                                    onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
+                                    className={fieldClass}
+                                    placeholder="Title"
+                                  />
+                                </label>
+                                <label className="grid gap-1 text-xs font-medium text-[#525252] dark:text-[#A1A19A]">
+                                  <span>Context</span>
+                                  <input
+                                    value={editingItem.context}
+                                    onChange={(e) => setEditingItem({ ...editingItem, context: e.target.value })}
+                                    className={fieldClass}
+                                    placeholder="Context"
+                                  />
+                                </label>
                                 {(sec.key === 'proposedCommitments' || sec.key === 'followUps') && (
                                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    <Select
-                                      ariaLabel="Owner"
-                                      value={editingItem.ownerId}
-                                      onChange={(val) => setEditingItem({ ...editingItem, ownerId: val })}
-                                      options={[
-                                        { value: '', label: 'Unassigned' },
-                                        ...members.map((m) => ({ value: m.id, label: m.name })),
-                                      ]}
-                                      className="h-9 w-full"
-                                    />
-                                    <input
-                                      type="date"
-                                      value={editingItem.dueAt}
-                                      onChange={(e) => setEditingItem({ ...editingItem, dueAt: e.target.value })}
-                                      className={fieldClass}
-                                    />
+                                    <div className="grid gap-1 text-xs font-medium text-[#525252] dark:text-[#A1A19A]">
+                                      <span>Owner</span>
+                                      <Select
+                                        ariaLabel="Owner"
+                                        value={editingItem.ownerId}
+                                        onChange={(val) => setEditingItem({ ...editingItem, ownerId: val })}
+                                        options={[
+                                          { value: '', label: 'Unassigned' },
+                                          ...members.map((m) => ({ value: m.id, label: m.name })),
+                                        ]}
+                                        className="h-9 w-full"
+                                      />
+                                    </div>
+                                    <label className="grid gap-1 text-xs font-medium text-[#525252] dark:text-[#A1A19A]">
+                                      <span>Due date</span>
+                                      <input
+                                        type="date"
+                                        value={editingItem.dueAt}
+                                        onChange={(e) => setEditingItem({ ...editingItem, dueAt: e.target.value })}
+                                        className={fieldClass}
+                                      />
+                                    </label>
                                   </div>
                                 )}
                                 <div className="flex justify-end gap-2">
-                                  <button type="button" onClick={() => setEditingItem(null)} className="h-8 px-3 text-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingItem(null)}
+                                    className="h-8 rounded-lg border border-[#30242F]/15 px-3 text-xs font-medium hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] dark:border-[#A1A19A]/20 dark:hover:bg-white/10 dark:focus-visible:ring-[#A1A19A] cursor-pointer"
+                                  >
                                     Cancel
                                   </button>
-                                  <button type="submit" disabled={busyItemId === item.id} className="h-8 rounded-lg bg-[#5E3A5C] px-3 text-xs font-medium text-white">
+                                  <button
+                                    type="submit"
+                                    disabled={busyItemId === item.id || !editingItem.title.trim()}
+                                    className="h-8 rounded-lg bg-[#5E3A5C] px-3 text-xs font-medium text-white hover:bg-[#7A4D78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E3A5C] disabled:opacity-50 dark:focus-visible:ring-[#A1A19A] cursor-pointer"
+                                  >
                                     Save edit
                                   </button>
                                 </div>
@@ -706,6 +756,7 @@ export default function MeetingOutcomeReviewDrawer({ meeting, project, user, onC
           )}
         </div>
 
+        </div>
         <ConfirmModal
           isOpen={confirmReextract}
           onClose={() => setConfirmReextract(false)}
